@@ -1,0 +1,40 @@
+{
+  "name": "peekaboo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
+    "dev": "vite",
+    "dev:plans": "npm --prefix server run dev",
+    "build": "tsc --noEmit && tsc --noEmit -p pipeline && vite build",
+    "test": "node --test \"scripts/*.test.mjs\" \"pipeline/*.test.ts\"",
+    "check:data": "node scripts/check-no-data.mjs",
+    "extract": "node --env-file-if-exists=.env pipeline/extract.ts",
+    "verify": "node --env-file-if-exists=.env pipeline/verify.ts",
+    "evaluate": "node --env-file-if-exists=.env pipeline/evaluate.ts",
+    "habits": "node --env-file-if-exists=.env pipeline/habits.ts",
+    "export:map": "node --env-file-if-exists=.env pipeline/export-map.ts",
+    "check:habits": "node --env-file-if-exists=.env pipeline/habit-check.ts",
+    "check:watch": "node --env-file-if-exists=.env pipeline/watch-check.ts",
+    "export:watch": "node --env-file-if-exists=.env pipeline/export-watch.ts"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.128.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.128.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}

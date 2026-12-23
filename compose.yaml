@@ -1,0 +1,19 @@
+# Local database for building Peekaboo. Start it with: docker compose up -d --wait
+name: peekaboo
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: peekaboo
+      POSTGRES_DB: peekaboo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Add POSTGRES_PASSWORD to .env}
+    ports: ["127.0.0.1:5433:5432"] # this PC only
+    volumes: ["db:/var/lib/postgresql"]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U peekaboo -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  db:
