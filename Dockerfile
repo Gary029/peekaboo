@@ -18,7 +18,7 @@ RUN npm ci --omit=dev
 COPY server/migrations ./migrations
 COPY server/src ./src
 # The round engine is shared with the website.
-COPY src/bots.ts src/cards.ts src/data.ts src/round.ts /app/src/
+COPY src /app/src
 COPY --from=site /site/package.json /app/
 COPY --from=site /site/dist /app/site
 USER node

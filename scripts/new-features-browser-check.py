@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 width = int(sys.argv[1]) if len(sys.argv) > 1 else 1280
 with sync_playwright() as p:
-    b = p.chromium.launch(headless=True, args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+    b = p.chromium.launch(headless=True, args=['--host-resolver-rules=MAP fonts.googleapis.com 127.0.0.1:9, MAP fonts.gstatic.com 127.0.0.1:9', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
     c = b.new_context(viewport={'width': width, 'height': 900}, reduced_motion='reduce', permissions=['clipboard-read', 'clipboard-write'], accept_downloads=True)
     page, errors = c.new_page(), []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -34,7 +34,7 @@ with sync_playwright() as p:
     assert plan.is_visible() and plan.locator('.rehearse input').first.input_value().startswith('Retake against')
 
     page.evaluate('window.printed = 0; window.print = () => { window.printed++ }; 0')
-    for button, words in (('Coach page', 'Stop:'), ('Player notes', 'Other teams'), ('Drill sheet', 'custom game')):
+    for button, words in (('Coach page', 'Call 1:'), ('Player jobs', 'call 1'), ('Practice sheet', 'custom game')):
         plan.get_by_role('button', name=button).click()
         assert words in page.locator('.brief').text_content(), button
     assert page.evaluate('window.printed') == 3

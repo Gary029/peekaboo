@@ -1,3 +1,4 @@
+import { countMixes } from '../src/agent-types.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { usualCard, usualId, findUsual, usualProof } from '../src/usual.ts';
@@ -29,7 +30,7 @@ test('a card points to its line, and fits the screen and the server', () => {
   const d = { players: { a1: 'Ann' } } as unknown as MapData;
   for (const kind of ['first', 'stand', 'op'] as const) {
     const p: UsualPerson = { kind, side: 'defend', player: 'a1', agent: 'jett', what: kind === 'stand' ? 'A Site' : 'yes', n: 20, rounds: 40, games: 3, played: 4, usual: 0.2, gap: 0.2 }, c = usualCard(d, 'A', 'm', p);
-    assert.equal(findUsual({ 'A|m': { sites: [], pace: [], agents: [], matches: 4, people: [p] } }, c.habit), p); assert.equal(c.habit, usualId('A', 'm', p));
+    assert.equal(findUsual({ 'A|m': { sites: [], pace: [], agents: [], matches: 4, types: countMixes([], []), people: [p] } }, c.habit), p); assert.equal(c.habit, usualId('A', 'm', p));
     assert.ok(c.title.length <= 80 && c.detail.length <= 300 && c.habit.length <= 200); assert.match(usualProof(p), /20 of 40 rounds \(50%\).*20%/);
   }
 });

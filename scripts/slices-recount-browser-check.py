@@ -18,7 +18,7 @@ cases = [
 normal = lambda s: re.sub(r'[^a-z0-9]', '', s.lower())
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(headless=True, args=['--enable-unsafe-swiftshader'])
+    browser = p.chromium.launch(headless=True, args=['--host-resolver-rules=MAP fonts.googleapis.com 127.0.0.1:9, MAP fonts.gstatic.com 127.0.0.1:9', '--enable-unsafe-swiftshader'])
     page = browser.new_page(viewport={'width': 1280, 'height': 900}, reduced_motion='reduce')
     page.goto('http://localhost:5180', wait_until='networkidle')
     page.get_by_role('button', name='Open the map').click()
@@ -40,7 +40,7 @@ with sync_playwright() as p:
         lineup.select_option(value=line)
         player_id = next(k for k, v in data['players'].items() if v.lower() == player.lower() and any(r[0] == next(t for t, name in data['teams'].items() if name == team) and r[1] == map_name.lower() and r[2] == side and r[3] == k for r in data['abilities'] + data['operator']))
         panel.get_by_label('Player').select_option(value=player_id)
-        panel.get_by_label('Agent').select_option(value='')
+        panel.get_by_label('Agent', exact=True).select_option(value='')
         if ability:
             panel.get_by_role('button', name='Abilities', exact=True).click()
             choice = panel.get_by_label('Ability', exact=False)

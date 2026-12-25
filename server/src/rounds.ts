@@ -5,6 +5,8 @@ import type { BotTeam, League, Typical } from '../../src/bots.ts';
 import { nice } from '../../src/cards.ts';
 import { CLOUD9_GC, type MapData, type WatchData } from '../../src/data.ts';
 import { fileNames, MANY, other, playRound, setUp, sideName, STYLES, tryMany, type Files, type Side, type Spec, type Style } from '../../src/round.ts';
+import { fresh, lettersFor, tell, type Now, type Told } from '../../src/live-logic.ts';
+import type { LiveData } from '../../pipeline/live.ts';
 import { afterPlant, ENOUGH, share, steps } from '../../src/spike-logic.ts';
 import type { SpikeData } from '../../pipeline/spike-types.ts';
 import { BadInput } from './plan.ts';
@@ -74,6 +76,19 @@ export function openRounds(dir: string) {
     const s = setup(spec), m = tryMany(s), at = s.g.places.filter((p) => p.kind === 'site').map((p) => p.name[0]);
     return { rounds: MANY, averageBotsNearSiteAt20s: Object.fromEntries(at.map((a, i) => [a, m.at[i]])), roundsWithAMeeting: m.rounds, usualFirstMeeting: m.rounds ? `about ${Math.round(m.first)} s, most often near ${s.g.places[m.where[0]].name}` : null, metMost: m.met.slice(0, 5).map(([player, n]) => ({ player, rounds: n })), limits: LIMITS };
   }
-  return { readSpec, playerId, teams, rare, spike, describe, many, siteNames: maps };
+  /** The state of a round, checked, because it can come from a web page or from an AI. */
+  function readNow(map: string, x: unknown): Now {
+    const s = (x ?? {}) as Record<string, unknown>, whole = (v: unknown, name: string, min: number, max: number) => { if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) throw new BadInput(`${name} must be a whole number from ${min} to ${max}`); return v; };
+    if (s.side !== 'attack' && s.side !== 'defend') throw new BadInput('The side must be attack or defend');
+    const letters = lettersFor(d, map), letter = (v: unknown) => { if (typeof v !== 'string' || !letters.includes(v)) throw new BadInput(`Sites here are ${letters.join(', ')}`); return v; }, near = (s.near ?? {}) as Record<string, unknown>, given = (v: unknown) => v !== undefined && v !== null;
+    return { ...fresh(s.side), ...(given(s.t) && { t: whole(s.t, 'Seconds', 0, 100) }), near: Object.fromEntries(Object.entries(near).map(([l, n]) => [letter(l), whole(n, 'Abilities', 0, 9)])), ...(given(s.us) && { us: whole(s.us, 'Players', 1, 5) }), ...(given(s.them) && { them: whole(s.them, 'Players', 1, 5) }),
+      ...(given(s.plant) && { plant: s.plant === '?' ? '?' : letter(s.plant) }), ...(given(s.site) && { site: letter(s.site) }), ...(given(s.place) && { place: whole(s.place, 'Place', 0, d.maps[map].places.length - 1) }) };
+  }
+  function likelyNow(name: string, mapName: string, state: unknown): Told & { now: Now } {
+    const team = teamId(name), map = mapId(mapName), live = once<LiveData | null>('live', null); if (!live) throw new BadInput('The counts for live questions are missing');
+    const now = readNow(map, state); return { ...tell({ data: d, live, spike: once<SpikeData | null>('spike', null), team, map }, now), now };
+  }
+  const about = (name: string, mapName: string) => { const map = mapId(mapName); return { team: d.teams[teamId(name)], map: d.maps[map].name, sites: lettersFor(d, map) }; };
+  return { likelyNow, about, readSpec, playerId, teams, rare, spike, describe, many, siteNames: maps };
 }
 export const LIMITS = 'Bots repeat past counts. They do not shoot, react or work together, nobody wins, and this is not a forecast. Ability use follows the real player. After about 10 seconds the walking is no closer to the real player than to any player of the agent. Play styles and leaning towards a site are settings, not data. A meeting only means two players were close.';

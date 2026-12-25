@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(headless=True, args=['--enable-unsafe-swiftshader'])
+    browser = p.chromium.launch(headless=True, args=['--host-resolver-rules=MAP fonts.googleapis.com 127.0.0.1:9, MAP fonts.gstatic.com 127.0.0.1:9', '--enable-unsafe-swiftshader'])
     for width in (1280, 375):
         page = browser.new_page(viewport={'width': width, 'height': 900}, reduced_motion='reduce')
         requests, errors = [], []
@@ -34,7 +34,7 @@ with sync_playwright() as p:
         patch.select_option(value='')
         lineup.select_option(value='')
         panel.get_by_label('Player').select_option(value='')
-        agent = panel.get_by_label('Agent')
+        agent = panel.get_by_label('Agent', exact=True)
         agents = agent.locator('option').evaluate_all("xs => xs.map(x => x.value).filter(Boolean)")
         lineups = lineup.locator('option').evaluate_all("xs => xs.map(x => x.value).filter(Boolean)")
         absent = next((a, l) for a in agents for l in lineups if a not in l.split('|'))

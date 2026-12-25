@@ -8,7 +8,7 @@ head = 'date,team,against,map,side,round,player,agent,second,place,ability'
 rows = [f'2026-12-{day},Night Owls,Cloud9 GC,Haven,defence,{n},Made Up,cypher,{sec},{place},{ability}'
         for day in (20, 22) for n in range(1, 13) for sec, place, ability in ((0, 'Defender spawn', ''), (15, 'Garage', 'trapwire'))]
 with sync_playwright() as p:
-    b = p.chromium.launch(headless=True, args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
+    b = p.chromium.launch(headless=True, args=['--host-resolver-rules=MAP fonts.googleapis.com 127.0.0.1:9, MAP fonts.gstatic.com 127.0.0.1:9', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
     page, errors = b.new_context(viewport={'width': width, 'height': 900}, reduced_motion='reduce').new_page(), []
     page.on('pageerror', lambda e: errors.append(str(e)))
     broken = lambda: any(w in page.evaluate("document.querySelector('main').textContent") for w in ('NaN', 'undefined', 'Infinity'))
@@ -31,7 +31,7 @@ with sync_playwright() as p:
     shown = lambda: (page.get_by_role('button', name='Know it').click(), page.locator('#pe').text_content())[1]
     assert '24 of 24 rounds' in shown() and 'Garage' in shown()
     page.get_by_role('button', name='Practise it').click()
-    assert any('Garage' in x or 'Trapwire' in x for x in page.locator('#plan input').evaluate_all('o => o.map(x => x.value)'))
+    assert any('Garage' in x or 'Trapwire' in x for x in page.locator('#plan input, #plan textarea').evaluate_all('o => o.map(x => x.value)'))
     page.get_by_role('button', name='Open the map').click()
     page.wait_for_timeout(500)
     assert 'Made Up' in page.locator('.summary').first.text_content() and '24 of 24' in page.locator('.summary').first.text_content()

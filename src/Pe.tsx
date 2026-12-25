@@ -6,6 +6,9 @@ import { CLOUD9_GC, type MapData, type UsualCheck, type UsualData, type WatchDat
 import { Agree } from './Agree.tsx';
 import { SoWhat } from './SoWhat.tsx';
 import { peAnswer, spendingAnswer } from './so-what.ts';
+import { typeOf } from './agent-types.ts';
+import { Playstyle } from './Playstyle.tsx';
+import type { StyleCheck, StyleFile } from './style-labels.ts';
 import { Spending } from './Spending.tsx';
 import type { Check } from './Plan';
 import type { SpendingData } from '../pipeline/spending.ts';
@@ -19,7 +22,7 @@ const Bars = ({ us, share, usual }: { us: string; share: number; usual: number }
   </div>);
 
 /** Pe repeats what a team repeats: what the opponent usually does, and what an opponent would learn about us. */
-export function PeView({ data, watch, usual, check, habitCheck, spending, match, onShow, onCard }: { habitCheck: Check | null; data: MapData; watch: WatchData; usual: UsualData; check: UsualCheck | null; spending: SpendingData; match: MatchUp; onShow: (h: Habit) => void; onCard: (c: Card) => void }) {
+export function PeView({ styles, stylesCheck, data, watch, usual, check, habitCheck, spending, match, onShow, onCard }: { styles: StyleFile | null; stylesCheck: StyleCheck | null; habitCheck: Check | null; data: MapData; watch: WatchData; usual: UsualData; check: UsualCheck | null; spending: SpendingData; match: MatchUp; onShow: (h: Habit) => void; onCard: (c: Card) => void }) {
   const [ours, setOurs] = useState(false), { map } = match, team = ours ? CLOUD9_GC : match.team, name = data.teams[team], g = data.maps[map];
   const habits = useMemo(() => findHabits(data, team, map).sort((a, b) => b.gap - a.gap), [data, team, map]), u = usual[`${team}|${map}`], people = u?.people ?? [], planted = u?.sites[0]?.rounds ?? 0;
   const label = ours ? 'Us' : 'They', say = peAnswer(data, ours, habits, people), money = ours ? null : spendingAnswer(spending, team, map, name);
@@ -32,6 +35,7 @@ export function PeView({ data, watch, usual, check, habitCheck, spending, match,
       </div>
       <p>{ours ? `What an opponent would learn about Cloud9 GC on ${g.name}.` : `What ${name}'s players repeat on ${g.name}, and other teams do less.`} The clearest come first in each group.</p>
       {say && <SoWhat {...say} />}
+      {styles && <Playstyle data={data} team={team} map={map} file={styles} check={stylesCheck} types={u?.types} ours={ours} />}
       {people.length + habits.length === 0 && <p className="none">No clear habit found for {name} on {g.name}. That can mean too few rounds, new players, or that they play like everyone else.</p>}
       {people.length > 0 && <><h3 className="part">Players</h3><ol className="habits">
         {people.map((p) => <li key={usualId(team, map, p)}>
@@ -53,7 +57,7 @@ export function PeView({ data, watch, usual, check, habitCheck, spending, match,
       </ol></>}
       <Spending data={spending} team={team} map={map} name={name} answer={money} />
       {u && u.matches > 0 && <><h3 className="part">Agents</h3>
-        <ul className="sites">{u.agents.slice(0, 8).map(([a, n]) => <li key={a}><b>{agentName(a)}</b> <span>{n} of {u.matches} {u.matches === 1 ? 'match' : 'matches'}</span></li>)}</ul>
+        <ul className="sites">{u.agents.slice(0, 8).map(([a, n]) => <li key={a}><b>{agentName(a)}</b> {typeOf(a)} <span>{n} of {u.matches} {u.matches === 1 ? 'match' : 'matches'}</span></li>)}</ul>
         {check && <p className="small">On average {check.agents.same} of 5 agents come back the next time a team plays the same map. Two different teams share {check.agents.others}.</p>}</>}
       {planted > 0 && u && <><h3 className="part">Spike plants</h3>
         <ul className="sites">{[...u.sites].sort((a, b) => a.what.localeCompare(b.what)).map((s) => <li key={s.what}><b>{s.what}</b> {s.n} of {s.rounds} <span>others {pct(s.usual)}%</span></li>)}

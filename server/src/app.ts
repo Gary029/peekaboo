@@ -29,6 +29,7 @@ export function makeApp(pool: pg.Pool, { origins = [], newPlansPerHour = 300, si
       if (req.method !== 'POST' || !ask) throw new HttpError(ask ? 405 : 404, ask ? 'Method not allowed' : 'Not found');
       return [200, await ask.answer(await readJson(req), caller(req))];
     }
+    if (path === '/api/live') { if (req.method !== 'POST' || !ask) throw new HttpError(ask ? 405 : 404, ask ? 'Method not allowed' : 'Not found'); return [200, await ask.live(await readJson(req), caller(req))]; }
     if (path.startsWith('/api/')) await ready?.();
     if (path === '/api/health') { await pool.query('SELECT 1'); return [200, { ok: true }]; }
     if (path === '/api/plans' && req.method === 'POST') {

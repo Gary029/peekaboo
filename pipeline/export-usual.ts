@@ -6,6 +6,7 @@ import { CLOUD9_GC, type UsualData } from '../src/data.ts';
 import { ownSpawn } from '../src/cards.ts';
 import { mapData } from './bot-data.ts';
 import { loadUsual } from './usual-data.ts';
+import { countMixes } from '../src/agent-types.ts';
 import { gapOf, MIN_GAMES, MIN_GAP, MIN_ROUNDS, usually, type Seen, type Usual } from './usual.ts';
 
 const { seen, fives, comps } = loadUsual(), out: UsualData = {}, round = (v: number) => +v.toFixed(3);
@@ -20,7 +21,7 @@ for (const team of Object.keys(mapData.teams)) for (const map of Object.keys(map
   const people = (kind: 'first' | 'stand' | 'op', side: 'attack' | 'defend') => { const { mine, others } = of(kind, side);
     return [...Map.groupBy(mine, (s) => `${s.who}|${s.agent}`).values()].flatMap((rows) => {
       if (rows.length < MIN_ROUNDS) return [];
-      const base = others.filter((s) => kind === 'first' || kind === 'op' || s.agent === rows[0].agent); if (base.length < 50) return [];
+      const base = others.filter((s) => kind === 'op' || s.agent === rows[0].agent); if (base.length < 50) return [];
       const u = usually(rows, base).find((x) => kind !== 'stand' || !ownSpawn(side, x.choice)); if (!u || u.games < MIN_GAMES || gapOf(u) < MIN_GAP) return [];
       return [{ kind, side, player: rows[0].who, agent: rows[0].agent, ...line(u), gap: round(gapOf(u)) }];
     }); };
@@ -28,6 +29,7 @@ for (const team of Object.keys(mapData.teams)) for (const map of Object.keys(map
   for (const c of mine) for (const a of c.agents) agents.set(a, (agents.get(a) ?? 0) + 1);
   out[`${team}|${map}`] = {
     agents: [...agents].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])), matches: mine.length,
+    types: countMixes(mine.map((c) => c.agents).filter((a) => a.length === 5), comps.filter((c) => c.map === map && c.team !== team && c.agents.length === 5).map((c) => c.agents)),
     sites: all, pace: speed.mine.length ? usually(speed.mine, speed.others).map(line) : [],
     people: (['first', 'stand', 'op'] as const).flatMap((k) => (['attack', 'defend'] as const).flatMap((s) => people(k, s))).sort((a, b) => b.gap - a.gap),
   };

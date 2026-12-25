@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { chatText, playerNotes, watchCsv } from '../src/exports.ts';
+import { chatText, watchCsv } from '../src/exports.ts';
 import { decide, ENOUGH, share, steps } from '../src/spike-logic.ts';
 import { peAnswer, spendingAnswer } from '../src/so-what.ts';
 import { findHabits } from '../src/cards.ts';
@@ -20,9 +20,6 @@ test('the list of rounds has one line per round and no formulas', () => {
 test('a chat message cannot mention everyone or break its own formatting', () => {
   const s = chatText('A @everyone', [{ kind: 'stop', label: 'Stop', title: 'x*y', detail: '`z`', habit: '', proof: '' }], '');
   assert.ok(!s.includes('@everyone')); assert.ok(s.includes('x\\*y')); assert.ok(s.includes('\\`z\\`'));
-});
-test('player notes cover the latest line-up, three habits at most', () => {
-  for (const [t, m] of pairs) { const n = playerNotes(d, usual, t, m); assert.equal(n.length, d.lineup[t].length); assert.ok(n.every((p) => p.notes.length <= 3 && p.notes.every((x) => x.job && x.proof))); }
 });
 test('retake and hold are two sides of the same rounds, and small groups show no share', () => {
   const adv = { '-3': { plants: 10, wins: 1 }, '-1': { plants: 20, wins: 6 }, 0: { plants: 40, wins: 24 }, 2: { plants: 14, wins: 14 } }, r = steps(adv, 'retake'), h = steps(adv, 'hold');

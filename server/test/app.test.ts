@@ -45,7 +45,7 @@ test('only the edit key can change or delete a plan', async () => {
   assert.equal((await call('GET', url)).status, 404);
 });
 test('refuses bad input with a clear message', async () => {
-  for (const bad of [{}, [], { title: ' ' }, { title: 'x'.repeat(121) }, { title: 'a\0b' }, { title: 'x', cards: [1] }, { title: 'x', cards: Array(4).fill(plan.cards[0]) }])
+  for (const bad of [{}, [], { title: ' ' }, { title: 'x'.repeat(121) }, { title: 'a\0b' }, { title: 'x', cards: [1] }, { title: 'x', cards: Array(11).fill(plan.cards[0]) }])
     assert.equal((await call('POST', '/plans', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await call('POST', '/plans', { title: 'x', notes: 'x'.repeat(40_000) })).status, 413);
   assert.equal((await call('GET', '/plans/not-an-id')).status, 404);

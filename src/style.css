@@ -84,6 +84,8 @@ h3 { margin: 0; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
 .bars span { position: absolute; inset: 0 auto 0 0; background: #2f86c4; } .bars .them span { background: #6d5591; }
 .bars i { position: absolute; left: 10px; top: 4px; font-style: normal; font-size: 14px; font-weight: 800; }
 .tag { display: inline-block; border-radius: 6px; padding: 1px 10px; background: var(--blue); color: var(--ink); }
+.styles { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; } .styles li { border-radius: 14px; padding: 16px; background: var(--ground); min-width: 0; } .styles .team { grid-column: 1 / -1; background: var(--raise); }
+.styles h4 { margin: 0; font-size: 20px; overflow-wrap: anywhere; } .styles p { margin: 6px 0; } .type { color: var(--yellow); }
 
 .spending { width: 100%; max-width: 860px; margin: 12px 0; border-collapse: collapse; border-radius: 14px; overflow: hidden; background: var(--ground); }
 .spending :is(th, td) { padding: 10px 14px; text-align: left; vertical-align: top; } .spending tbody tr { border-top: 2px solid var(--panel); }
@@ -186,3 +188,25 @@ details summary { cursor: pointer; min-height: 44px; display: list-item; padding
 .brief .proofline { font-size: 9pt; font-weight: 400; }
 .pool { grid-column: 1 / -1; text-align: center; margin: 0 auto; }
 .mine { display: block; text-align: center; margin: 0 auto; max-width: 70ch; }
+.next { margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; } .next > div { padding: 16px; border-radius: 14px; background: var(--ground); min-width: 0; } .next h4 { margin: 0 0 8px; } .next .stat { font-size: 32px; } .next table { width: 100%; border-collapse: collapse; } .next th, .next td { text-align: left; padding: 6px 8px 6px 0; vertical-align: top; } .next small { display: block; color: var(--soft); font-weight: 400; } .next td { font-size: 20px; font-weight: 800; }
+.pistol-view summary { cursor: pointer; padding: 10px 0; font-weight: 700; } .rounds { margin: 8px 0; padding-left: 20px; }
+
+/* Match plan */
+.last { margin: 16px 0; padding: 16px 20px; border-radius: 14px; background: var(--raise); } .last ul { margin: 4px 0; padding-left: 20px; }
+.score { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; } .score b { font: 44px/1 'Bagel Fat One', sans-serif; color: var(--pink); white-space: nowrap; } .score i { font-style: normal; color: var(--soft); margin: 0 4px; } .score span { flex: 1 1 240px; }
+.unsure { padding: 8px 12px; border: 2px solid var(--yellow); border-radius: 10px; font-weight: 600; }
+.proofline span { display: block; font-weight: 400; color: var(--text); } .card details summary { cursor: pointer; font-size: 14px; font-weight: 600; min-height: 32px; } .plan > .card { margin-bottom: 24px; }
+.jobs { list-style: none; margin: 12px 0 28px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; } .jobs li { padding: 14px; border-radius: 14px; background: var(--raise); } .jobs h4 { margin: 0 0 8px; font-size: 18px; } .jobs h4 span { font-size: 14px; font-weight: 600; color: var(--pink); } .jobs textarea { width: 100%; field-sizing: content; min-height: 110px; }
+.practice { margin: 28px 0; } .hours { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-weight: 600; }
+.hoursplan, .hoursplan ul { list-style: none; margin: 0; padding: 0; } .hoursplan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; align-items: start; } .hoursplan > li { padding: 14px 18px; border-radius: 14px; background: var(--ground); } .hoursplan h4 { margin: 0 0 8px; font-size: 18px; color: var(--pink); }
+.hoursplan ul li { display: grid; grid-template-columns: 62px 1fr; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); } .hoursplan p { margin: 2px 0; font-size: 14px; } .hoursplan .min { font-weight: 800; font-size: 14px; } .hoursplan .done { color: var(--soft); }
+/* Boo listens */
+.livehead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; } .livehead > div:last-child { flex: 1 1 300px; } .face { width: 170px; height: 170px; border-radius: 14px; background: var(--yellow); overflow: hidden; } .face canvas { width: 100%; height: 100%; display: block; }
+.rule { padding: 10px 14px; border: 2px solid var(--line); border-radius: 10px; font-size: 15px; }
+.bubble { margin: 16px 0 10px; padding: 18px 22px; border-radius: 18px; background: var(--raise); } .bubble p { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; } .bubble.sure { background: var(--yellow); color: var(--ink); }
+.heard { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .heard span { color: var(--soft); } .heard b { padding: 3px 10px; border-radius: 6px; background: var(--ground); font-size: 14px; }
+.facts { margin: 8px 0 16px; padding-left: 20px; } .facts .past { color: var(--soft); } .check { display: flex; align-items: center; gap: 8px; min-height: 44px; } .actions .on { outline: 3px solid var(--text); }
+.say-it { display: flex; gap: 10px; margin: 12px 0; max-width: 720px; } .say-it input { flex: 1; min-width: 0; font-size: 16px; } .say-it button:disabled { opacity: 0.5; cursor: not-allowed; }
+.tries { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; padding: 0; } .tries li { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 2px solid var(--line); font-weight: 800; } .tries .now { border-color: var(--yellow); } .tries .good { background: var(--blue); color: var(--ink); border-color: var(--blue); } .tries .bad { border-style: dashed; color: var(--soft); text-decoration: line-through; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.bubble .job { font-size: 20px; font-weight: 700; } .mic { margin: 14px 0; } .mic .say-it { flex-wrap: wrap; } .mic .say-it input { flex: 1 1 200px; } .mic .go.on { background: var(--hot); }

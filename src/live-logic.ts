@@ -1,0 +1,75 @@
+import type { Signs } from '../pipeline/live.ts';
+import type { LiveData, Move } from '../pipeline/live.ts';
+import type { SpikeData } from '../pipeline/spike-types.ts';
+import { nice } from './cards.ts';
+import type { MapData } from './data.ts';
+import { guess, reasonText, type SiteModel } from './site-model.ts';
+import { afterPlant } from './spike-logic.ts';
+export const MIN_LIKE = 30;
+/** The seconds that have their own table. */
+export const ASKED = [15, 25, 35, 45];
+export type Likely = { site: string; share: number; n: number; rounds: number; all: number; rest: [site: string, share: number][] };
+/** The site that most often followed the same signs, out of the rounds with a plant. `all` also counts rounds without one. */
+export function likely(table: Signs | undefined, state: string, letters: string[]): Likely | null {
+  const row = table?.[state]; if (!row) return null;
+  const list = letters.map((l) => [l, row[l] ?? 0] as [string, number]).sort((a, b) => b[1] - a[1]), rounds = list.reduce((n, x) => n + x[1], 0); if (!rounds) return null;
+  return { site: list[0][0], share: list[0][1] / rounds, n: list[0][1], rounds, all: rounds + (row['-'] ?? 0), rest: list.slice(1).map(([l, n]) => [l, n / rounds]) };
+}
+
+/** What we know about the round so far. `side` is the opponent's. `near` counts their abilities by site letter. */
+export type Now = { side: 'attack' | 'defend'; t: number | null; near: Record<string, number>; us: number; them: number; plant: string | null; place: number | null; site: string | null;
+  /** When abilities were reported. `ours` and `theirs` count players killed near a site. `sure`: they were new when they were reported. */
+  seen: { letter: string; t: number | null; n: number; sure: boolean }[]; /** Players killed near a site. */ ours: Record<string, number>; theirs: Record<string, number> };
+export const fresh = (side: Now['side']): Now => ({ side, t: null, near: {}, us: 5, them: 5, plant: null, place: null, site: null, seen: [], ours: {}, theirs: {} });
+export type Told = { say: string; facts: string[]; clear: boolean };
+type Sources = { data: MapData; live: LiveData; spike: SpikeData | null; team: string; map: string; model?: SiteModel | null };
+/** At least this share of the planted rounds, or we say that it is open. */
+export const CLEAR = 0.65;
+const pct = (v: number) => `${Math.round(100 * v)}%`, clock = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+export const lettersFor = (d: MapData, map: string) => d.maps[map].places.filter((p) => p.kind === 'site').map((p) => p.name[0]).sort();
+const letterAt = (d: MapData, m: Move, map: string) => { const n = d.maps[map].places[m.place].name; return lettersFor(d, map).find((l) => n.startsWith(`${l} `)) ?? null; };
+export const moveText = (d: MapData, map: string, m: Move) => `${d.players[m.player] ?? m.player}'s ${nice(m.ability)} at ${d.maps[map].places[m.place].name}`;
+const FEW = 15, often = (m: Move) => `${m.n} of ${m.rounds} rounds${m.rounds < FEW ? ' (few rounds)' : ''}`, when = (m: Move) => (m.t[2] <= 0 ? 'before the round starts' : `usually by ${clock(m.t[2])}`);
+
+/** The table for this second. When nobody said the time, the most careful one is used. */
+export function nowLikely(tables: Record<string, Signs> | undefined, state: string, letters: string[], t: number | null): (Likely & { at: number }) | null {
+  const near = t === null ? ASKED : [ASKED.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a))];
+  return near.flatMap((at) => { const l = likely(tables?.[at], state, letters); return l && l.rounds >= MIN_LIKE ? [{ ...l, at }] : []; }).sort((a, b) => a.share - b.share)[0] ?? null;
+}
+/** The answer to "what is likely now?". Every number is a count of past rounds; when they do not agree, it says so. */
+export function tell({ data: d, live, spike, team, map, model }: Sources, now: Now): Told {
+  const name = d.teams[team], letters = lettersFor(d, map), moves = live.moves[`${team}|${map}|${now.side}`] ?? [], weAttack = now.side === 'defend', facts: string[] = [];
+  const count = live.alive[now.plant ? 'after' : 'before'][weAttack ? `${now.us}v${now.them}` : `${now.them}v${now.us}`];
+  if (count && count[0] >= MIN_LIKE && (now.plant || now.us !== now.them)) { const won = weAttack ? count[1] : count[0] - count[1]; facts.push(`${now.us} of us against ${now.them}${now.plant ? ' after the plant' : ''}: teams in our place won ${pct(won / count[0])} of ${count[0].toLocaleString('en-GB')} rounds (all teams, four maps).`); }
+  const extra = facts[0] ? ` ${now.us} against ${now.them} was won ${facts[0].match(/\d+%/)![0]} of the time.` : '';
+  if (now.plant) {
+    const top = spike ? afterPlant(spike, team, map, now.side)[0] : undefined;
+    if (top) facts.push(`${d.players[top.player] ?? top.player} used ${nice(top.ability)} after ${top.n} of ${top.rounds} plants${top.place ? `, most often at ${top.place}` : ''}.`);
+    return { say: top ? `Expect ${d.players[top.player] ?? top.player}'s ${nice(top.ability)}${top.place ? ` at ${top.place}` : ''}.${extra}` : `I have no clear habit for ${name} after a plant.${extra}`, facts, clear: !!top };
+  }
+  const at = now.place;
+  if (now.side === 'defend') {
+    const letter = at !== null ? letters.find((l) => d.maps[map].places[at].name.startsWith(`${l} `)) ?? null : now.site;
+    const here = moves.filter((m) => (at !== null && m.place === at) || (letter !== null && letterAt(d, m, map) === letter)).slice(0, 3), list = here.length ? here : at === null && letter === null ? moves.slice(0, 3) : [];
+    facts.push(...list.map((m) => `${moveText(d, map, m)} (on ${nice(m.agent)}): ${often(m)}, ${when(m)}.`));
+    return { say: list.length ? `${list[0].rounds < FEW ? 'I only have a few rounds, but look for' : 'Look for'} ${list.slice(0, 2).map((m) => moveText(d, map, m)).join(' and ')}.${extra}` : `I do not know what ${name} usually have there.${extra}`, facts, clear: list.length > 0 && list[0].rounds >= FEW };
+  }
+  const state = letters.map((l) => Math.min(3, now.near[l] ?? 0)).join(''), all = nowLikely(live.signs[map], state, letters, now.t), own = likely(live.teams[`${team}|${map}`], state, letters);
+  const next = (site: string | null) => moves.filter((m) => m.t[2] >= (now.t ?? 0) && m.t[1] > 5 && (site === null || letterAt(d, m, map) === site)).sort((a, b) => a.t[1] - b.t[1])[0];
+  if (own && own.rounds >= FEW) facts.push(`${name} themselves: ${own.site} in ${own.n} of ${own.rounds} planted rounds like this.`);
+  const g = guess(model, map, now, letters);
+  if (g) {
+    const clear = g.share >= CLEAR, m = next(clear ? g.site : null), rest = g.rest.map(([l, v]) => `${l} ${pct(v)}`).join(', ');
+    facts.unshift(`Boo's small model, if they plant: ${g.site} ${pct(g.share)}, ${rest}.${g.reasons.length ? ` It leaned on: ${g.reasons.map(reasonText).join(', ')}.` : ''}${now.t === null ? ' Say the time for a closer answer.' : ''}`);
+    if (all) facts.splice(1, 0, `Counts to compare: ${all.site} in ${all.n.toLocaleString('en-GB')} of ${all.rounds.toLocaleString('en-GB')} planted rounds with these abilities at about ${clock(all.at)} (all teams). ${pct((all.all - all.rounds) / all.all)} of such rounds had no plant.`);
+    if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${clock(m.t[0])} and ${clock(m.t[2])}.`);
+    return { say: clear ? `Likely ${g.site}, about ${pct(g.share)} if they plant.${m ? ` Next, watch for ${moveText(d, map, m)}.` : ''}${extra}` : `Still open. ${g.site} is only ${pct(g.share)}, so do not rotate yet.${extra}`, facts, clear };
+  }
+  if (/^0+$/.test(state) || !all) {
+    const m = next(null); if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${clock(m.t[0])} and ${clock(m.t[2])}.`);
+    return { say: `${/^0+$/.test(state) ? 'No sign yet.' : 'Too few rounds like this to say.'}${m ? ` Watch for ${moveText(d, map, m)}.` : ''}${extra}`, facts, clear: false };
+  }
+  facts.unshift(`${all.site} in ${all.n.toLocaleString('en-GB')} of ${all.rounds.toLocaleString('en-GB')} planted rounds with these signs at about ${clock(all.at)} (all teams).${now.t === null ? ' Say the time for a closer answer.' : ''} ${pct((all.all - all.rounds) / all.all)} of such rounds had no plant.`);
+  const clear = all.share >= CLEAR, m = next(clear ? all.site : null); if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${clock(m.t[0])} and ${clock(m.t[2])}.`);
+  return { say: clear ? `Likely ${all.site}, ${pct(all.share)} of planted rounds like this.${m ? ` Next, watch for ${moveText(d, map, m)}.` : ''}${extra}` : `Still open. ${all.site} was only ${pct(all.share)}, so do not rotate yet.${extra}`, facts, clear };
+}

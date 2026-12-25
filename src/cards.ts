@@ -1,7 +1,7 @@
 import { CLOUD9_GC, type MapData, type Row } from './data.ts';
 
-/** Agrees with the server: stop the opponent's habit, hide one of ours, rehearse an answer. */
-export type CardKind = 'stop' | 'hide' | 'rehearse';
+/** Agrees with the server: a call about the opponent, a habit of ours to change, an extra drill, and a job for one of our players. */
+export type CardKind = 'stop' | 'hide' | 'rehearse' | 'job';
 /** `habit` points to a habit in map.json. The numbers are looked up when a plan opens, so match data is never saved with it. */
 export type Card = { kind: CardKind; title: string; detail: string; habit: string };
 

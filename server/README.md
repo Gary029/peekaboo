@@ -22,7 +22,7 @@ Saves coaches' notes and practice plans in PostgreSQL. The map, Boo and Pe do no
 There are no accounts, so a lost edit key cannot be recovered.
 
 ## MCP: ask Peekaboo from an AI tool
-The server answers at `/mcp` (Streamable HTTP). It is read-only, needs no key and saves nothing. Tools: `list_teams`, `rare_plays`, `practice_round`, `try_100_rounds`. A round has a number, so the same number and choices give the same round here and on the website.
+The server answers at `/mcp` (Streamable HTTP). It is read-only, needs no key and saves nothing. Tools: `list_teams`, `rare_plays`, `practice_round`, `try_100_rounds`, `after_the_plant`, `what_usually_follows`. A round has a number, so the same number and choices give the same round here and on the website.
 
 - Claude Code: `claude mcp add --transport http peekaboo http://localhost:8787/mcp`
 - Tools that use a settings file: `{ "mcpServers": { "peekaboo": { "url": "http://localhost:8787/mcp" } } }`
@@ -34,7 +34,7 @@ Limit: 60 requests a minute for everyone together. Web pages cannot call it.
 
 | Setting | Meaning |
 | --- | --- |
-| `CHAT=on` | Turns it on |
+| `CHAT=on` | Turns it on, also for Boo (`/api/live`): when Boo's own rules do not understand a sentence, Claude reads it and looks up the same counts with a tool |
 | `ANTHROPIC_API_KEY` | The key. Online, keep it in Secret Manager |
 | `CHAT_PER_DAY` | Questions a day for everyone, normally 100. One person gets 10 an hour |
 | `CHAT_MODEL` | Normally `claude-opus-5-6` |

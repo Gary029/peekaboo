@@ -6,10 +6,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const steps = [
   'extract', 'extract:routes', 'extract:gear',
-  'export:map', 'export:bots', 'export:slices', 'export:heights', 'export:usual', 'export:watch',
-  'export:spending', 'export:surprises', 'export:spike', 'export:answers',
-  'verify', 'evaluate', 'check:habits', 'check:bots', 'check:usual', 'check:watch',
-  'check:spike', 'check:gear', 'check:answers', 'check:data',
+  'export:map', 'export:bots', 'export:slices', 'export:heights', 'export:usual', 'export:styles', 'export:watch',
+  'export:spending', 'export:surprises', 'export:spike', 'export:pistol', 'export:live', 'train:site', 'export:answers',
+  'verify', 'evaluate', 'check:habits', 'check:bots', 'check:usual', 'check:styles', 'check:watch',
+  'check:spike', 'check:pistol', 'check:live', 'check:site', 'check:gear', 'check:answers', 'check:data',
 ];
 
 type Snapshot = Map<string, string>;

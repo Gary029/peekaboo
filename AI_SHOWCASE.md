@@ -25,8 +25,9 @@ Our answer: **one agent builds, another one checks, and the numbers are counted 
 
 **5. Junie reviews Claude too.** A read-only [Junie agent](.junie/agents/data-reviewer.md) read code that Claude Code wrote and could not change it. The findings and our answers are in [docs/reviews](docs/reviews).
 
-## Five mistakes we caught
+## Six mistakes we caught
 
+- **A player compared with themselves.** After a change of team, a player's old rounds counted as "others". Junie found this in the new playstyle numbers, and also that our first test could see later matches. After both fixes, two kinds of label no longer held up, so we removed them.
 - **A comparison that left out zeros.** Claude Code's spike screen compared a player over all sites with other teams on only some of them. A normal play could look like a habit. Junie's review found it. Zeros are now stored and a test covers it.
 - **The map missed almost a third of ability uses.** The map made in Air counted only the first use in each round, but 31% of uses were spread over several squares. The review found it, and all 17,165 square counts then matched a separate recount.
 - **A tidy change that would have moved old numbers.** Junie left old Pearl rounds out of everything, as asked. That also took them out of a general table of win chances that Lotus and Haven use. The review put them back, and every Lotus and Haven result stayed the same.
@@ -36,7 +37,7 @@ Our answer: **one agent builds, another one checks, and the numbers are counted 
 It worked the other way too. One of our tests makes commits with the hooks turned off, in a throwaway folder, and our rules forbid that. Junie noticed, ran the other tests and said so. In its last task a helper agent did run that test, and Junie reported that as well.
 
 ## Did AI make it faster?
-We can say what it cost: Junie's first five tasks came to $8.03 in WebStorm's session list. The spike counts cost $1.81, own rounds and the data command $0.63, and two reviews $0.36, from Junie's own session files. The first five added two maps, two kinds of surprise, team spending, past answers and two filters. The two new maps took the opponent and map choices with a clear habit from 6 of 18 to 13 of 36. We did not time the same work without AI, so we make no claim about hours saved.
+We can say what it cost: Junie's first five tasks came to $8.03 in WebStorm's session list. The spike counts cost $1.81, own rounds and the data command $0.63, and four reviews $0.59, from Junie's own session files. The first five added two maps, two kinds of surprise, team spending, past answers and two filters. The two new maps took the opponent and map choices with a clear habit from 6 of 18 to 13 of 36. We did not time the same work without AI, so we make no claim about hours saved.
 
 ## What we would tell another team
 Write down what "done" means before the agent starts. Let a second agent look for what the first one missed. When a number matters, count it again with code that has never seen the first answer.

@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(headless=True, args=['--enable-unsafe-swiftshader'])
+    browser = p.chromium.launch(headless=True, args=['--host-resolver-rules=MAP fonts.googleapis.com 127.0.0.1:9, MAP fonts.gstatic.com 127.0.0.1:9', '--enable-unsafe-swiftshader'])
     for width in (1280, 375):
         page = browser.new_page(viewport={'width': width, 'height': 900}, reduced_motion='reduce')
         errors = []
@@ -51,7 +51,7 @@ with sync_playwright() as p:
                 page.locator('.roster').get_by_role('button', name=scout).click()
                 assert page.locator(section).is_visible(), (width, map_name, scout)
             page.locator('.roster').get_by_role('button', name='Practise it').click()
-            assert map_name in page.locator('#plan input').first.input_value()
+            assert map_name in page.locator('#plan').get_by_label('Plan name').input_value()
             page.emulate_media(media='print')
             assert page.locator('.brief').is_visible()
             assert map_name in page.locator('.brief').inner_text()

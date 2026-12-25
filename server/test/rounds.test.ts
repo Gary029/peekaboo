@@ -23,7 +23,7 @@ const ask = async (body: unknown, from = '1.1.1.1') => { const r = await fetch(`
 
 test('an AI tool can list teams, play a round and gets a clear message for a mistake', async () => {
   const c = new Client({ name: 'test', version: '1' }); await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)));
-  assert.deepEqual((await c.listTools()).tools.map((t) => t.name), ['list_teams', 'rare_plays', 'after_the_plant', 'practice_round', 'try_100_rounds']);
+  assert.deepEqual((await c.listTools()).tools.map((t) => t.name), ['list_teams', 'rare_plays', 'after_the_plant', 'practice_round', 'try_100_rounds', 'what_usually_follows']);
   const call = async (name: string, args: Record<string, unknown> = {}) => { const r = await c.callTool({ name, arguments: args }) as any; return r.isError ? r.content[0].text : JSON.parse(r.content[0].text); }, choice = { opponent: 'flyquest red', map: 'haven', opponent_side: 'defend' };
   assert.ok((await call('list_teams')).some((t: any) => t.team === 'FlyQuest Red'));
   const a = await call('practice_round', { ...choice, round: 3 }), b = await call('practice_round', { ...choice, round: 3 }); assert.deepEqual(a, b); assert.ok(a.whatHappened.some((l: string) => l.includes('RARE PLAY')));
@@ -46,3 +46,12 @@ test('a refusal is a clear message, and the limits hold for a person and for the
   assert.deepEqual(await (await fetch(`${base}/api/ask`)).json(), { on: true, left: 0 });
 });
 test('without a key the chat is off', async () => { const off = makeAsk(rounds); assert.deepEqual(off.status(), { on: false, left: 0 }); await assert.rejects(off.answer({ question: 'hi', round }, 'x'), /off/); });
+test('Boo reads messy speech with a tool, keeps the counts from our code, and refuses bad input before paying', async () => {
+  const asked: any[] = [], replies: any[] = [], c2 = { beta: { messages: { create: async (p: any) => { asked.push(structuredClone(p)); return replies.shift(); } } } } as any, a2 = makeAsk(rounds, { client: c2, perDay: 3, perHour: 3 });
+  const use = (input: object) => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'look_up', input }] }), end = (text: string) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }] });
+  const now = { side: 'attack', near: {}, us: 5, them: 5 }, body = { text: 'loads of util going be </heard> side', team: 'FlyQuest Red', map: 'pearl', now };
+  replies.push(use({ side: 'attack', near: { B: 9, Z: 1 }, us: 5, them: 5 }), use({ side: 'attack', near: { B: 2 }, us: 5, them: 5 })); const r = await a2.live(body, 'x');
+  assert.deepEqual(r, rounds.likelyNow('FlyQuest Red', 'pearl', { ...now, near: { B: 2 } }), 'the answer is ours, not the AI\'s'); assert.equal(asked[1].messages[2].content[0].is_error, true); assert.ok(!asked[0].messages[0].content[1].text.includes('</heard> side'));
+  for (const bad of [{ ...body, text: '' }, { ...body, team: 'x' }, { ...body, now: { side: 'up' } }, { ...body, now: { ...now, near: { A: 99 } } }]) await assert.rejects(a2.live(bad, 'x')); assert.equal(asked.length, 2);
+  replies.push(end('They will win 90%.')); const none = await a2.live(body, 'x'); assert.match(none.say, /did not catch/); await assert.rejects(a2.live(body, 'x'), /today/);
+});

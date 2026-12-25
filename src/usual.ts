@@ -12,7 +12,7 @@ export function usualTitle(d: MapData, p: UsualPerson): string {
   return p.kind === 'first' ? `${who}: often takes the first fight on ${sideName(p.side)}` : p.kind === 'op' ? `${who}: often holds the Operator on ${sideName(p.side)}` : `${who}: often starts at ${p.what} on ${sideName(p.side)}`;
 }
 export function usualProof(p: UsualPerson): string {
-  const what = { first: 'Got the first kill or was the first to die', op: 'Held it', stand: 'Was there after 10 seconds' }[p.kind], them = p.kind === 'stand' ? `Other teams' ${agentName(p.agent)} players` : "Other teams' players";
+  const what = { first: 'Got the first kill or was the first to die', op: 'Held it', stand: 'Was there after 10 seconds' }[p.kind], them = p.kind !== 'op' ? `Other teams' ${agentName(p.agent)} players` : "Other teams' players";
   return `${what} in ${p.n} of ${p.rounds} rounds (${pct(p.n / p.rounds)}) as ${agentName(p.agent)}, in ${p.games} of ${p.played} matches. ${them}: ${pct(p.usual)}.`;
 }
 /** A first answer to discuss, never a promise that it works. */

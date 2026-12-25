@@ -8,6 +8,7 @@ const BLOCKED = [
   /\.(zst|jsonl|parquet|sqlite|sqlite3|duckdb|db)$/i,
   /(^|\/)stl-hackathon-2026-grid-starter(\/|$)/i,
   /(^|\/)derived\//i,
+  /(^|\/)public\/model\//i, // trained on the match data
   /(^|\/)evidence[^/]*\.json$/i,
   /(^|\/)events_\d+_grid/i,
   /(^|\/)(series|rosters|games|players|teams|tournaments|characters)\.csv$/i,

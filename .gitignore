@@ -11,6 +11,8 @@ stl-hackathon-2026-grid-starter/
 *.sqlite
 *.duckdb
 /derived/
+# Trained on the match data. The licence keeps it inside the project, so it is not published here
+/public/model/
 
 # WebStorm: personal files only, shared settings stay in the repo
 .idea/workspace.xml

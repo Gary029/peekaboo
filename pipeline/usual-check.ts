@@ -9,7 +9,7 @@ import { gapOf, MIN_GAMES, MIN_GAP, MIN_ROUNDS, usually, type Kind } from './usu
 const { seen, fives, comps } = loadUsual();
 type Test = { kind: string; before: number; next: number; usual: number; forecast: number; clear: boolean };
 const tests: Test[] = [];
-for (const [, list] of Map.groupBy(seen, (s) => `${s.kind}|${s.map}|${s.side}|${s.kind === 'stand' ? s.agent : ''}`)) for (const [, all] of Map.groupBy(list, (s) => `${s.team}|${s.who}`)) {
+for (const [, list] of Map.groupBy(seen, (s) => `${s.kind}|${s.map}|${s.side}|${s.kind === 'stand' || s.kind === 'first' ? s.agent : ''}`)) for (const [, all] of Map.groupBy(list, (s) => `${s.team}|${s.who}`)) {
   const team = all[0].team, games = [...Map.groupBy(all, (s) => s.game).values()].sort((a, b) => a[0].date.localeCompare(b[0].date));
   games.forEach((game, i) => {
     const now = fives.get(`${game[0].game}|${team}`)!, same = (g: string) => [...(fives.get(`${g}|${team}`) ?? [])].filter((p) => now.has(p)).length >= 3;

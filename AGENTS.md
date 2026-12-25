@@ -1,5 +1,7 @@
 # Rules for coding agents (Claude Code, Junie, Codex)
 
+New to the project? Read `docs/TEAM.md` first: setup, open tasks, where things are, and what we may say.
+
 - Never commit GRID match data, or any extract, cache or database built from it. Extracts go to `PEEKABOO_DERIVED_DIR`, outside this repository.
 - Never bypass the git hooks with `--no-verify`.
 - Read match data from `STL_DATA_DIR`. Stream the `.zst` files; do not unpack them to disk.

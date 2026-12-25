@@ -13,3 +13,4 @@ server/node_modules
 server/test
 **/.env*
 **/evidence*.json
+public/model

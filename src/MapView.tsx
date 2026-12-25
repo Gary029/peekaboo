@@ -1,3 +1,4 @@
+import { TYPES, typeOf, type AgentType } from './agent-types.ts';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { day, type MatchUp, type Spot } from './Boo';
 import { SoWhat } from './SoWhat.tsx';
@@ -60,7 +61,7 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
   const seen = (s: string) => data.rounds[`${first.team}|${first.map}|${s}`]?.[0] ?? 0;
   const start = habit ?? { ...first, side: seen('attack') > seen('defend') ? 'attack' : 'defend' };
   const [team, setTeam] = useState(start.team), [map, setMap] = useState(start.map), [side, setSide] = useState<string>(start.side);
-  const [player, setPlayer] = useState(habit?.player ?? ''), [agent, setAgent] = useState(habit?.agent ?? ''), [mode, setMode] = useState<Mode>('abilities');
+  const [player, setPlayer] = useState(habit?.player ?? ''), [agent, setAgent] = useState(habit?.agent ?? ''), [mode, setMode] = useState<Mode>('abilities'), [type, setTypeOnly] = useState<AgentType | ''>('');
   const [ability, setAbility] = useState(habit?.ability ?? ''), [band, setBand] = useState(0), [pick, setPick] = useState<Pick>(habit && { kind: 'place', id: habit.place }), opened = useRef(false);
   const [patch, setPatch] = useState(''), [lineup, setLineup] = useState(''), [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ key: string; file: SliceFile | null; error: boolean } | null>(null);
@@ -97,6 +98,10 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
     return Object.keys(src).filter((k) => k.startsWith(pre) && k.split('|').length === (player ? 5 : 4)).map((k) => k.split('|').at(-1)!)
       .sort((a, b) => src[`${pre}${b}`][0] - src[`${pre}${a}`][0]);
   }, [data, base, player]);
+  // A type narrows the agents. One agent stays chosen, because two agents of a type can play in the same round.
+  const types = TYPES.filter((t) => agents.some((a) => typeOf(a) === t)), inType = type ? agents.filter((a) => typeOf(a) === type) : agents;
+  const setType = (t: AgentType | '') => { setTypeOnly(t); if (t && typeOf(agent) !== t) setAgent(agents.find((a) => typeOf(a) === t) ?? ''); };
+  useEffect(() => { if (type && typeOf(agent) !== type) setTypeOnly(''); }, [type, agent]);
   const match = (r: Row) => r[0] === team && r[1] === map && r[2] === side && (!player || r[3] === player) && (!agent || r[4] === agent);
   const abilityList = useMemo(() => {
     const used = new Map<string, number>();
@@ -185,9 +190,13 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
           <option value="">All players</option>
           {players.map((p) => <option key={p} value={p}>{data.players[p] ?? p} ({counts.playerRounds[`${base}|${p}`]?.[0] ?? 0} rounds)</option>)}
         </select></label>
-        <label>Agent<select value={agent} onChange={(e) => setAgent(e.target.value)}>
-          <option value="">All agents</option>
-          {agents.map((a) => <option key={a} value={a}>{nice(a)} ({(player ? counts.playerRounds[`${base}|${player}|${a}`] : counts.agentRounds[`${base}|${a}`])?.[0] ?? 0} rounds)</option>)}
+        <label>Agent type<select aria-label="Agent type" value={type} onChange={(e) => setType(e.target.value as AgentType | '')}>
+          <option value="">All types</option>
+          {types.map((t) => <option key={t} value={t}>{t} ({agents.filter((a) => typeOf(a) === t).map(nice).join(', ')})</option>)}
+        </select></label>
+        <label>Agent<select aria-label="Agent" value={agent} onChange={(e) => setAgent(e.target.value)}>
+          {!type && <option value="">All agents</option>}
+          {inType.map((a) => <option key={a} value={a}>{nice(a)} ({(player ? counts.playerRounds[`${base}|${player}|${a}`] : counts.agentRounds[`${base}|${a}`])?.[0] ?? 0} rounds)</option>)}
         </select></label>
         {mode === 'abilities' ? (
           <label>Ability<select value={ability} onChange={(e) => setAbility(e.target.value)} disabled={!abilityList.length}>
