@@ -28,7 +28,7 @@ test("the usual rate leaves the team's own rounds out", () => {
   const [h, ...rest] = findHabits(data(), 'T', 'm');
   assert.equal(rest.length, 0);
   assert.deepEqual([h.place, h.n, h.rounds, h.usual, h.others], [0, 30, 40, 0.2, 60]);
-  assert.equal(proof(data(), h), "30 of 40 rounds (75%) on Testmap defence, in 3 of 3 matches. Other teams' Cypher players: 20%.");
+  assert.equal(proof(data(), h), "30 of 40 rounds (75%) on Testmap defence, in 3 of 3 matches. Other teams' Cypher players: 20% of 60 rounds.");
 });
 test('players who left, and agents nobody else played, give no card', () => {
   assert.deepEqual(findHabits(data({ lineup: { T: ['new'] } }), 'T', 'm'), []);

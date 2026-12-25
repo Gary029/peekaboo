@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { nice, type Card } from './cards.ts';
 import { type MapData, type WatchData, type WatchRound } from './data.ts';
+import { BooSurprises, Operator } from './BooSurprises.tsx';
+import { SoWhat } from './SoWhat.tsx';
+import { booAnswer } from './so-what.ts';
+import { watchCsv } from './exports.ts';
+import { saveFile } from './save-file.ts';
+import type { SurprisesData } from '../pipeline/surprise-types.ts';
 
 export type MatchUp = { team: string; map: string };
 export type Spot = MatchUp & { side: string; player: string; agent: string; ability: string; place: number };
@@ -9,6 +15,8 @@ export const day = (iso: string) => new Date(`${iso}T00:00Z`).toLocaleDateString
 const when = (t: number) => (t < 0 ? `${-t} s before the round started` : `${t} s into the round`);
 const rarity = (v: number) => (v < 0.01 ? 'under 1%' : `about ${pct(v)}`);
 const SORTS = { rare: 'Most unusual', turn: 'Biggest turn', new: 'Newest' };
+export type GearCheck = { timeSurprises: { tests: number; back: number }; gunSurprises: { tests: number; back: number } };
+const checked = (s: { tests: number; back: number }) => s.tests < 15 ? 'too few cases to say' : `${pct(s.back / s.tests)} of ${s.tests.toLocaleString('en-GB')} cases`;
 
 export function watchText(d: MapData, map: string, r: WatchRound) {
   const place = (i: number) => d.maps[map].places[i].name;
@@ -44,29 +52,36 @@ function Heartbeat({ r, team }: { r: WatchRound; team: string }) {
   );
 }
 
-export function BooView({ data, watch, match, onShow, onPractise, onScore }: {
-  data: MapData; watch: WatchData; match: MatchUp; onShow: (s: Spot) => void; onPractise: (c: Card) => void; onScore: (n: number) => void;
+export function BooView({ data, watch, surprises, gearCheck, match, onShow, onPractise, onScore }: {
+  data: MapData; watch: WatchData; surprises: SurprisesData; gearCheck: GearCheck | null; match: MatchUp; onShow: (s: Spot) => void; onPractise: (c: Card) => void; onScore: (n: number) => void;
 }) {
   const [sort, setSort] = useState<keyof typeof SORTS>('rare'), [picked, setPicked] = useState('');
+  const [group, setGroup] = useState<'place' | 'time' | 'gun'>('place');
   const { team, map } = match, name = data.teams[team], where = data.maps[map].name;
   const list = [...watch.lists[`${team}|${map}`] ?? []].sort((a, b) => (sort === 'new' ? b.date.localeCompare(a.date) : sort === 'turn' ? Math.abs(b.turn.by) - Math.abs(a.turn.by) : 0)); // the file is already in the first order
   const r = list.find((x) => x.id === picked) ?? list[0];
-  useEffect(() => onScore(r ? Math.min(5, -Math.log2(r.chance)) : 0), [r]);
+  const extra = surprises.lists[`${team}|${map}`] ?? [], groups = (['place', 'time', 'gun'] as const).filter((g) => g === 'place' ? list.length : extra.some((x) => x.kind === g));
+  const active = groups.includes(group) ? group : groups[0], score = active === 'place' ? r?.chance : extra.find((x) => x.kind === active)?.chance;
+  useEffect(() => onScore(score === undefined ? 0 : Math.min(5, -Math.log2(score))), [score, onScore]);
   const t = r && watchText(data, map, r), detail = useRef<HTMLDivElement>(null);
   // On a phone the details sit under the list, so bring them into view.
   const choose = (id: string) => { setPicked(id); if (matchMedia('(max-width: 760px)').matches) requestAnimationFrame(() => detail.current?.scrollIntoView()); };
   return (
     <section id="boo" className="boo-view" aria-labelledby="boo-title">
       <h2 id="boo-title">Spot it</h2>
-      <p>Pe knows the usual plan. These are the rounds where one player broke it. Unusual does not mean good: watch the round, then decide. Boo looks at each player's first use of an ability, up to 20 seconds into the round, so the map can show other uses too.</p>
+      <p>Pe knows the usual plan. These are the rounds where one player broke it. Unusual does not mean good: watch the round, then decide.</p>
+      <div className="modes" role="group" aria-label="Surprise type">{groups.map((g) => <button key={g} type="button" className={active === g ? 'selected' : ''} aria-pressed={active === g} onClick={() => setGroup(g)}>{g === 'place' ? 'Unusual place' : g === 'time' ? 'Unusual time' : 'Unusual gun'}</button>)}</div>
+      {active && active !== 'place' ? <BooSurprises data={data} surprises={surprises} match={match} kind={active} onShow={onShow} onPractise={onPractise} /> : <>
       <div className="filters">
         <label>Order<select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}>{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        {list.length > 0 && <button type="button" className="link" onClick={() => saveFile(`peekaboo-rounds-${name}-${where}.csv`.replaceAll(' ', '-').toLowerCase(), watchCsv(data, watch, team, map), 'text/csv')}>Save these {list.length} rounds as a list</button>}
       </div>
       {!r || !t ? <p className="none">Not enough data to call anything unusual for {name} on {where}. Boo needs at least 15 earlier uses of an ability by a player in the latest line-up.</p>
         : <div className="watch">
           <ol>{list.map((x) => { const w = watchText(data, map, x); return <li key={x.id}><button type="button" aria-pressed={x.id === r.id} onClick={() => choose(x.id)}><b>{w.title}</b><span>vs {x.foe}, {day(x.date)}, round {x.round}</span><Meter chance={x.chance} /></button></li>; })}</ol>
           <div className="round" ref={detail}>
             <h3>{t.title}</h3>
+            <SoWhat {...booAnswer(data, map, r)} />
             <p>{name} vs {r.foe}, {day(r.date)}. Map {r.number} ({where}), round {r.round}, {when(r.t)}. {name} {r.won ? 'won' : 'lost'} the round on {r.side === 'attack' ? 'attack' : 'defence'}.</p>
             <dl>
               <div><dt>How unusual</dt><dd>{rarity(r.chance)} <Meter chance={r.chance} /></dd><p>Used here {t.before} Other teams: {r.others < 0.01 ? 'under 1%' : pct(r.others)}.</p></div>
@@ -80,6 +95,9 @@ export function BooView({ data, watch, match, onShow, onPractise, onScore }: {
             </div>
           </div>
         </div>}
+      </>}
+      {active === 'time' && <Operator cases={surprises.operator[`${team}|${map}`] ?? []} data={data} />}
+      {gearCheck && active && active !== 'place' && <p className="small">Do they come back? An unusual {active} came back in the player's next match in {checked(active === 'time' ? gearCheck.timeSurprises : gearCheck.gunSurprises)}.</p>}
     </section>
   );
 }

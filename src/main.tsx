@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BooView, type MatchUp, type Spot } from './Boo';
+import { BooView, type GearCheck, type MatchUp, type Spot } from './Boo';
 import { findHabits, firstMatchUp, type Card } from './cards.ts';
 import { BotsView } from './Practice';
 import { CLOUD9_GC, type MapData, type UsualCheck, type UsualData, type WatchData } from './data.ts';
@@ -9,10 +9,20 @@ import { MapView } from './MapView';
 import { Mascot, type Kind } from './Mascot';
 import { PeView } from './Pe';
 import { PlanView, type Check } from './Plan';
+import type { SpendingData } from '../pipeline/spending.ts';
+import { SpikeView } from './Spike';
+import { withOwn } from './own-counts.ts';
+import { readRounds } from './own-rounds.ts';
+import type { SpikeData } from '../pipeline/spike-types.ts';
+import type { SurprisesData } from '../pipeline/surprise-types.ts';
+import type { AnswersCheck, AnswersData } from './answers.ts';
 import './style.css';
 
 const get = (name: string) => fetch(`${import.meta.env.BASE_URL}results/${name}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))));
-const SCREENS = ['pe', 'plan', 'boo', 'bots', 'map'] as const;
+const STORE = 'peekaboo.rounds';
+const SCREENS = ['pe', 'plan', 'boo', 'spike', 'bots', 'map'] as const;
+/** Maps in the data that were out of the pool on 25 December 2026 (patch 13.08 and later). Change this with each new act. */
+const OUT = new Set(['split', 'pearl']);
 type Screen = (typeof SCREENS)[number];
 const SCOUTS: { kind: Kind; name: string; verb: string; text: string; to: Screen }[] = [
   { kind: 'pe', name: 'Pe', verb: 'Know it', text: 'What they usually do', to: 'pe' },
@@ -22,8 +32,14 @@ const SCOUTS: { kind: Kind; name: string; verb: string; text: string; to: Screen
 const asked = (): Screen => { const h = location.hash.slice(1) as Screen; return new URLSearchParams(location.search).has('plan') ? 'plan' : SCREENS.includes(h) ? h : 'pe'; };
 
 /** Everything about one match-up. All screens stay loaded, so nothing typed is lost when you switch. */
-function Game({ data, watch, usual, check, usualCheck }: { data: MapData; watch: WatchData; usual: UsualData; check: Check | null; usualCheck: UsualCheck | null }) {
-  const [match, setMatch] = useState<MatchUp>(() => { const { team, map } = firstMatchUp(data); return { team, map }; });
+function Game({ data: published, watch, usual, spending, surprises, gearCheck, check, usualCheck, answers, answersCheck, spike }: { spike: SpikeData | null; data: MapData; watch: WatchData; usual: UsualData; spending: SpendingData; surprises: SurprisesData; gearCheck: GearCheck | null; check: Check | null; usualCheck: UsualCheck | null; answers: AnswersData | null; answersCheck: AnswersCheck | null }) {
+  const [text, setText] = useState(() => { try { return localStorage.getItem(STORE) ?? ''; } catch { return ''; } }), [counted, setCounted] = useState(true);
+  // A coach's own rounds stay in this browser and are added to the published counts here, for every screen at once.
+  const mine = useMemo(() => { try { const own = text ? readRounds(text, published) : []; return { own, all: withOwn(published, own), rounds: own.reduce((n, t) => n + t.matches.reduce((m, x) => m + x.rounds, 0), 0), error: '' }; } catch (e) { return { own: [], all: published, rounds: 0, error: e instanceof Error ? e.message : 'They could not be read.' }; } }, [text, published]);
+  const keep = (t: string) => { setText(t); setCounted(true); try { if (t) localStorage.setItem(STORE, t); else localStorage.removeItem(STORE); return true; } catch { return false; } };
+  const data = counted && mine.rounds ? mine.all : published, own = counted ? mine.own : [];
+  const [chosen, setMatch] = useState<MatchUp>(() => { const { team, map } = firstMatchUp(published); return { team, map }; });
+  const match = useMemo(() => { if (data.teams[chosen.team] && data.maps[chosen.map]) return chosen; const { team, map } = firstMatchUp(data); return { team, map }; }, [chosen, data]);
   const [screen, setScreen] = useState<Screen>(asked), [cheer, setCheer] = useState({ boo: 0, pe: 0, eka: 0 }), [boo, setBoo] = useState(0), [eka, setEka] = useState(0);
   const [focus, setFocus] = useState<{ habit: Spot | null; count: number }>({ habit: null, count: 0 }), [add, setAdd] = useState<{ card: Card; count: number } | null>(null), stage = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>(() => { try { return localStorage.getItem('peekaboo.view') === '3d' && has3D() ? '3d' : '2d'; } catch { return '2d'; } });
@@ -53,6 +69,9 @@ function Game({ data, watch, usual, check, usualCheck }: { data: MapData; watch:
       <label><span>Opponent</span><select value={match.team} onChange={(e) => choose({ ...match, team: e.target.value })}>{teams.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
       <label><span>Map</span><select value={match.map} onChange={(e) => choose({ ...match, map: e.target.value })}>{maps.map(([m, v]) => <option key={m} value={m}>{v.name}</option>)}</select></label>
     </div>
+    {OUT.has(match.map) && <p className="small pool">{data.maps[match.map].name} was not in the competitive map pool in December 2026. Its habits are still useful if it comes back.</p>}
+    {mine.rounds > 0 && <label className="mine"><input type="checkbox" checked={counted} onChange={(e) => setCounted(e.target.checked)} /> Count my own {mine.rounds} rounds in habits, cards, the map and the bots. The other screens use the match files only.</label>}
+    {mine.error && <p className="small pool" role="alert">Your saved rounds are not counted. {mine.error} Load the file again under "Play a practice round".</p>}
     <nav className="roster" aria-label="Choose a scout">
       {SCOUTS.map((s) => (
         <button key={s.kind} type="button" className={s.kind} aria-current={screen === s.to ? 'page' : undefined} onClick={() => go(s.to)}>
@@ -63,29 +82,35 @@ function Game({ data, watch, usual, check, usualCheck }: { data: MapData; watch:
       ))}
     </nav>
     <div className="extra">
+      {spike && <button type="button" className="tomap" aria-current={screen === 'spike' ? 'page' : undefined} onClick={() => go('spike')}>When the spike goes down</button>}
       <button type="button" className="tomap" aria-current={screen === 'bots' ? 'page' : undefined} onClick={() => go('bots')}>Play a practice round</button>
       <button type="button" className="tomap" aria-current={screen === 'map' ? 'page' : undefined} onClick={openMap}>Open the map</button>
     </div>
     <div className="stage" ref={stage}>
-      <div hidden={screen !== 'boo'}><BooView data={data} watch={watch} match={match} onShow={show} onPractise={put} onScore={setBoo} /></div>
-      <div hidden={screen !== 'pe'}><PeView data={data} watch={watch} usual={usual} check={usualCheck} match={match} onShow={show} onCard={put} /></div>
-      <div hidden={screen !== 'plan'}><PlanView data={data} watch={watch} usual={usual} check={check} match={match} onMatch={choose} add={add} onPacked={setEka} onShow={show} /></div>
-      <div hidden={screen !== 'bots'}><BotsView data={data} watch={watch} match={match} active={screen === 'bots'} view={view} onView={look} onPractise={put} onBoo={() => setCheer((c) => ({ ...c, boo: c.boo + 1 }))} /></div>
-      <div hidden={screen !== 'map'}><MapView data={data} match={match} focus={focus} active={screen === 'map'} view={view} onView={look} /></div>
+      <div hidden={screen !== 'boo'}><BooView data={data} watch={watch} surprises={surprises} gearCheck={gearCheck} match={match} onShow={show} onPractise={put} onScore={setBoo} /></div>
+      <div hidden={screen !== 'pe'}><PeView data={data} watch={watch} usual={usual} check={usualCheck} habitCheck={check} spending={spending} match={match} onShow={show} onCard={put} /></div>
+      <div hidden={screen !== 'plan'}><PlanView data={data} watch={watch} usual={usual} surprises={surprises} check={check} answers={answers} answersCheck={answersCheck} match={match} onMatch={choose} add={add} onPacked={setEka} onShow={show} /></div>
+      {spike && <div hidden={screen !== 'spike'}><SpikeView data={data} spike={spike} match={match} active={screen === 'spike'} view={view} onView={look} onCard={put} /></div>}
+      <div hidden={screen !== 'bots'}><BotsView published={published} own={own} saved={!!text} onOwn={keep} data={data} watch={watch} match={match} active={screen === 'bots'} view={view} onView={look} onPractise={put} onBoo={() => setCheer((c) => ({ ...c, boo: c.boo + 1 }))} /></div>
+      <div hidden={screen !== 'map'}><MapView published={published} data={data} match={match} focus={focus} active={screen === 'map'} view={view} onView={look} /></div>
     </div>
   </>;
 }
 
 function App() {
-  const [results, setResults] = useState<{ data: MapData; watch: WatchData; usual: UsualData } | null>(null), [check, setCheck] = useState<Check | null>(null), [usualCheck, setUsualCheck] = useState<UsualCheck | null>(null), [error, setError] = useState('');
+  const [results, setResults] = useState<{ data: MapData; watch: WatchData; usual: UsualData; spending: SpendingData; surprises: SurprisesData } | null>(null), [check, setCheck] = useState<Check | null>(null), [usualCheck, setUsualCheck] = useState<UsualCheck | null>(null), [gearCheck, setGearCheck] = useState<GearCheck | null>(null), [error, setError] = useState('');
+  const [answers, setAnswers] = useState<AnswersData | null>(null), [answersCheck, setAnswersCheck] = useState<AnswersCheck | null>(null);
+  const [spike, setSpike] = useState<SpikeData | null>(null);
   useEffect(() => {
-    Promise.all([get('map'), get('watch'), get('usual')]).then(([data, watch, usual]) => setResults({ data, watch, usual }), (e) => setError(String(e.message ?? e)));
-    get('habit-check').then(setCheck, () => {}); get('usual-check').then(setUsualCheck, () => {});
+    get('spike').then(setSpike, () => {});
+    Promise.all([get('map'), get('watch'), get('usual'), get('spending'), get('surprises')]).then(([data, watch, usual, spending, surprises]) => setResults({ data, watch, usual, spending, surprises }), (e) => setError(String(e.message ?? e)));
+    get('habit-check').then(setCheck, () => {}); get('usual-check').then(setUsualCheck, () => {}); get('gear-check').then(setGearCheck, () => {});
+    get('answers').then(setAnswers, () => {}); get('answers-check').then(setAnswersCheck, () => {});
   }, []);
   return (
     <main>
       <h1>Peekaboo</h1>
-      {results ? <Game {...results} check={check} usualCheck={usualCheck} />
+      {results ? <Game {...results} spike={spike} gearCheck={gearCheck} check={check} usualCheck={usualCheck} answers={answers} answersCheck={answersCheck} />
         : <p className="wait">{error ? `The results could not be loaded (${error}). On your own computer, run npm run export:map, export:watch and export:usual first.` : 'Loading results…'}</p>}
     </main>
   );

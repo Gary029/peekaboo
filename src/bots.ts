@@ -8,8 +8,9 @@ export const STEP = 5, STEPS = 9, LENGTH = STEP * (STEPS - 1); // a choice every
 /** One player in one match, as counts only. `walk`: step, from place (-1 = not known), to place, rounds. `spots`: place, cell, times.
  * `uses`: ability, step (-1 = before the round), place, rounds. */
 export type Log = { agent: string; rounds: number; walk: number[]; spots: number[]; uses: number[] };
-export type BotMatch = { id: string; date: string; foe: string; rounds: number; players: Record<string, Log> };
-export type BotTeam = { team: string; map: string; side: 'attack' | 'defend'; abilities: string[]; matches: BotMatch[] };
+export type OwnSample = { round: string; player: string; agent: string; uses: Use[] };
+export type BotMatch = { id: string; date: string; foe: string; rounds: number; players: Record<string, Log>; samples?: OwnSample[] };
+export type BotTeam = { team: string; map: string; side: 'attack' | 'defend'; abilities: string[]; matches: BotMatch[]; name?: string };
 /** One player's round as squares at 0, 5, 10 ... s. Null when there is no position, or after they were out. */
 export type Walk = (number | null)[];
 export type Use = { ability: string; step: number; cell: number };

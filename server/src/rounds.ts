@@ -5,6 +5,8 @@ import type { BotTeam, League, Typical } from '../../src/bots.ts';
 import { nice } from '../../src/cards.ts';
 import { CLOUD9_GC, type MapData, type WatchData } from '../../src/data.ts';
 import { fileNames, MANY, other, playRound, setUp, sideName, STYLES, tryMany, type Files, type Side, type Spec, type Style } from '../../src/round.ts';
+import { afterPlant, ENOUGH, share, steps } from '../../src/spike-logic.ts';
+import type { SpikeData } from '../../pipeline/spike-types.ts';
 import { BadInput } from './plan.ts';
 
 export type Rounds = ReturnType<typeof openRounds>;
@@ -36,7 +38,8 @@ export function openRounds(dir: string) {
       const all = Object.entries((s.picks ?? {}) as Record<string, { agent?: unknown; style?: unknown }>); if (all.length > 20) throw new BadInput('Too many changes');
       picks = Object.fromEntries(all.map(([p, v]) => { if (v?.style !== undefined && !Object.hasOwn(STYLES, text(v.style))) throw new BadInput(`Unknown play style. Use one of: ${Object.keys(STYLES).join(', ')}`); return [text(p), { ...(v?.agent !== undefined && { agent: text(v.agent) }), ...(v?.style !== undefined && { style: v.style as Style }) }]; }));
     }
-    return { team: teamId(text(s.team)), map, side, seed, surprise: s.surprise !== false, matches: ids(s.matches), ourMatches: ids(s.ourMatches), plan, picks };
+    const focus = s.focus; if (focus !== undefined && (typeof focus !== 'number' || d.maps[map].places[focus]?.kind !== 'site')) throw new BadInput('The bots can only lean towards a bomb site');
+    return { team: teamId(text(s.team)), map, side, ...(focus !== undefined && { focus: focus as number }), seed, surprise: s.surprise !== false, matches: ids(s.matches), ourMatches: ids(s.ourMatches), plan, picks };
   }
   const playerId = (name: string) => Object.keys(d.players).find((p) => d.players[p].toLowerCase() === name.trim().toLowerCase());
   function teams() {
@@ -47,6 +50,13 @@ export function openRounds(dir: string) {
   function rare(team: string, map: string) {
     const t = teamId(team), m = mapId(map), g = d.maps[m], pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
     return (watch.lists[`${t}|${m}`] ?? []).map((r) => ({ player: d.players[r.player] ?? r.player, agent: nice(r.agent), ability: nice(r.ability), place: g.places[r.place].name, side: r.side, seconds: r.t, chance: pct(r.chance), usual: `${g.places[r.usual].name} (${pct(r.usualShare)} of their ${r.uses} other uses)`, match: `${r.date} vs ${r.foe}, map ${r.number}, round ${r.round}` }));
+  }
+  /** After the plant: rounds won by players alive, where they plant, and what they use. Counts only. */
+  function spike(team: string, map: string) {
+    const t = teamId(team), m = mapId(map), s = once<SpikeData | null>('spike', null); if (!s) throw new BadInput('There are no spike results here');
+    const list = (goal: 'retake' | 'hold') => steps(s.all[m]?.advantage, goal).map((x) => { const v = share(x); return { playersAlive: x.label, rounds: x.rounds, won: v === null ? `not enough data (fewer than ${ENOUGH} rounds)` : `${Math.round(100 * v)}%` }; }), mine = s.teams[`${t}|${m}`];
+    const uses = (side: 'attack' | 'defend') => afterPlant(s, t, m, side).map((a) => ({ player: d.players[a.player] ?? a.player, agent: nice(a.agent), ability: nice(a.ability), used: `${a.n} of ${a.rounds} planted rounds`, otherTeams: `${Math.round(100 * a.usual)}%`, place: a.place }));
+    return { map: d.maps[m].name, allTeams: { retake: list('retake'), holdAfterPlanting: list('hold') }, team: d.teams[t], plants: Object.entries(mine?.attack.sites ?? {}).map(([site, v]) => ({ site, plants: v.plants, won: v.wins })), afterTheyPlant: uses('attack'), whenTheyRetake: uses('defend'), limits: 'Counts from past matches. Past sites and retake results say little about the next match.' };
   }
   function setup(spec: Spec) {
     const s = setUp(d, watch, files(spec.team, spec.map, spec.side), spec); if (!s.theirs.length) throw new BadInput(`No ${sideName(spec.side)} rounds for ${d.teams[spec.team]} on ${d.maps[spec.map].name} in the data`);
@@ -64,6 +74,6 @@ export function openRounds(dir: string) {
     const s = setup(spec), m = tryMany(s), at = s.g.places.filter((p) => p.kind === 'site').map((p) => p.name[0]);
     return { rounds: MANY, averageBotsNearSiteAt20s: Object.fromEntries(at.map((a, i) => [a, m.at[i]])), roundsWithAMeeting: m.rounds, usualFirstMeeting: m.rounds ? `about ${Math.round(m.first)} s, most often near ${s.g.places[m.where[0]].name}` : null, metMost: m.met.slice(0, 5).map(([player, n]) => ({ player, rounds: n })), limits: LIMITS };
   }
-  return { readSpec, playerId, teams, rare, describe, many, siteNames: maps };
+  return { readSpec, playerId, teams, rare, spike, describe, many, siteNames: maps };
 }
-export const LIMITS = 'Bots repeat past counts. They do not shoot, react or work together, nobody wins, and this is not a forecast. Ability use follows the real player. After about 10 seconds the walking is no closer to the real player than to any player of the agent. Play styles are a setting, not data. A meeting only means two players were close.';
+export const LIMITS = 'Bots repeat past counts. They do not shoot, react or work together, nobody wins, and this is not a forecast. Ability use follows the real player. After about 10 seconds the walking is no closer to the real player than to any player of the agent. Play styles and leaning towards a site are settings, not data. A meeting only means two players were close.';

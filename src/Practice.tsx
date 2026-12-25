@@ -8,10 +8,12 @@ import { Map3D, ViewSwitch, type View } from './Map3D';
 import { placeLabels } from './MapView';
 import { COLUMNS, merge, readRounds } from './own-rounds.ts';
 import { botsFor, ENOUGH, fileNames, MANY, playRound, rarePlays, sideName, siteCell, sites as sitesOf, spawn, STYLES, tryMany, walkPlan, type Files, type Picks, type Setup, type Side, type Spec, type Style } from './round.ts';
+import { SoWhat } from './SoWhat.tsx';
+import { botsAnswer } from './so-what.ts';
 import { callouts } from './callouts.ts';
 import { canSpeak, hush, speak } from './voice.ts';
 
-const STORE = 'peekaboo.rounds', FEW = 15, FRESH = 10;
+const FEW = 15, FRESH = 10;
 const files = new Map<string, Promise<unknown>>();
 /** Each file is asked for once. A team that never played this map and side has none. */
 function load<T>(name: string): Promise<T | null> {
@@ -22,29 +24,27 @@ function load<T>(name: string): Promise<T | null> {
 type Loaded = Files & { key: string };
 
 /** Eka's practice round: the opponent's bots on the map, against a plan you draw or against Cloud9 GC's own bots. */
-export function BotsView({ data, watch, match, active, view, onView, onPractise, onBoo }: { data: MapData; watch: WatchData; match: MatchUp; active: boolean; view: View; onView: (v: View) => void; onPractise: (c: Card) => void; onBoo: () => void }) {
-  const [side, setSide] = useState<Side>('defend'), [text, setText] = useState(() => { try { return localStorage.getItem(STORE) ?? ''; } catch { return ''; } }), [say, setSay] = useState('');
+export function BotsView({ published, own, saved, onOwn, data, watch, match, active, view, onView, onPractise, onBoo }: { published: MapData; own: BotTeam[]; saved: boolean; onOwn: (text: string) => boolean; data: MapData; watch: WatchData; match: MatchUp; active: boolean; view: View; onView: (v: View) => void; onPractise: (c: Card) => void; onBoo: () => void }) {
+  const [side, setSide] = useState<Side>('defend'), [say, setSay] = useState('');
   const [got, setGot] = useState<Loaded | null>(null), [failed, setFailed] = useState(false), [seen, setSeen] = useState(false), ourSide: Side = side === 'attack' ? 'defend' : 'attack', key = `${match.team}-${match.map}-${side}`;
   useEffect(() => { if (active) setSeen(true); }, [active]);
   useEffect(() => {
     if (!seen) return; // nothing is downloaded until the screen is opened
     let live = true; setFailed(false);
     const empty = (team: string, s: Side): BotTeam => ({ team, map: match.map, side: s, abilities: [], matches: [] });
-    const team = (id: string, s: Side) => (data.rounds[`${id}|${match.map}|${s}`] ? load<BotTeam>(fileNames(id, match.map, s).theirs) : null), nobody: Typical = { abilities: [], uses: {} };
+    const team = (id: string, s: Side) => (published.rounds[`${id}|${match.map}|${s}`] ? load<BotTeam>(fileNames(id, match.map, s).theirs) : null), nobody: Typical = { abilities: [], uses: {} };
     Promise.all([team(match.team, side), team(CLOUD9_GC, ourSide), load<League>(`everyone-${match.map}-attack`), load<League>(`everyone-${match.map}-defend`), load<Typical>(`agents-${match.map}-attack`), load<Typical>(`agents-${match.map}-defend`)])
       .then(([theirs, ours, attack, defend, a, b]) => { if (live) setGot({ key, theirs: theirs ?? empty(match.team, side), ours: ours ?? empty(CLOUD9_GC, ourSide), leagues: { attack: attack ?? {}, defend: defend ?? {} }, typical: { attack: a ?? nobody, defend: b ?? nobody } }); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [seen, key]);
-  const own = useMemo(() => { try { return text ? readRounds(text, data) : []; } catch { return []; } }, [text, data]);
   const add = async (file?: File) => {
     if (!file) return;
     try {
-      const t = await file.text(), teams = readRounds(t, data), rounds = teams.reduce((n, x) => n + x.matches.reduce((m, y) => m + y.rounds, 0), 0);
-      setText(t); setSay(`Added ${rounds} rounds for ${[...new Set(teams.map((x) => `${data.teams[x.team]} on ${data.maps[x.map].name} ${sideName(x.side)}`))].join(', ')}. They stay in this browser.`);
-      try { localStorage.setItem(STORE, t); } catch { setSay('The rounds work now, but this browser could not keep them for next time.'); }
+      const t = await file.text(), teams = readRounds(t, published), rounds = teams.reduce((n, x) => n + x.matches.reduce((m, y) => m + y.rounds, 0), 0);
+      const kept = onOwn(t); setSay(`Added ${rounds} rounds for ${[...new Set(teams.map((x) => `${x.name ?? data.teams[x.team]} on ${data.maps[x.map].name} ${sideName(x.side)}`))].join(', ')}. ${kept ? 'They stay in this browser.' : 'This browser could not keep them for next time.'}`);
     } catch (e) { setSay(e instanceof Error ? e.message : 'That file could not be read.'); }
   };
-  const forget = () => { try { localStorage.removeItem(STORE); } catch { /* nothing was kept */ } setText(''); setSay('Your own rounds are removed.'); };
+  const forget = () => { onOwn(''); setSay('Your own rounds are removed.'); };
   return (
     <section id="bots" className="bots" aria-labelledby="bots-title">
       <h2 id="bots-title">Practice round</h2>
@@ -52,14 +52,15 @@ export function BotsView({ data, watch, match, active, view, onView, onPractise,
       <div className="modes" role="group" aria-label="The opponent's side">
         {(['defend', 'attack'] as const).map((s) => <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>They {s === 'attack' ? 'attack' : 'defend'}</button>)}
       </div>
-      {got?.key === key ? <Arena key={`${key}|${text.length}`} data={data} watch={watch} match={match} got={got} own={own} active={active} view={view} onView={onView} onPractise={onPractise} onBoo={onBoo} />
+      {got?.key === key ? <Arena key={`${key}|${own.map((t) => t.matches.map((m) => `${m.id}:${m.rounds}`).join()).join(';')}`} data={data} watch={watch} match={match} got={got} own={own} active={active} view={view} onView={onView} onPractise={onPractise} onBoo={onBoo} />
         : <p className="wait">{failed ? 'The bots could not be loaded. Check the connection and choose a side again.' : 'Loading the bots…'}</p>}
       <details className="own">
         <summary>Add your own rounds</summary>
-        <p>Note scrims in a spreadsheet and save it as CSV, one line per note: where a player was at which second, and the ability if they used one. The rounds join the match list above and stay in this browser.</p>
-        <p className="small">Columns: {COLUMNS.join(', ')}. <a href={`${import.meta.env.BASE_URL}example-rounds.csv`} download>Download an example</a> with made-up rounds.</p>
+        <p>Note scrims in a spreadsheet and save it as CSV, one line per note: where a player was at which second, and the ability if they used one. The rounds then count for the bots, for ability habits, Eka's cards and the map. A team that is not in Peekaboo yet becomes a new opponent. The file stays in this browser, but a card you save in a plan is saved with that plan.</p>
+        <p>A player counts only in rounds where you noted them, so also note rounds without an ability. Do not add official matches that Peekaboo already has, or they count twice. For a second match on the same day, write the other team as "Name 2".</p>
+        <p className="small">Columns: {COLUMNS.join(', ')}. For Lotus and Pearl also add patch, such as 13.08, because their layout changed. <a href={`${import.meta.env.BASE_URL}example-rounds.csv`} download>Download an example</a> with made-up rounds.</p>
         <div className="actions"><label className="file">Choose a CSV file<input type="file" accept=".csv,text/csv,text/plain" onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ''; }} /></label>
-          {text && <button type="button" onClick={forget}>Remove my rounds</button>}</div>
+          {saved && <button type="button" onClick={forget}>Remove my rounds</button>}</div>
         <p className="say" role="status">{say}</p>
       </details>
     </section>
@@ -112,20 +113,22 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
   const sites = useMemo(() => sitesOf(g), [g]), cellAt = (i: number) => siteCell(g, floor, i), home = useMemo(() => spawn(g, floor, ourSide), [g, floor]);
   const all = (i: number) => Array.from({ length: 5 }, () => [cellAt(sites[i])]), spread = () => Array.from({ length: 5 }, (_, i) => [cellAt(sites[i % sites.length])]);
   const [who, setWho] = useState<'plan' | 'bots'>('plan'), [plan, setPlan] = useState<number[][]>(() => (ourSide === 'attack' ? all(0) : spread())), [token, setToken] = useState(0);
+  const [focus, setFocus] = useState<number | undefined>(), team = theirs.every((b) => (picks[b.player]?.style ?? 'normal') === (picks[theirs[0]?.player]?.style ?? 'normal')) ? picks[theirs[0]?.player]?.style ?? 'normal' : 'mixed';
   const [seed, setSeed] = useState(1), [surprise, setSurprise] = useState(true), [t, setT] = useState(0), [playing, setPlaying] = useState(false), [fast, setFast] = useState(3), [many, setMany] = useState<ReturnType<typeof tryMany> | null>(null), [voice, setVoice] = useState(false);
   const name = (p: string) => data.players[p] ?? p, placeName = (i: number) => g.places[i].name;
 
   const planned = useMemo(() => walkPlan(plan, home, floor), [plan, home, floor]);
   // One rare play from Boo's list, by a player who is on the map as a bot.
   const rare = useMemo(() => rarePlays(watch, match.team, match.map, side, theirs), [watch, match, side, theirs]);
-  const setup = useMemo((): Setup => ({ d: data, g, floor, side, theirs, ours: ourBots, plan: who === 'plan' ? planned : null, picks, rare }), [data, g, floor, side, theirs, ourBots, who, planned, picks, rare]);
-  const spec: Spec = { team: match.team, map: match.map, side, seed, surprise, matches: theirM.on.map((m) => m.id), picks, ...(who === 'plan' ? { plan } : { ourMatches: ourM.on.map((m) => m.id) }) };
+  const setup = useMemo((): Setup => ({ d: data, g, floor, side, theirs, ours: ourBots, plan: who === 'plan' ? planned : null, picks, rare, focus }), [data, g, floor, side, theirs, ourBots, who, planned, picks, rare, focus]);
+  const spec: Spec = { team: match.team, map: match.map, side, seed, surprise, focus, matches: theirM.on.map((m) => m.id), picks, ...(who === 'plan' ? { plan } : { ourMatches: ourM.on.map((m) => m.id) }) };
   const now = useMemo(() => playRound(setup, seed, surprise), [setup, seed, surprise]), { ourPaths, log } = now;
   const past = log.filter((l) => l.t <= t), list = useRef<HTMLOListElement>(null);
   useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [past.length]); // keep the newest line in view
 
   useEffect(() => { setMany(null); setT(0); setPlaying(false); }, [theirs, ourBots, who]);
   useEffect(() => { setMany(null); }, [plan]);
+  useEffect(() => { setMany(null); setT(0); setPlaying(false); }, [focus]);
   useEffect(() => { if (!active) { setPlaying(false); hush(); } }, [active]);
   useEffect(() => hush, []);
 
@@ -222,7 +225,11 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         <div className="filters">
           <label>Speed<select value={fast} onChange={(e) => setFast(Number(e.target.value))}><option value={1}>Real time</option><option value={3}>3 times</option><option value={6}>6 times</option></select></label>
           <label>Boo's surprise<select value={surprise && rare.length ? 'yes' : 'no'} disabled={!rare.length} onChange={(e) => { setSurprise(e.target.value === 'yes'); setT(0); }}><option value="yes">One rare play</option><option value="no">{rare.length ? 'Off' : 'None found here'}</option></select></label>
+          <label>They lean to<select value={focus ?? ''} onChange={(e) => setFocus(e.target.value === '' ? undefined : Number(e.target.value))}><option value="">As in the data</option>{sites.map((s) => <option key={s} value={s}>{placeName(s)}</option>)}</select></label>
+          <label>Whole team plays<select value={team} onChange={(e) => { const style = e.target.value as Style; setPicks((o) => ({ ...o, ...Object.fromEntries(theirs.map((b) => [b.player, { ...o[b.player], style }])) })); }}>{team === 'mixed' && <option value="mixed">Mixed</option>}{(['normal', 'aggressive', 'careful'] as const).map((k) => <option key={k} value={k}>{STYLES[k]}</option>)}{(team === 'support' || team === 'lurker') && <option value={team}>{STYLES[team]}</option>}</select></label>
+          <label>Round number<input type="number" inputMode="numeric" min={1} max={999999} value={seed} onChange={(e) => { const n = Math.round(Number(e.target.value)); if (n >= 1 && n <= 999999) { setSeed(n); setT(0); setPlaying(false); } }} /></label>
         </div>
+        <p className="small">The same round number with the same choices always gives the same round, so everyone can practise it again.{(focus !== undefined || team !== 'normal') && <b> You changed how they play, so this is a "what if", not their data.</b>}</p>
 
         <div className="modes"><button type="button" aria-pressed={voice} disabled={!canSpeak()} onClick={talk}>{canSpeak() ? `Voice: ${voice ? 'on' : 'off'}` : 'No voice in this browser'}</button></div>
         <Players name={data.teams[match.team]} data={data} team={theirData} bots={theirs} picks={picks} typical={got.typical[side]} league={got.leagues[side]} onChange={change} onReset={() => setPicks({})} />
@@ -233,7 +240,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
           <button type="button" aria-pressed={who === 'bots'} disabled={!ourBots.length} onClick={() => setWho('bots')}>Our real players</button>
         </div>
         {who === 'plan' ? <>
-          <p>Choose a player, then click the map to send them there, up to four stops.</p>
+          <p>Choose a player, then click the map to send them there, up to four stops.{view === '3d' && ' To draw with the keyboard, use the 2D map.'}</p>
           <div className="tokens" role="group" aria-label="Player to move">{plan.map((_, i) => <button key={i} type="button" aria-pressed={token === i} onClick={() => { setToken(i); setT(0); setPlaying(false); }}>{i + 1}</button>)}
             <button type="button" className="wide" onClick={() => { setT(0); setPlan((p) => p.map((s, i) => (i === token ? [] : s))); }}>Clear {token + 1}</button></div>
           <div className="tokens" role="group" aria-label="Ready plans">{sites.map((s, i) => <button key={s} type="button" className="wide" onClick={() => { setT(0); setPlan(all(i)); }}>All {placeName(s)[0]}</button>)}<button type="button" className="wide" onClick={() => { setT(0); setPlan(spread()); }}>Spread</button></div>
@@ -247,6 +254,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         <Ask spec={spec} own={[...theirM.on, ...(who === 'bots' ? ourM.on : [])].some((m) => m.id.startsWith('own|'))} />
         {many && <div className="many" role="status">
           <h3>In {MANY} bot rounds</h3>
+          <SoWhat {...botsAnswer(many, sites.map((s) => placeName(s)), placeName, side, theirs.length)} />
           <p>{many.rounds ? `Someone would meet a bot in ${many.rounds} rounds, usually about ${Math.round(many.first)} s in, most often near ${placeName(many.where[0])}.` : 'Nobody would meet a bot in the first 40 seconds.'}</p>
           <div className="bars">{many.at.map((v, i) => <div key={i}><span style={{ width: `${(100 * v) / 5}%` }} /><i>{placeName(sites[i])[0]} side: {count(v)} of {theirs.length} bots at 20 s</i></div>)}</div>
           {many.met.length > 0 && <p>Met most: {many.met.slice(0, 3).map(([n, v]) => `${n} in ${v}`).join(', ')}.</p>}

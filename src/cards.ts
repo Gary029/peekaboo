@@ -61,16 +61,26 @@ export function firstMatchUp(d: MapData): { team: string; map: string; habit: Ha
 export const nice = (id: string) => (id ? id[0].toUpperCase() + id.slice(1).replaceAll('-', ' ') : id);
 const names = (d: MapData, h: Habit) => ({ who: d.players[h.player] ?? h.player, what: nice(h.ability), where: d.maps[h.map].places[h.place].name });
 
+/** What a player can do about each ability, from how it works in the game. */
+const SMOKE = 'Do not run through it alone. Wait until it ends, or go another way together.', EYE = 'Break it or step out of its view, then change your place.';
+const JOB: Record<string, string> = {
+  trapwire: 'Look for the wire and break it before anyone runs in.', spycam: 'Shoot the camera first. Until then, they see us come.', 'cyber-cage': 'Expect the cage when you go in. Clear close corners, not only the far ones.',
+  alarmbot: 'One player goes first and shoots it. A second player is ready for the fight that follows.', turret: 'Break the turret first, together. Alone, it shows them where you are.', nanoswarm: 'Do not stand still, plant or defuse there until the ground is checked.',
+  trademark: 'Break the trap from far away, or go another way. It slows the first player in.', 'sonic-sensor': 'Walk, do not run or shoot, until the sensor is broken.', 'barrier-mesh': 'Shoot the middle of the barrier, or change to the second route early.', gravnet: 'Spread out, so one net cannot hold two of us.',
+  'arc-rose': 'Expect a flash there. Break it, or look away when you go in.', shear: 'A wall can cut off the first player. Go in close together.', razorvine: 'Stop moving if it opens on you, and let a teammate cover.',
+  'dark-cover': SMOKE, 'sky-smoke': SMOKE, 'poison-cloud': SMOKE, 'toxic-screen': SMOKE, cove: SMOKE, nebula: SMOKE, ruse: SMOKE, 'recon-bolt': EYE, haunt: EYE,
+};
+
 /** A first draft in plain words. It gives an option to discuss, never a promise that it works. */
 export function draft(d: MapData, kind: CardKind, h: Habit): Card {
   const { who, what, where } = names(d, h);
   if (kind === 'stop') return { kind, habit: h.id, title: `${who}: ${what} from ${where}`, detail: h.side === 'defend'
-    ? `Before we go near ${where}, decide who deals with it. Keep a second route ready, because they may move it.`
-    : `Agree who watches ${where} and who stays put, because they may go somewhere else.` };
+    ? `${JOB[h.ability] ?? 'Decide who deals with it before we go near.'} Keep a second route ready, because they may move it.`
+    : `Agree who watches ${where}. ${JOB[h.ability] ?? ''} The others stay put, because they may go somewhere else.`.replace('  ', ' ') };
   if (kind === 'hide') return { kind, habit: h.id, title: `Our ${what} from ${where}`, detail: `${who} does this often enough to be read. Choose one: keep it, move one piece, or use it as bait.` };
   return { kind, habit: h.id, title: `Answer ${who}'s ${what}`, detail: `Run it five times with one of us copying ${who} from ${where}. Then run it twice with the set-up moved.` };
 }
 export function proof(d: MapData, h: Habit): string {
   const side = h.side === 'attack' ? 'attack' : 'defence', pct = (v: number) => `${Math.round(v * 100)}%`;
-  return `${h.n} of ${h.rounds} rounds (${pct(h.n / h.rounds)}) on ${d.maps[h.map].name} ${side}, in ${h.games} of ${h.played} ${h.played === 1 ? 'match' : 'matches'}. Other teams' ${nice(h.agent)} players: ${pct(h.usual)}.`;
+  return `${h.n} of ${h.rounds} rounds (${pct(h.n / h.rounds)}) on ${d.maps[h.map].name} ${side}, in ${h.games} of ${h.played} ${h.played === 1 ? 'match' : 'matches'}. Other teams' ${nice(h.agent)} players: ${pct(h.usual)} of ${h.others.toLocaleString('en-GB')} rounds.`;
 }

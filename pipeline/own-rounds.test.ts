@@ -23,7 +23,7 @@ test('a mistake names its line and what is allowed', () => {
 test('map errors list current maps from the results, not old versions', () => {
   const haven = d.maps.haven, maps = { haven, split: { ...haven, name: 'Split' }, pearl: { ...haven, name: 'Pearl' }, 'lotus-before-12.05': { ...haven, name: 'old Lotus' } };
   assert.throws(() => readRounds(`${head}2026-12-20,us,x,unknown,attack,1,ann,omen,5,A Site,`, { ...d, maps }), /the map must be one of: Haven, Split, Pearl\./);
-  assert.equal(readRounds(`${head}2026-12-20,us,x,Pearl,attack,1,ann,omen,5,A Site,`, { ...d, maps })[0].map, 'pearl');
+  assert.equal(readRounds(`${head.trimEnd()},patch\n2026-12-20,us,x,Pearl,attack,1,ann,omen,5,A Site,,11.08`, { ...d, maps })[0].map, 'pearl');
 });
 test('own matches join the published ones, newest first, with ability numbers matched by name', () => {
   const base: BotTeam = { team: '1', map: 'haven', side: 'defend', abilities: ['turret'], matches: [{ id: 'a', date: '2026-01-01', foe: 'x', rounds: 1, players: {} }] };

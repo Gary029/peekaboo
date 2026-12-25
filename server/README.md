@@ -6,7 +6,7 @@ Saves coaches' notes and practice plans in PostgreSQL. The map, Boo and Pe do no
 1. Start Docker Desktop.
 2. Add `POSTGRES_PASSWORD=<any long random text>` to `.env` in the project folder.
 3. In the project folder: `docker compose up -d --wait`
-4. In `server/`: `npm install`. Then, in the project folder: `npm run dev:plans`. It runs at http://localhost:8787/api/health
+4. In `server/`: `npm install`. Then, in the project folder: `npm run dev:plans`. It runs at http://localhost:8787/api/health. The app must run on its normal port, 5173. For another port, set `ALLOWED_ORIGINS`, or plans stay in the browser
 5. Tests, in `server/`: `npm test`. They use a separate database.
 
 `docker compose down` stops it and keeps saved plans. Adding `-v` deletes them.
@@ -41,10 +41,10 @@ Limit: 60 requests a minute for everyone together. Web pages cannot call it.
 
 The counters are in memory and start again when the server restarts, so also set a spending limit in the Claude Console. Rounds a coach loads from a CSV file are never sent. Claude Opus 5.6 needs 30-day data retention.
 
-## On Google Cloud (online since 24 December 2026)
-https://peekaboo-590820997452.us-central1.run.app runs without a database, so saved plans stay in each visitor's browser.
+## On Google Cloud (not online now)
+The site ran on Cloud Run on 24 December 2026. That project was deleted on 25 December, so the old address no longer works. The steps below create it again.
 
-One Cloud Run service serves the website and saved plans from one address. The website also works with the database off; plans then stay in the browser. The image was tested locally on 24 December 2026. Steps 1 (without billing) and 3 are done in project `peekaboo-c9-35264`; the rest has not been run.
+One Cloud Run service serves the website and saved plans from one address. The website also works with the database off; plans then stay in the browser. The website and the stop switch were tried on 24 December; the database steps have not been run.
 
 **Cost:** the website should stay in Cloud Run's free amount. The database is about $10 a month (db-f1-micro $0.0105 an hour, plus 10 GB of storage), charged while it is on. Set the budget alert first. It sends an email; it does not stop spending.
 
@@ -62,7 +62,7 @@ Use a project of its own, and name it in every command (`--project=PROJECT`), so
    `gcloud run services update peekaboo --region=us-central1 --add-cloudsql-instances=PROJECT:us-central1:peekaboo-db --set-env-vars=PGHOST=/cloudsql/PROJECT:us-central1:peekaboo-db,PGUSER=peekaboo,PGDATABASE=peekaboo --update-secrets=PGPASSWORD=peekaboo-db-password:1 --project=PROJECT`
 8. Open the site and `/api/health`, which should answer `{"ok":true}`.
 
-### Stop switch (`stop/`, on)
+### Stop switch (`stop/`)
 Tested on 24 December 2026 with a pretend over-limit message in test mode; a real disconnect has not been tried. Its account needs Project Billing Manager and Browser on the project.
 
 A small private service that turns off this project's billing when its own Rp100,000 monthly budget is used up. The website then goes offline. Install it before the website, in this order: a Pub/Sub topic; a budget for this project only that sends to the topic; an identity that can only unlink this project's billing (Project Billing Manager on the project; test whether it also needs Project Browser and Billing Account Viewer); the service, private and with `DRY_RUN=true`; a push subscription that signs in. Send a pretend over-budget message, check that the log says `would turn off`, then remove `DRY_RUN`.

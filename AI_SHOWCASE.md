@@ -1,0 +1,42 @@
+# How AI tools built Peekaboo, and how we caught their mistakes
+
+Peekaboo is a VALORANT scouting app for Cloud9 GC. Gary chose the idea, the features and the look. AI agents wrote the code. A coach may act on these numbers, so the main question was not "can AI write this?" but "how do we know it is right?"
+
+Our answer: **one agent builds, another one checks, and the numbers are counted again with separate code.**
+
+## Who did what
+
+| Tool | What it did here | Proof |
+| --- | --- | --- |
+| **JetBrains Air** | The first map of ability and Operator positions, by a Claude agent working in Air from a written task | [Task 1](docs/tasks/01-map-view.md) |
+| **Junie** (JetBrains, command line) | Two of the four maps, Boo's unusual times and guns, Pe's team spending, what other teams did against a habit in Eka, the counts behind the spike screen, own rounds in every habit, and the patch and line-up filters on the map. After each task it recounted a sample of its numbers with separate code | [Task 2](docs/tasks/02-split-and-pearl.md), [task 3](docs/tasks/03-four-maps-on-screen.md), [task 4](docs/tasks/04-guns-timing-spending.md), [task 5](docs/tasks/05-what-worked-against-it.md), [task 6](docs/tasks/06-patch-and-line-up-filters.md) |
+| **WebStorm** | The project home: shared run buttons for the app, tests, build and data server, and one list of Junie's sessions with their cost | [.run](.run), [.idea](.idea) |
+| **Claude Code** | Most of the other code, the task files, and the review of what Air and Junie made | [Build log](docs/BUILD_LOG.md) |
+
+## What made it work
+
+**1. A task file, not a chat.** Each JetBrains task is a short file: the goal, the rules, the traps we already knew, and a "Done when" list. Junie got the place names, the patch in which Pearl changed and the files it could touch.
+
+**2. The project explains itself.** [AGENTS.md](AGENTS.md) holds the rules for every agent: never commit match data, never mix the old and new Lotus, show the sample size with every number. Git hooks stop a commit that contains match data, whoever makes it.
+
+**3. Junie can ask the app.** Peekaboo has a small MCP server. [Junie's settings](.junie/mcp/mcp.json) connect to it, so in task 3 Junie compared its own round counts with the ones the app gives. They matched.
+
+**4. Every number is counted twice.** The [recount skill](.junie/skills/recount/SKILL.md) asks for a throwaway script that shares no code with the app, because a shared mistake would hide.
+
+**5. Junie reviews Claude too.** A read-only [Junie agent](.junie/agents/data-reviewer.md) read code that Claude Code wrote and could not change it. The findings and our answers are in [docs/reviews](docs/reviews).
+
+## Five mistakes we caught
+
+- **A comparison that left out zeros.** Claude Code's spike screen compared a player over all sites with other teams on only some of them. A normal play could look like a habit. Junie's review found it. Zeros are now stored and a test covers it.
+- **The map missed almost a third of ability uses.** The map made in Air counted only the first use in each round, but 31% of uses were spread over several squares. The review found it, and all 17,165 square counts then matched a separate recount.
+- **A tidy change that would have moved old numbers.** Junie left old Pearl rounds out of everything, as asked. That also took them out of a general table of win chances that Lotus and Haven use. The review put them back, and every Lotus and Haven result stayed the same.
+- **A button that opened the wrong map.** "Open the map" always showed the same team. Junie fixed it, and the review then found two cases it had missed.
+- **A pause that looked like a surprise.** Boo said a player used a smoke "194 seconds before the round". The match was paused. Uses before the round starts are no longer shown, and the next task file warned Junie to look for values that cannot be real play.
+
+It worked the other way too. One of our tests makes commits with the hooks turned off, in a throwaway folder, and our rules forbid that. Junie noticed, ran the other tests and said so. In its last task a helper agent did run that test, and Junie reported that as well.
+
+## Did AI make it faster?
+We can say what it cost: Junie's first five tasks came to $8.03 in WebStorm's session list. The spike counts cost $1.81, own rounds and the data command $0.63, and two reviews $0.36, from Junie's own session files. The first five added two maps, two kinds of surprise, team spending, past answers and two filters. The two new maps took the opponent and map choices with a clear habit from 6 of 18 to 13 of 36. We did not time the same work without AI, so we make no claim about hours saved.
+
+## What we would tell another team
+Write down what "done" means before the agent starts. Let a second agent look for what the first one missed. When a number matters, count it again with code that has never seen the first answer.

@@ -63,4 +63,6 @@ const report = (name: string, ts: Test[]) => {
 const table = [report('all habits', tests), report('placed', tests.filter((t) => t.placed)), report('smokes and recon', tests.filter((t) => !t.placed))];
 console.table(table);
 const mean = (f: (t: Test) => number) => +(tests.reduce((s, t) => s + f(t), 0) / tests.length).toFixed(3);
-writeFileSync(join(import.meta.dirname, '../public/results/habit-check.json'), JSON.stringify({ tests: tests.length, before: mean((t) => t.before), next: mean((t) => t.n / t.rounds), others: mean((t) => t.usual) }));
+// For the chart: how many habits fall in each 10% step before and in the next match. Totals only, no players or matches.
+const step = (v: number) => Math.min(9, Math.floor(v * 10)), spread = [...Map.groupBy(tests, (t) => `${step(t.before)}|${step(t.n / t.rounds)}`)].map(([k, v]) => [...k.split('|').map(Number), v.length]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+writeFileSync(join(import.meta.dirname, '../public/results/habit-check.json'), JSON.stringify({ tests: tests.length, before: mean((t) => t.before), next: mean((t) => t.n / t.rounds), others: mean((t) => t.usual), spread }));

@@ -18,8 +18,10 @@ const heights = () => (asked ??= fetch(`${import.meta.env.BASE_URL}results/heigh
 /** Column and row on the map, in squares, like the 2D map uses. */
 export type Pawn = { x: number; y: number; team: 'us' | 'foe'; name: string; to?: [number, number] };
 export type Scene3D = {
-  bars?: { cell: number; v: number; color: string; dim: boolean }[]; picked?: number | null;
+  bars?: { cell: number; v: number; color: string; dim: boolean; tip?: string }[]; picked?: number | null;
   pawns?: Pawn[]; casts?: { cell: number; team: 'us' | 'foe'; fresh: boolean }[]; routes?: { cells: number[]; on: boolean }[]; rings?: number[]; shout?: { cell: number; text: string } | null;
+  /** A planted spike, standing on the square where most of them went down. */
+  spike?: number | null;
 };
 /** This three.js version mixes light in linear colours, so page colours are converted once here. */
 const hue = (c: string) => new THREE.Color(c).convertSRGBToLinear();
@@ -37,24 +39,84 @@ function clear(g: THREE.Object3D) {
   for (const o of [...g.children]) { clear(o); g.remove(o); const m = o as THREE.Mesh & { material?: THREE.Material & { map?: THREE.Texture | null } }; if (!(m as unknown as THREE.Sprite).isSprite) m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose?.(); }
 }
 
-type World = { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; ground: THREE.Group; live: THREE.Group; floor: THREE.InstancedMesh | null; cells: number[]; sprites: Map<string, THREE.Sprite> };
-const START = { turn: 0.35, tilt: 0.85, far: 1 };
+type Cam = { turn: number; tilt: number; far: number; x: number; z: number };
+type World = {
+  renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; ground: THREE.Group; live: THREE.Group; floor: THREE.Mesh | null; cells: number[]; sprites: Map<string, THREE.Sprite>;
+  now: Cam; goal: Cam; grow: number; grown: string; bars: { mesh: THREE.Mesh; base: number; h: number }[]; frame: number; last: number; paint: () => void;
+};
+const START: Cam = { turn: 0.35, tilt: 0.85, far: 1, x: 0, z: 0 }, ABOVE: Cam = { ...START, turn: 0, tilt: 1.5, far: 0.95 };
+/** Ground that changes less than this between two squares is a slope; more is a drop. */
+const SLOPE = 1.4 / M, BASE = -0.7;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** One smooth surface for the whole map: slopes between close heights, cliffs between far ones, and a lit edge around it. */
+function terrain(g: MapInfo, tall: (number | null)[]) {
+  const pos: number[] = [], col: number[] = [], cells: number[] = [], edge: number[] = [], edgeCol: number[] = [], grid: number[] = [], inside = new Set(g.outline), top = Math.max(1, ...tall.map((v) => v ?? 0));
+  const low = hue('#46366d'), high = hue('#9a86cf'), site = hue('#d9a441'), side = hue('#2f2350'), glow = hue('#8f6bff'), dark = new THREE.Color(0, 0, 0);
+  const h = (c: number) => (tall[c] ?? 0) / M, has = (x: number, y: number) => x >= 0 && y >= 0 && x < g.cols && y < g.rows && inside.has(y * g.cols + x);
+  const corner = (c: number, dx: number, dy: number) => {
+    const x = c % g.cols, y = Math.floor(c / g.cols), mine = h(c); let sum = 0, n = 0;
+    for (const cx of [x + dx - 1, x + dx]) for (const cy of [y + dy - 1, y + dy]) if (has(cx, cy)) { const v = h(cy * g.cols + cx); if (Math.abs(v - mine) < SLOPE) { sum += v; n++; } }
+    return n ? sum / n : mine;
+  };
+  const face = (c: number, a: number[], b: number[], d: number[], e: number[], ca: THREE.Color, cb: THREE.Color) => {
+    for (const v of [a, b, d, a, d, e]) pos.push(...v);
+    for (const k of [ca, ca, cb, ca, cb, cb]) col.push(k.r, k.g, k.b);
+    cells.push(c, c);
+  };
+  for (const c of g.outline) {
+    const x = c % g.cols, y = Math.floor(c / g.cols), X = x - g.cols / 2, Z = y - g.rows / 2, [nw, ne, sw, se] = [corner(c, 0, 0), corner(c, 1, 0), corner(c, 0, 1), corner(c, 1, 1)];
+    const paint = low.clone().lerp(high, (tall[c] ?? 0) / top); if (g.places[g.near[c]].kind === 'site') paint.lerp(site, 0.42);
+    face(c, [X, nw, Z], [X, sw, Z + 1], [X + 1, se, Z + 1], [X + 1, ne, Z], paint, paint);
+    // North, east, south, west: the neighbour, my two corners, and the same two corners seen from the neighbour.
+    const around: [number, number, number[], number[], [number, number], [number, number]][] = [
+      [x, y - 1, [X + 1, ne, Z], [X, nw, Z], [1, 1], [0, 1]], [x + 1, y, [X + 1, se, Z + 1], [X + 1, ne, Z], [0, 1], [0, 0]],
+      [x, y + 1, [X, sw, Z + 1], [X + 1, se, Z + 1], [0, 0], [1, 0]], [x - 1, y, [X, nw, Z], [X, sw, Z + 1], [1, 0], [1, 1]]];
+    for (const [nx, ny, a, b, na, nb] of around) {
+      const next = has(nx, ny), n = ny * g.cols + nx, ya = next ? corner(n, ...na) : BASE, yb = next ? corner(n, ...nb) : BASE;
+      if (a[1] - ya > 0.01 || b[1] - yb > 0.01) face(c, a, b, [b[0], Math.min(yb, b[1]), b[2]], [a[0], Math.min(ya, a[1]), a[2]], next ? paint.clone().multiplyScalar(0.6) : side.clone().lerp(paint, 0.35), side);
+      if (next) { if (n > c && Math.abs(a[1] - ya) < 0.05 && Math.abs(b[1] - yb) < 0.05) grid.push(a[0], a[1] + 0.012, a[2], b[0], b[1] + 0.012, b[2]); continue; }
+      const up = 0.42, wall = [a, b, [b[0], b[1] + up, b[2]], a, [b[0], b[1] + up, b[2]], [a[0], a[1] + up, a[2]]];
+      for (const v of wall) edge.push(...v);
+      for (const k of [glow, glow, dark, glow, dark, dark]) edgeCol.push(k.r, k.g, k.b);
+    }
+  }
+  const make = (p: number[], c?: number[]) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); if (c) q.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return q; };
+  const body = make(pos, col); body.computeVertexNormals();
+  return { body, edge: make(edge, edgeCol), grid: make(grid), cells };
+}
 
 export function Map3D({ map, g, show, onPick, label }: { map: string; g: MapInfo; show: Scene3D; onPick?: (cell: number) => void; label: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null), world = useRef<World | null>(null), [tall, setTall] = useState<(number | null)[] | null>(null), [bad, setBad] = useState(''), [cam, setCam] = useState(START), [size, setSize] = useState(0), drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const canvas = useRef<HTMLCanvasElement>(null), world = useRef<World | null>(null), [tall, setTall] = useState<(number | null)[] | null>(null), [bad, setBad] = useState(''), [size, setSize] = useState(0), drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
   useEffect(() => { let live = true; setTall(null); heights().then((h) => { if (live) setTall(h[map]); }, () => { if (live) setBad('The 3D map could not be loaded. The 2D map still works.'); }); return () => { live = false; }; }, [map]);
 
   useEffect(() => {
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({ canvas: canvas.current!, antialias: true, alpha: true }); } catch { setBad('This browser cannot show 3D. The 2D map still works.'); return; }
     renderer.outputEncoding = THREE.sRGBEncoding; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 4 / 3, 0.5, 200), ground = new THREE.Group(), live = new THREE.Group(), sun = new THREE.DirectionalLight(0xfff0dd, 0.85);
-    sun.position.set(-14, 26, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 70 });
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x5a3f86, 0.75), sun, ground, live);
-    const w: World = { renderer, scene, camera, ground, live, floor: null, cells: [], sprites: new Map() }; world.current = w;
+    const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 4 / 3, 0.5, 200), ground = new THREE.Group(), live = new THREE.Group(), sun = new THREE.DirectionalLight(0xfff0dd, 0.95), back = new THREE.DirectionalLight(0xff6fb0, 0.28);
+    sun.position.set(-14, 24, 10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 70 });
+    back.position.set(16, 8, -18); scene.add(new THREE.HemisphereLight(0xffffff, 0x4a3180, 0.62), sun, back, ground, live);
+    const w: World = { renderer, scene, camera, ground, live, floor: null, cells: [], sprites: new Map(), now: { ...START, far: 1.25, turn: 0.05 }, goal: START, grow: 1, grown: '', bars: [], frame: 0, last: 0, paint: () => {} }; world.current = w;
     const see = new ResizeObserver(([e]) => setSize(Math.round(e.contentRect.width))); see.observe(canvas.current!.parentElement!);
-    return () => { see.disconnect(); clear(ground); clear(live); for (const s of w.sprites.values()) { s.material.map?.dispose(); s.material.dispose(); } renderer.dispose(); world.current = null; };
+    return () => { see.disconnect(); cancelAnimationFrame(w.frame); clear(ground); clear(live); for (const s of w.sprites.values()) { s.material.map?.dispose(); s.material.dispose(); } renderer.dispose(); world.current = null; };
   }, []);
+
+  /** Draws until the camera and the bars have arrived, then stops, so a still map costs nothing. */
+  const run = () => {
+    const w = world.current; if (!w || w.frame) return;
+    w.last = performance.now();
+    const step = (time: number) => {
+      const dt = Math.min(0.05, Math.max(0, (time - w.last) / 1000)), k = calm() ? 1 : 1 - Math.exp(-dt * 7), keys = ['turn', 'tilt', 'far', 'x', 'z'] as const; w.last = time;
+      for (const n of keys) w.now[n] = Math.abs(w.goal[n] - w.now[n]) < 0.002 ? w.goal[n] : w.now[n] + (w.goal[n] - w.now[n]) * k;
+      w.grow = calm() ? 1 : Math.min(1, w.grow + dt * 1.8);
+      w.paint();
+      w.frame = keys.some((n) => w.now[n] !== w.goal[n]) || w.grow < 1 ? requestAnimationFrame(step) : 0;
+    };
+    w.frame = requestAnimationFrame(step);
+  };
+  const look = (c: (now: Cam) => Cam) => { const w = world.current; if (!w) return; w.goal = c(w.goal); setTip(null); run(); };
 
   const up = (cell: number) => (tall?.[cell] ?? 0) / M, at = (cell: number) => new THREE.Vector3((cell % g.cols) + 0.5 - g.cols / 2, up(cell), Math.floor(cell / g.cols) + 0.5 - g.rows / 2);
   /** Between two squares the height changes smoothly, so a bot walks up a step and does not jump. */
@@ -68,20 +130,34 @@ export function Map3D({ map, g, show, onPick, label }: { map: string; g: MapInfo
   useEffect(() => {
     const w = world.current; if (!w || !tall) return;
     clear(w.ground);
-    const top = Math.max(...tall.map((v) => v ?? 0)), box = new THREE.BoxGeometry(0.97, 1, 0.97), floor = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ roughness: 0.9 }), g.outline.length), m = new THREE.Matrix4(), low = hue('#4d3c74'), high = hue('#8f7bc0');
-    g.outline.forEach((c, i) => { const p = at(c), h = p.y + 0.6; m.makeScale(1, h, 1).setPosition(p.x, p.y - h / 2, p.z); floor.setMatrixAt(i, m); floor.setColorAt(i, low.clone().lerp(high, (tall[c] ?? 0) / Math.max(1, top))); });
-    floor.castShadow = floor.receiveShadow = true; w.floor = floor; w.cells = g.outline; w.ground.add(floor);
+    const t = terrain(g, tall), floor = new THREE.Mesh(t.body, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.05 }));
+    floor.castShadow = floor.receiveShadow = true; w.floor = floor; w.cells = t.cells; w.ground.add(floor);
+    w.ground.add(new THREE.Mesh(t.edge, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })));
+    w.ground.add(new THREE.LineSegments(t.grid, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.07 })));
     for (const p of placeLabels(g)) if (!small || p.kind !== 'area') { const s = sign(p.text, p.kind === 'site' ? 2 : 0.85, p.kind === 'site' ? '#ffd23f' : '#fff4e2'), c = Math.min(g.rows - 1, Math.floor(p.y)) * g.cols + Math.min(g.cols - 1, Math.floor(p.x)); s.position.copy(stand(p.x, p.y)); s.position.y = up(c) + (p.kind === 'site' ? 1.5 : 0.7); w.ground.add(s); }
+    w.goal = START;
   }, [tall, g, small]);
 
   // Everything that moves is placed again for each picture. Nothing is drawn while nothing changes.
   useEffect(() => {
     const w = world.current; if (!w || !tall || !size) return;
-    clear(w.live);
+    clear(w.live); w.bars = [];
     const mat = (color: string, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: hue(color), roughness: 0.55, ...o }), put = (geo: THREE.BufferGeometry, m: THREE.Material, p: THREE.Vector3, shade = true) => { const o = new THREE.Mesh(geo, m); o.position.copy(p); o.castShadow = shade; w.live.add(o); return o; };
     const text = (key: string, make: () => THREE.Sprite) => { let s = w.sprites.get(key); if (!s) w.sprites.set(key, (s = make())); const c = s.clone(); c.material = s.material.clone(); c.material.map = s.material.map!.clone(); c.material.map.needsUpdate = true; w.live.add(c); return c; };
-    for (const b of show.bars ?? []) { const h = 0.15 + b.v * 3.4, p = at(b.cell); p.y += h / 2; put(new THREE.BoxGeometry(0.72, h, 0.72), mat(b.color, { transparent: b.dim, opacity: b.dim ? 0.35 : 1, emissive: hue(b.color), emissiveIntensity: 0.25 }), p); }
-    if (show.picked != null) { const p = at(show.picked); p.y += 0.06; const o = put(new THREE.RingGeometry(0.42, 0.62, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, depthTest: false }), p, false); o.rotation.x = -Math.PI / 2; o.renderOrder = 4; }
+    for (const b of show.bars ?? []) {
+      const h = 0.12 + b.v * 3.4, p = at(b.cell), base = p.y; p.y += h / 2;
+      const mesh = put(new THREE.CylinderGeometry(0.36, 0.42, h, 24), mat(b.color, { transparent: b.dim, opacity: b.dim ? 0.3 : 1, emissive: hue(b.color), emissiveIntensity: b.dim ? 0.1 : 0.35, roughness: 0.35 }), p); w.bars.push({ mesh, base, h });
+      if (!b.dim) { const f = at(b.cell); f.y += 0.03; const o = put(new THREE.CircleGeometry(0.75, 28), new THREE.MeshBasicMaterial({ color: hue(b.color), transparent: true, opacity: 0.12 + b.v * 0.25, blending: THREE.AdditiveBlending, depthWrite: false }), f, false); o.rotation.x = -Math.PI / 2; }
+    }
+    const key = (show.bars ?? []).map((b) => `${b.cell}:${b.v.toFixed(2)}`).join(); if (key !== w.grown) { w.grown = key; w.grow = 0; }
+    if (show.spike != null) {
+      // Our own simple spike: a dark case with a lit core, not the game's model.
+      const o = new THREE.Group(), add = (geo: THREE.BufferGeometry, m: THREE.Material, y: number) => { const q = new THREE.Mesh(geo, m); q.position.y = y; q.castShadow = true; o.add(q); return q; };
+      add(new THREE.CylinderGeometry(0.34, 0.46, 0.22, 6), mat('#3a2b55'), 0.11); add(new THREE.CylinderGeometry(0.16, 0.26, 0.9, 6), mat('#5d4a86'), 0.65); add(new THREE.OctahedronGeometry(0.28), mat('#7dffcb', { emissive: hue('#2be3a0'), emissiveIntensity: 1 }), 1.35);
+      const ring = add(new THREE.TorusGeometry(1.1, 0.05, 8, 48), new THREE.MeshBasicMaterial({ color: '#7dffcb', transparent: true, opacity: 0.8 }), 0.08); ring.rotation.x = Math.PI / 2; ring.castShadow = false;
+      const bar = show.bars?.find((b) => b.cell === show.spike), p = at(show.spike); o.position.copy(p); o.position.y += bar ? 0.12 + bar.v * 3.4 : 0; w.live.add(o);
+    }
+    if (show.picked != null) { const p = at(show.picked); p.y += 0.06; const o = put(new THREE.RingGeometry(0.5, 0.68, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, depthTest: false }), p, false); o.rotation.x = -Math.PI / 2; o.renderOrder = 4; }
     for (const r of show.routes ?? []) if (r.cells.length > 1) { const pts = r.cells.map((c) => at(c).add(new THREE.Vector3(0, 0.22, 0))), line = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); put(new THREE.TubeGeometry(line, pts.length * 3, r.on ? 0.13 : 0.06, 6), new THREE.MeshBasicMaterial({ color: hue(US), transparent: true, opacity: r.on ? 1 : 0.55 }), new THREE.Vector3(), false); }
     for (const c of show.casts ?? []) {
       const color = c.team === 'us' ? US : FOE, p = at(c.cell); p.y += 0.5; put(new THREE.OctahedronGeometry(0.34), mat(color, { emissive: hue(color), emissiveIntensity: c.fresh ? 0.8 : 0.15 }), p);
@@ -93,44 +169,67 @@ export function Map3D({ map, g, show, onPick, label }: { map: string; g: MapInfo
       const o = new THREE.Group(), [dx, dy] = p.to ?? [0, 0], moving = Math.hypot(dx, dy) > 0.05, hop = moving ? Math.abs(Math.sin((p.x + p.y) * 3)) * 0.22 : 0, skin = mat(p.team === 'us' ? US : FOE);
       const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, sy = 1) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.scale.y = sy; q.castShadow = true; o.add(q); };
       o.scale.setScalar(small ? 1.7 : 1.3); add(new THREE.SphereGeometry(0.56, 20, 16), skin, 0, 0.5, 0, 0.95 + hop * 0.6); for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.17, 10, 8), skin, s * 0.32, 0.98, 0); add(new THREE.SphereGeometry(0.085, 10, 8), mat(INK), s * 0.2, 0.62, 0.5, 1.3); }
-      o.position.copy(stand(p.x, p.y)); o.position.y += hop; o.rotation.y = moving ? Math.atan2(dx, dy) : cam.turn; w.live.add(o);
+      o.position.copy(stand(p.x, p.y)); o.position.y += hop; o.rotation.y = moving ? Math.atan2(dx, dy) : w.now.turn; w.live.add(o);
       const s = text(`${small}|${p.team}|${p.name}`, () => sign(p.name, small ? 1.5 : 1.05, p.team === 'us' ? '#bfe6ff' : '#ffc2d2')); s.position.copy(o.position); s.position.y += small ? 2.6 : 2.05;
     }
     if (show.shout) { const s = text(`!${show.shout.text}`, () => sign(show.shout!.text, 2.8, '#ffd23f', '64px "Bagel Fat One", Figtree, sans-serif')); s.position.copy(at(show.shout.cell)); s.position.y += 3.4; }
-    const h = Math.round(size * 0.8), ratio = Math.min(devicePixelRatio, 2); w.renderer.setPixelRatio(ratio); w.renderer.setSize(size, h, false);
-    const far = Math.max(g.cols, g.rows) * 1.72 * cam.far; w.camera.aspect = size / h; w.camera.position.set(Math.sin(cam.turn) * Math.cos(cam.tilt) * far, Math.sin(cam.tilt) * far, Math.cos(cam.turn) * Math.cos(cam.tilt) * far); w.camera.lookAt(0, 0.5, 0); w.camera.updateProjectionMatrix();
-    w.camera.updateMatrixWorld();
-    const labels = w.ground.children.filter((o): o is THREE.Sprite => o instanceof THREE.Sprite);
-    const boxes = labels.map((s) => {
-      const p = s.position.clone().applyMatrix4(w.camera.matrixWorldInverse), depth = -p.z, center = s.position.clone().project(w.camera);
-      const halfWidth = s.scale.x * w.camera.projectionMatrix.elements[0] / (2 * depth) + 2 / size, halfHeight = s.scale.y * w.camera.projectionMatrix.elements[5] / (2 * depth) + 2 / h;
-      return { left: center.x - halfWidth, right: center.x + halfWidth, top: center.y - halfHeight, bottom: center.y + halfHeight };
-    });
-    visibleLabels(boxes).forEach((visible, i) => { labels[i].visible = visible; });
-    w.renderer.render(w.scene, w.camera);
-  }, [show, tall, g, cam, size, small]);
+    w.paint = () => {
+      const h = Math.round(size * 0.8), ratio = Math.min(devicePixelRatio, 2), { turn, tilt, far: near, x, z } = w.now, ease = 1 - (1 - w.grow) ** 3;
+      if (w.renderer.getPixelRatio() !== ratio) w.renderer.setPixelRatio(ratio);
+      const is = w.renderer.getSize(new THREE.Vector2()); if (is.x !== size || is.y !== h) w.renderer.setSize(size, h, false);
+      for (const b of w.bars) { const s = Math.max(0.02, ease); b.mesh.scale.y = s; b.mesh.position.y = b.base + (b.h * s) / 2; }
+      const far = Math.max(g.cols, g.rows) * 1.6 * near; w.camera.aspect = size / h; w.camera.position.set(x + Math.sin(turn) * Math.cos(tilt) * far, Math.sin(tilt) * far, z + Math.cos(turn) * Math.cos(tilt) * far); w.camera.lookAt(x, -0.9, z); w.camera.updateProjectionMatrix();
+      w.camera.updateMatrixWorld();
+      const labels = w.ground.children.filter((o): o is THREE.Sprite => o instanceof THREE.Sprite);
+      const boxes = labels.map((s) => {
+        const p = s.position.clone().applyMatrix4(w.camera.matrixWorldInverse), depth = -p.z, center = s.position.clone().project(w.camera);
+        const halfWidth = s.scale.x * w.camera.projectionMatrix.elements[0] / (2 * depth) + 2 / size, halfHeight = s.scale.y * w.camera.projectionMatrix.elements[5] / (2 * depth) + 2 / h;
+        return { left: center.x - halfWidth, right: center.x + halfWidth, top: center.y - halfHeight, bottom: center.y + halfHeight };
+      });
+      visibleLabels(boxes).forEach((visible, i) => { labels[i].visible = visible; });
+      w.renderer.render(w.scene, w.camera);
+    };
+    w.paint(); run();
+  }, [show, tall, g, size, small]);
 
-  const turn = (by: number) => setCam((c) => ({ ...c, turn: c.turn + by })), zoom = (by: number) => setCam((c) => ({ ...c, far: Math.min(1.2, Math.max(0.45, c.far * by)) }));
+  const turn = (by: number) => look((c) => ({ ...c, turn: c.turn + by })), zoom = (by: number) => look((c) => ({ ...c, far: Math.min(1.2, Math.max(0.35, c.far * by)) }));
+  const hit = (e: PointerEvent) => {
+    const w = world.current; if (!w?.floor) return null;
+    const b = canvas.current!.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera({ x: ((e.clientX - b.left) / b.width) * 2 - 1, y: 1 - ((e.clientY - b.top) / b.height) * 2 }, w.camera);
+    const bar = ray.intersectObjects(w.bars.map((x) => x.mesh))[0], n = bar ? w.bars.findIndex((x) => x.mesh === bar.object) : -1;
+    if (n >= 0) return show.bars![n].cell;
+    const f = ray.intersectObject(w.floor)[0]?.faceIndex; return f == null ? null : w.cells[f];
+  };
   const move = (e: PointerEvent) => {
-    const d = drag.current; if (!d) return;
+    const d = drag.current;
+    if (!d) {
+      if (e.pointerType === 'touch' || !show.bars) return;
+      const c = hit(e), b = canvas.current!.getBoundingClientRect(), said = c === null ? undefined : show.bars.find((x) => x.cell === c)?.tip;
+      setTip(said ? { x: e.clientX - b.left, y: e.clientY - b.top, text: said } : null); return;
+    }
     const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 6) return;
-    d.moved = true; d.x = e.clientX; d.y = e.clientY; setCam((c) => ({ ...c, turn: c.turn - dx * 0.008, tilt: e.pointerType === 'touch' ? c.tilt : Math.min(1.5, Math.max(0.35, c.tilt + dy * 0.006)) }));
+    d.moved = true; d.x = e.clientX; d.y = e.clientY; look((c) => ({ ...c, turn: c.turn - dx * 0.008, tilt: e.pointerType === 'touch' ? c.tilt : Math.min(1.5, Math.max(0.35, c.tilt + dy * 0.006)) }));
   };
   const lift = (e: PointerEvent) => {
-    const d = drag.current, w = world.current; drag.current = null; if (!d || d.moved || !onPick || !w?.floor) return;
-    const b = canvas.current!.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera({ x: ((e.clientX - b.left) / b.width) * 2 - 1, y: 1 - ((e.clientY - b.top) / b.height) * 2 }, w.camera);
-    const hit = ray.intersectObject(w.floor)[0]; if (hit?.instanceId !== undefined) onPick(w.cells[hit.instanceId]);
+    const d = drag.current; drag.current = null; if (!d || d.moved || !onPick) return;
+    const c = hit(e); if (c !== null) onPick(c);
   };
+  const sites = g.places.filter((p) => p.kind === 'site').sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="map3d">
-      <canvas ref={canvas} role="img" aria-label={label} className={onPick ? 'pick' : ''} onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={lift} onPointerCancel={() => { drag.current = null; }} />
+      <div className="stage3d">
+        <canvas ref={canvas} role="img" aria-label={label} className={onPick ? 'pick' : ''} onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={lift} onPointerCancel={() => { drag.current = null; }} onPointerLeave={() => setTip(null)} />
+        {tip && <span className="tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</span>}
+      </div>
       {(bad || !tall) && <p className="wait" role="status">{bad || 'Loading the 3D map…'}</p>}
       <div className="tokens" role="group" aria-label="Move the camera">
+        <button type="button" className="wide" onClick={() => look(() => START)}>Whole map</button>
+        {sites.map((p) => <button key={p.name} type="button" className="wide" aria-label={`Look at ${p.name}`} onClick={() => look((c) => ({ ...c, tilt: 0.8, far: 0.45, x: p.col - g.cols / 2, z: p.row - g.rows / 2 }))}>{p.name[0]}</button>)}
+        <button type="button" className="wide" onClick={() => look(() => ABOVE)}>From above</button>
         <button type="button" aria-label="Turn left" onClick={() => turn(-Math.PI / 8)}>↺</button><button type="button" aria-label="Turn right" onClick={() => turn(Math.PI / 8)}>↻</button>
-        <button type="button" aria-label="Closer" onClick={() => zoom(0.85)}>+</button><button type="button" aria-label="Farther" onClick={() => zoom(1 / 0.85)}>−</button>
-        <button type="button" className="wide" onClick={() => setCam({ turn: 0, tilt: 1.5, far: 0.95 })}>From above</button><button type="button" className="wide" onClick={() => setCam(START)}>Reset</button>
+        <button type="button" aria-label="Closer" onClick={() => zoom(0.8)}>+</button><button type="button" aria-label="Farther" onClick={() => zoom(1.25)}>−</button>
       </div>
-      <p className="small">Drag to turn the map. Heights are real, measured from where players stood. Walls are not shown, only the ground.</p>
+      <p className="small">Drag to turn the map. Heights are measured from where players stood. Gold ground is a bomb site. Walls are not shown.</p>
     </div>
   );
 }

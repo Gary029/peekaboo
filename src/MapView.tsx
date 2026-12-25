@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { day, type MatchUp, type Spot } from './Boo';
+import { SoWhat } from './SoWhat.tsx';
 import { Map3D, ViewSwitch, type View } from './Map3D';
 import { findHabits, nice } from './cards.ts';
 import { CLOUD9_GC, type MapData, type MapInfo, type Row, type Tally } from './data.ts';
+import { filterSlices, sliceChoices } from './slice-data.ts';
+import type { SliceFile } from '../pipeline/slices.ts';
 
 type RoundInfo = { game: string; date: string; number: number; patch: string; round: number; attack: string; defend: string; winner: string | null };
 /** The rounds behind each count. Match data, so only the local dev server has it. */
@@ -15,7 +18,7 @@ const pct = (n: number, d: number) => `${Math.round((100 * n) / d)}%`;
 
 /** Sequential scale on a dark map: purple for few rounds, bright yellow for the most. */
 const STOPS = [[172, 108, 240], [236, 70, 132], [255, 138, 76], [255, 232, 130]];
-function heat(v: number): string {
+export function heat(v: number): string {
   const x = Math.min(1, Math.max(0, v)) * (STOPS.length - 1), i = Math.min(STOPS.length - 2, Math.floor(x)), f = x - i;
   const [a, b] = [STOPS[i], STOPS[i + 1]];
   return `rgb(${a.map((c, k) => Math.round(c + (b[k] - c) * f)).join(',')})`;
@@ -44,23 +47,48 @@ export function placeLabels(g: MapInfo) {
 
 /** `focus` opens the map on one habit, from a scout's page. Without one it opens on the clearest habit of the match-up. */
 type Look = { active: boolean; view: View; onView: (v: View) => void };
-export function MapView({ data, match, focus, ...look }: { data: MapData; match: MatchUp; focus: { habit: Spot | null; count: number } } & Look) {
+export function MapView({ published, data, match, focus, ...look }: { published: MapData; data: MapData; match: MatchUp; focus: { habit: Spot | null; count: number } } & Look) {
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   useEffect(() => {
     if (import.meta.env.DEV) fetch('/evidence.json').then((r) => (r.ok ? r.json() : null)).then(setEvidence, () => {});
   }, []);
   const clearest = useMemo(() => findHabits(data, match.team, match.map)[0] ?? null, [data, match]);
-  return <MapScreen key={focus.count} data={data} evidence={evidence} habit={focus.habit ?? clearest} start={match} {...look} />;
+  return <MapScreen key={`${focus.count}|${data.teams[match.team]}|${data === published}`} published={published} data={data} evidence={evidence} habit={focus.habit ?? clearest} start={match} {...look} />;
 }
 
-function MapScreen({ data, evidence, habit, start: first, active, view, onView }: Look & { data: MapData; evidence: Evidence | null; habit: Spot | null; start: { team: string; map: string } }) {
+function MapScreen({ published, data, evidence, habit, start: first, active, view, onView }: Look & { published: MapData; data: MapData; evidence: Evidence | null; habit: Spot | null; start: { team: string; map: string } }) {
   const seen = (s: string) => data.rounds[`${first.team}|${first.map}|${s}`]?.[0] ?? 0;
   const start = habit ?? { ...first, side: seen('attack') > seen('defend') ? 'attack' : 'defend' };
   const [team, setTeam] = useState(start.team), [map, setMap] = useState(start.map), [side, setSide] = useState<string>(start.side);
   const [player, setPlayer] = useState(habit?.player ?? ''), [agent, setAgent] = useState(habit?.agent ?? ''), [mode, setMode] = useState<Mode>('abilities');
   const [ability, setAbility] = useState(habit?.ability ?? ''), [band, setBand] = useState(0), [pick, setPick] = useState<Pick>(habit && { kind: 'place', id: habit.place }), opened = useRef(false);
+  const [patch, setPatch] = useState(''), [lineup, setLineup] = useState(''), [attempt, setAttempt] = useState(0);
+  const [loaded, setLoaded] = useState<{ key: string; file: SliceFile | null; error: boolean } | null>(null);
   const placed = useMemo(() => new Set(data.placed), [data]);
   const base = `${team}|${map}|${side}`, g = data.maps[map];
+  const key = `${team}|${map}`, current = loaded?.key === key ? loaded : null, filtered = !!(patch || lineup), wanted = active || filtered; // the choices load when the map opens, so the first click already shows them
+  useEffect(() => {
+    if (!wanted) return;
+    if (!SIDES.some((s) => published.rounds[`${team}|${map}|${s}`]?.[0])) { setLoaded({ key, file: null, error: false }); return; } // only the coach's own rounds
+    const controller = new AbortController();
+    fetch(`${import.meta.env.BASE_URL}results/slices/${encodeURIComponent(team)}-${encodeURIComponent(map)}.json`, { signal: controller.signal })
+      .then((r) => {
+        if (r.status === 404 && !SIDES.some((s) => data.rounds[`${team}|${map}|${s}`]?.[0])) return null;
+        if (!r.ok) throw new Error(String(r.status));
+        return r.json() as Promise<SliceFile>;
+      }).then((file) => setLoaded({ key, file, error: false }), () => { if (!controller.signal.aborted) setLoaded({ key, file: null, error: true }); });
+    return () => controller.abort();
+  }, [wanted, team, map, key, attempt, data]);
+  const choices = useMemo(() => current?.file ? sliceChoices(current.file, side) : { patches: [], lineups: [] }, [current, side]);
+  const sliced = useMemo(() => current?.file && filtered ? filterSlices(current.file, patch, lineup) : null, [current, filtered, patch, lineup]);
+  const ready = !filtered || !!current;
+  const counts = filtered ? sliced ?? { rounds: {}, playerRounds: {}, agentRounds: {}, abilities: [], operator: [] } : data;
+
+  useEffect(() => {
+    if (!current || current.error) return;
+    if (patch && !choices.patches.includes(patch)) setPatch('');
+    if (lineup && !choices.lineups.some((l) => l.key === lineup)) setLineup('');
+  }, [current, choices, patch, lineup]);
 
   const players = useMemo(() => Object.keys(data.playerRounds).filter((k) => k.split('|').length === 4 && k.startsWith(`${base}|`)).map((k) => k.split('|')[3])
     .sort((a, b) => data.playerRounds[`${base}|${b}`][0] - data.playerRounds[`${base}|${a}`][0]), [data, base]);
@@ -77,18 +105,20 @@ function MapScreen({ data, evidence, habit, start: first, active, view, onView }
   }, [data, team, map, side, player, agent, placed]);
 
   // Keep every filter on a value that exists for the others.
-  useEffect(() => { if (player && !players.includes(player)) setPlayer(''); }, [players, player]);
-  useEffect(() => { if (agent && !agents.includes(agent)) setAgent(''); }, [agents, agent]);
-  useEffect(() => { if (!abilityList.includes(ability)) setAbility(abilityList[0] ?? ''); }, [abilityList, ability]);
-  useEffect(() => { if (opened.current) setPick(null); opened.current = true; }, [team, map, side, player, agent, mode, ability, band]);
+  useEffect(() => { if (ready && (!filtered || !current?.error) && player && !players.includes(player)) setPlayer(''); }, [ready, filtered, current, players, player]);
+  useEffect(() => { if (ready && (!filtered || !current?.error) && agent && !agents.includes(agent)) setAgent(''); }, [ready, filtered, current, agents, agent]);
+  useEffect(() => { if (ready && (!filtered || !current?.error) && !abilityList.includes(ability)) setAbility(abilityList[0] ?? ''); }, [ready, filtered, current, abilityList, ability]);
+  useEffect(() => { if (opened.current) setPick(null); opened.current = true; }, [team, map, side, player, agent, mode, ability, band, patch, lineup]);
 
-  const total = player && agent ? data.playerRounds[`${base}|${player}|${agent}`] : player ? data.playerRounds[`${base}|${player}`]
-    : agent ? data.agentRounds[`${base}|${agent}`] : data.rounds[base];
+  // Spreadsheet notes have no guns, so Operator shares use the match files only.
+  const seenIn = mode === 'abilities' || filtered ? counts : published;
+  const total = player && agent ? seenIn.playerRounds[`${base}|${player}|${agent}`] : player ? seenIn.playerRounds[`${base}|${player}`]
+    : agent ? seenIn.agentRounds[`${base}|${agent}`] : seenIn.rounds[base];
   const [rounds, matches] = total ?? [0, 0], enough = rounds >= data.minRounds;
   const rows = useMemo(() => mode === 'abilities'
-    ? data.abilities.filter((r) => match(r) && r[5] === ability)
-    : data.operator.filter((r) => r[5] === String(band) && r[0] === team && r[1] === map && r[2] === side && (!player && !agent ? r[3] === ALL : r[3] !== ALL && match(r))),
-  [data, mode, team, map, side, player, agent, ability, band]);
+    ? counts.abilities.filter((r) => match(r) && r[5] === ability)
+    : counts.operator.filter((r) => r[5] === String(band) && r[0] === team && r[1] === map && r[2] === side && (!player && !agent ? r[3] === ALL : r[3] !== ALL && match(r))),
+  [counts, mode, team, map, side, player, agent, ability, band]);
   const cells = useMemo(() => sum(rows, 6), [rows]), places = useMemo(() => sum(rows, 7), [rows]);
   const max = Math.max(0, ...[...cells.values()].map((c) => c[0])), used = rows.reduce((s, r) => s + r[8][0], 0), usedGames = rows.reduce((s, r) => s + r[8][1], 0);
   const top = [...places].sort((a, b) => b[1][0] - a[1][0] || a[0] - b[0]);
@@ -115,7 +145,7 @@ function MapScreen({ data, evidence, habit, start: first, active, view, onView }
   };
   // Rounds behind the picked square or place, once each, newest match first.
   const proof = useMemo(() => {
-    if (!pick || !evidence) return [];
+    if (!pick || !evidence || filtered) return [];
     const first = new Map<number, number>();
     for (const r of rows) for (const [c, refs] of Object.entries(evidence[mode][r.slice(0, 6).join('|')] ?? {})) {
       if (pick.kind === 'cell' ? Number(c) !== pick.id : g.near[Number(c)] !== pick.id) continue;
@@ -123,9 +153,9 @@ function MapScreen({ data, evidence, habit, start: first, active, view, onView }
     }
     const list = [...first].map(([i, s]) => ({ ...evidence.rounds[i], s })).sort((a, b) => b.date.localeCompare(a.date) || a.game.localeCompare(b.game) || a.round - b.round);
     return [...Map.groupBy(list, (r) => r.game).values()];
-  }, [pick, evidence, rows, mode, g]);
+  }, [pick, evidence, rows, mode, g, filtered]);
   const labels = useMemo(() => placeLabels(g), [g]);
-  const solid = useMemo(() => ({ picked: cell, bars: enough ? [...cells].map(([c, [n]]) => ({ cell: c, v: max ? n / max : 0, color: heat(max ? n / max : 0), dim: pick?.kind === 'place' && g.near[c] !== pick.id })) : [] }), [cells, enough, max, pick, cell, g]);
+  const solid = useMemo(() => ({ picked: cell, bars: enough ? [...cells].map(([c, [n]]) => ({ cell: c, v: max ? n / max : 0, color: heat(max ? n / max : 0), dim: pick?.kind === 'place' && g.near[c] !== pick.id, tip: `${g.places[g.near[c]].name}: ${n} of ${rounds} rounds` })) : [] }), [cells, enough, max, pick, cell, g, rounds]);
   const span = data.spans[`${team}|${map}`], sideName = side === 'attack' ? 'attack' : 'defence';
   const patches = span && (span.patches.length > 1 ? `patches ${span.patches[0]} to ${span.patches.at(-1)}` : `patch ${span.patches[0]}`);
 
@@ -153,11 +183,11 @@ function MapScreen({ data, evidence, habit, start: first, active, view, onView }
         </select></label>
         <label>Player<select value={player} onChange={(e) => setPlayer(e.target.value)}>
           <option value="">All players</option>
-          {players.map((p) => <option key={p} value={p}>{data.players[p] ?? p} ({data.playerRounds[`${base}|${p}`][0]} rounds)</option>)}
+          {players.map((p) => <option key={p} value={p}>{data.players[p] ?? p} ({counts.playerRounds[`${base}|${p}`]?.[0] ?? 0} rounds)</option>)}
         </select></label>
         <label>Agent<select value={agent} onChange={(e) => setAgent(e.target.value)}>
           <option value="">All agents</option>
-          {agents.map((a) => <option key={a} value={a}>{nice(a)} ({(player ? data.playerRounds[`${base}|${player}|${a}`] : data.agentRounds[`${base}|${a}`])?.[0] ?? 0} rounds)</option>)}
+          {agents.map((a) => <option key={a} value={a}>{nice(a)} ({(player ? counts.playerRounds[`${base}|${player}|${a}`] : counts.agentRounds[`${base}|${a}`])?.[0] ?? 0} rounds)</option>)}
         </select></label>
         {mode === 'abilities' ? (
           <label>Ability<select value={ability} onChange={(e) => setAbility(e.target.value)} disabled={!abilityList.length}>
@@ -174,13 +204,29 @@ function MapScreen({ data, evidence, habit, start: first, active, view, onView }
             {data.bands.map((b, i) => <option key={b} value={i}>{b}</option>)}
           </select></label>
         )}
+        <label>Patches<select aria-label="Patches" value={patch} onChange={(e) => setPatch(e.target.value)}>
+          <option value="">All patches</option>
+          {!current && patch && <option value={patch}>{patch} and later</option>}
+          {choices.patches.map((p) => <option key={p} value={p}>{p} and later</option>)}
+        </select></label>
+        <label>Line-up<select aria-label="Line-up" value={lineup} onChange={(e) => setLineup(e.target.value)}>
+          <option value="">All line-ups</option>
+          {!current && lineup && <option value={lineup}>{lineup.split('|').map(nice).join(', ')}</option>}
+          {choices.lineups.map((l) => <option key={l.key} value={l.key}>{l.agents.map(nice).join(', ')} ({l.rounds} rounds, all patches)</option>)}
+        </select></label>
       </div>
 
+      {data !== published && <p className="small">{filtered ? 'Patch and line-up choices use the match files only, without your own rounds.' : mode === 'abilities' ? 'Your own notes name a place, not an exact spot, so they show in the middle of that place.' : 'Your own notes have no guns, so this uses the match files only.'}</p>}
+      {filtered && !current && <p className="small">Loading…</p>}
+      {current?.error && <p className="small">Could not load patch and line-up choices. <button type="button" onClick={() => { setLoaded(null); setAttempt((n) => n + 1); }}>Try again</button></p>}
+
       <p className="summary" aria-live="polite">
-        {!enough ? <>Not enough data: {who} has {rounds} rounds here, fewer than {data.minRounds}.</>
+        {!ready || (filtered && current?.error) ? <>Filtered results are unavailable.</> : !enough ? <>Not enough data: {who} has {rounds} rounds here, fewer than {data.minRounds}.</>
           : <><b>{who}</b> {mode === 'abilities' ? <>used <b>{what}</b></> : <>had <b>{what}</b>,</>} in {used} of {rounds} rounds on {g.name} {sideName}, in {usedGames} of {games(matches)}.</>}
-        {span && <span className="dates"> {day(span.from)} to {day(span.to)}, {patches}.</span>}
+        {!filtered && span && <span className="dates"> {day(span.from)} to {day(span.to)}, {patches}.</span>}
       </p>
+
+      {enough && ready && !(filtered && current?.error) && top.length > 0 && <SoWhat coach={`${top[0][1][0] / rounds >= 0.3 ? `${g.places[top[0][0]].name} is the place to plan for: ${top[0][1][0]} of ${rounds} rounds.` : `No single place stands out. The most common is ${g.places[top[0][0]].name}, in only ${top[0][1][0]} of ${rounds} rounds.`} ${team === CLOUD9_GC ? 'An opponent can see this too.' : 'Check it before you commit.'}`} />}
 
       <div className="mapwrap">
         <ViewSwitch view={view} onView={onView} />
@@ -216,7 +262,7 @@ function MapScreen({ data, evidence, habit, start: first, active, view, onView }
             <ul>{rs.map((r) => <li key={r.round}><b>Round {r.round}</b> {r.s < 0 ? `${-r.s} s before it started` : `at ${r.s} s`}{r.winner && <span> · {r.winner === data.teams[team] ? 'won' : 'lost'}</span>}</li>)}</ul>
           </div>)}
         </div>
-        : (pick.kind === 'cell' ? cells : places).has(pick.id) && <p className="local">We do not publish the full list of rounds. It opens when you run Peekaboo beside your own copy of the data.</p>)}
+        : (pick.kind === 'cell' ? cells : places).has(pick.id) && <p className="local">{filtered ? 'Round lists are not available with these filters.' : 'We do not publish the full list of rounds. It opens when you run Peekaboo beside your own copy of the data.'}</p>)}
     </section>
   );
 }

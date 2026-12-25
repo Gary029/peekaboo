@@ -22,9 +22,10 @@ export function makeMcp(rounds: Rounds) {
     };
     s.registerTool('list_teams', { title: 'List teams', description: 'Teams, their latest line-up, and how many rounds and matches the data has on each map and side.', annotations: look }, () => answer(rounds.teams));
     s.registerTool('rare_plays', { title: 'Rare plays', description: 'Ability uses that were very unusual for that player, with the match and round to watch. Unusual does not mean good.', inputSchema: { team, map }, annotations: look }, (a) => answer(() => rounds.rare(a.team, a.map)));
+    s.registerTool('after_the_plant', { title: 'After the plant', description: 'What happens once the spike is down: rounds won by players alive (all teams on this map), where this team plants, and which abilities its players use then.', inputSchema: { team, map }, annotations: look }, (a) => answer(() => rounds.spike(a.team, a.map)));
     s.registerTool('practice_round', { title: 'Play a practice round', description: 'One round of the opponent\'s bots against Cloud9 GC\'s bots, second by second: abilities, places and who would meet. The same round number and choices always give the same round, also on the website.', inputSchema: { ...choice, round: z.number().int().min(1).max(1_000_000).default(1), surprise: z.boolean().default(true).describe('Add one rare play from the opponent') }, annotations: look },
       (a) => answer(() => rounds.describe(spec(a, { seed: a.round, surprise: a.surprise }))));
-    s.registerTool('try_100_rounds', { title: 'Try 100 rounds', description: 'Plays 100 bot rounds and gives averages: how many opponents are near each site at 20 seconds, and who Cloud9 GC would meet first. A summary of the past, not a forecast.', inputSchema: choice, annotations: look }, (a) => answer(() => rounds.many(spec(a))));
+    s.registerTool('try_100_rounds', { title: 'Try 100 rounds', description: 'Plays 100 bot rounds and gives averages: how many opponents are near each site at 20 seconds, and which opponents Cloud9 GC would meet most. A summary of the past, not a forecast.', inputSchema: choice, annotations: look }, (a) => answer(() => rounds.many(spec(a))));
     return s;
   };
   // Every request stands alone, so nothing is remembered between callers.

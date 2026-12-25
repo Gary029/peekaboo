@@ -42,7 +42,7 @@ select, input, textarea { min-height: 44px; padding: 8px 12px; border: 2px solid
 .actions button:disabled { opacity: 0.6; cursor: wait; }
 
 /* Screens */
-.stage { grid-column: 1 / -1; min-width: 0; scroll-margin-top: 12px; }
+.stage { grid-column: 1 / -1; min-width: 0; scroll-margin-top: 12px; overflow-x: clip; }
 section { background: var(--panel); padding: 24px; clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 30px 100%, 0 calc(100% - 30px)); }
 section p { margin: 8px 0; } section > p { max-width: 70ch; }
 .boo-view h2 { color: var(--yellow); } .pe-view h2 { color: var(--blue); } .plan h2 { color: var(--pink); }
@@ -85,6 +85,11 @@ h3 { margin: 0; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
 .bars i { position: absolute; left: 10px; top: 4px; font-style: normal; font-size: 14px; font-weight: 800; }
 .tag { display: inline-block; border-radius: 6px; padding: 1px 10px; background: var(--blue); color: var(--ink); }
 
+.spending { width: 100%; max-width: 860px; margin: 12px 0; border-collapse: collapse; border-radius: 14px; overflow: hidden; background: var(--ground); }
+.spending :is(th, td) { padding: 10px 14px; text-align: left; vertical-align: top; } .spending tbody tr { border-top: 2px solid var(--panel); }
+.spending span { display: block; font-size: 14px; font-weight: 400; color: var(--soft); } .spending td b { font-size: 20px; }
+@media (max-width: 760px) { .spending { font-size: 14px; } .spending :is(th, td) { padding: 8px 6px; } .spending td b { font-size: 17px; } .spending span { font-size: 12px; } }
+
 /* Eka: practice cards, bright like cards in a hand */
 .plan .wide { grid-column: span 2; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 24px 20px; margin: 20px 0 28px; }
@@ -96,10 +101,11 @@ h3 { margin: 0; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
 .plan textarea { resize: vertical; display: block; }
 .card p { margin: 0; font-size: 14px; } .proofline { font-weight: 600; color: var(--c, inherit); }
 .card .link { align-self: start; border: 0; min-height: 32px; padding: 4px 0; background: none; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.answers { border-top: 1px solid var(--line); padding-top: 10px; overflow-wrap: anywhere; } .answers h4 { margin: 0 0 6px; } .answers ul { list-style: none; padding: 0; margin: 0; } .answers li { margin: 8px 0; } .answers .link:disabled { opacity: 0.5; cursor: not-allowed; }
 .say { min-height: 1.5em; font-weight: 600; }
 
 /* Map */
-.modes { display: inline-flex; gap: 10px; margin: 8px 0; }
+.modes { display: inline-flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
 .summary b { font-weight: 800; } .summary .dates { color: var(--soft); font-size: 14px; }
 .mapwrap { max-width: 720px; }
 .mapwrap svg { width: 100%; height: auto; display: block; border-radius: 14px; background: var(--ground); }
@@ -157,6 +163,7 @@ details summary { cursor: pointer; min-height: 44px; display: list-item; padding
   .brief { display: block; color: #000; font-size: 10.5pt; line-height: 1.35; overflow-wrap: anywhere; }
   .brief h1 { font-size: 20pt; color: #000; } .brief h2 { font: 700 12pt Figtree, sans-serif; }
   .brief p { margin: 4pt 0; }
+  .brief section .answer-line { max-width: none; font-size: 9pt; }
   .brief section { clip-path: none; background: none; color: #000; margin: 8pt 0; padding: 6pt 10pt; border: 1.5pt solid #000; border-radius: 8pt; break-inside: avoid; }
   .brief ul { margin: 4pt 0; padding-left: 14pt; } .brief .pre { white-space: pre-wrap; }
   .brief footer { margin-top: 12pt; font-size: 9pt; }
@@ -164,3 +171,18 @@ details summary { cursor: pointer; min-height: 44px; display: list-item; padding
 
 .players .filters { margin: 0 0 12px; align-items: end; } .players select { width: 100%; min-width: 0; text-overflow: ellipsis; } .link { background: none; border: 0; padding: 10px 0; min-height: 44px; color: var(--blue); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .ask .said { display: grid; gap: 10px; max-height: 340px; overflow-y: auto; } .ask .said > div { padding: 10px 14px; border-radius: 10px; background: var(--ground); } .ask .said p { margin: 0; } .ask .q { font-weight: 700; color: var(--yellow); } .ask .q span { font-weight: 400; color: var(--soft); font-size: 14px; } .ask form { display: flex; gap: 10px; } .ask input { flex: 1; min-width: 0; font-size: 16px; } .ask button:disabled { opacity: 0.5; cursor: not-allowed; }
+.stage3d { position: relative; } .tip { position: absolute; transform: translate(-50%, calc(-100% - 14px)); padding: 6px 10px; border-radius: 8px; background: var(--ink); border: 1px solid var(--line); font-size: 14px; font-weight: 700; white-space: nowrap; pointer-events: none; z-index: 2; }
+/* The answer first */
+.sowhat.sowhat.sowhat { margin: 16px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; } .sowhat div { padding: 14px 18px; border-radius: 14px; background: var(--raise); } .sowhat.sowhat.sowhat dt { font-size: 16px; font-weight: 800; color: var(--yellow); } .sowhat.sowhat.sowhat dd { margin: 2px 0 0; font-size: 17px; font-weight: 500; line-height: 1.4; }
+.chart { margin: 20px 0 8px; max-width: 720px; } .chart figcaption { font-weight: 700; margin-bottom: 12px; } .chart svg { width: 100%; height: auto; display: block; }
+.chart .grid { stroke: var(--line); stroke-width: 1; } .chart .axis { font-size: 13px; fill: var(--soft); text-anchor: middle; } .chart .site { font-size: 18px; font-weight: 800; fill: var(--yellow); text-anchor: middle; } .chart .won { fill: var(--blue); } .chart .lost { fill: none; stroke: var(--blue); stroke-width: 1.8; }
+.columns { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; text-align: center; } .columns li { display: flex; flex-direction: column; align-items: center; min-width: 0; } .columns b { font-size: 22px; } .columns small { color: var(--soft); }
+.columns .col { width: 100%; height: 130px; display: flex; align-items: end; border-radius: 8px; background: var(--ground); overflow: hidden; margin: 4px 0 6px; } .columns i { display: block; width: 100%; border-radius: 6px 6px 0 0; background: #2f86c4; } .columns .even i { background: var(--yellow); }
+.plants { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; } .plants > * { min-width: 0; }
+@media (max-width: 520px) { .columns { gap: 5px; } .columns span:not(.col), .columns small { font-size: 12px; } .columns b { font-size: 18px; } }
+@media (min-width: 1000px) { .plants .mapwrap { float: none; width: auto; margin: 0; } }
+.agree { max-width: 460px; } .agree .dot { fill: var(--blue); fill-opacity: 0.75; } .agree .same { stroke: var(--soft); stroke-width: 2; stroke-dasharray: 6 5; } .agree .axis.start { text-anchor: start; }
+.take { list-style: none; margin: 10px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; } .take li { display: flex; flex-direction: column; gap: 8px; } .take button { min-height: 44px; border: 0; border-radius: 10px; padding: 8px 18px; font-weight: 800; background: var(--raise); box-shadow: 0 4px 0 #150b20; } .take button:hover { background: #4a3568; } .take span { font-size: 14px; color: var(--soft); }
+.brief .proofline { font-size: 9pt; font-weight: 400; }
+.pool { grid-column: 1 / -1; text-align: center; margin: 0 auto; }
+.mine { display: block; text-align: center; margin: 0 auto; max-width: 70ch; }

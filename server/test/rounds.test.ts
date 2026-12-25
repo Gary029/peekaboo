@@ -23,11 +23,12 @@ const ask = async (body: unknown, from = '1.1.1.1') => { const r = await fetch(`
 
 test('an AI tool can list teams, play a round and gets a clear message for a mistake', async () => {
   const c = new Client({ name: 'test', version: '1' }); await c.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)));
-  assert.deepEqual((await c.listTools()).tools.map((t) => t.name), ['list_teams', 'rare_plays', 'practice_round', 'try_100_rounds']);
+  assert.deepEqual((await c.listTools()).tools.map((t) => t.name), ['list_teams', 'rare_plays', 'after_the_plant', 'practice_round', 'try_100_rounds']);
   const call = async (name: string, args: Record<string, unknown> = {}) => { const r = await c.callTool({ name, arguments: args }) as any; return r.isError ? r.content[0].text : JSON.parse(r.content[0].text); }, choice = { opponent: 'flyquest red', map: 'haven', opponent_side: 'defend' };
   assert.ok((await call('list_teams')).some((t: any) => t.team === 'FlyQuest Red'));
   const a = await call('practice_round', { ...choice, round: 3 }), b = await call('practice_round', { ...choice, round: 3 }); assert.deepEqual(a, b); assert.ok(a.whatHappened.some((l: string) => l.includes('RARE PLAY')));
   const jett = await call('practice_round', { ...choice, agents: { evv: 'jett' }, play_styles: { evv: 'lurker' } }); assert.ok(jett.opponent.bots.some((x: any) => x.player === 'evv' && x.agent === 'Jett' && x.playStyle === 'lurker' && x.basedOn.includes('none of their own')));
+  assert.equal((await call('after_the_plant', { team: 'FlyQuest Red', map: 'haven' })).allTeams.retake.length, 5);
   assert.equal((await call('try_100_rounds', choice)).rounds, 100); assert.ok((await call('rare_plays', { team: 'FlyQuest Red', map: 'haven' })).length > 0);
   assert.match(await call('practice_round', { ...choice, opponent: 'Nobody' }), /Use one of/); await c.close();
 });

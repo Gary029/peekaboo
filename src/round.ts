@@ -27,8 +27,10 @@ export const sites = (g: MapInfo) => g.places.flatMap((p, i) => (p.kind === 'sit
 export const siteCell = (g: MapInfo, floor: Floor, i: number) => middle(g, floor, i);
 
 type Rare = Pick<WatchRound, 'player' | 'place' | 't' | 'ability'>;
+/** Bots drift towards one site. Our own setting for "what if", like the play styles. */
+export type Focus = number | undefined;
 /** Five bots, one round. Support and lurker bots go last, because they need to know where the others are. */
-export function squad(bots: Bot[], picks: Picks, g: MapInfo, floor: Floor, side: Side, roll: () => number, rare?: Rare | null): Run[] {
+export function squad(bots: Bot[], picks: Picks, g: MapInfo, floor: Floor, side: Side, roll: () => number, rare?: Rare | null, focus?: Focus): Run[] {
   const out: Run[] = Array(bots.length), style = (b: Bot) => picks[b.player]?.style ?? 'normal', late = (b: Bot) => style(b) === 'support' || style(b) === 'lurker', enemy = spawn(g, floor, other(side));
   const far = (a: number, b: number) => Math.min(60, floor.apart(a, b));
   for (const i of [...bots.keys()].sort((a, b) => Number(late(bots[a])) - Number(late(bots[b])) || a - b)) {
@@ -36,7 +38,8 @@ export function squad(bots: Bot[], picks: Picks, g: MapInfo, floor: Floor, side:
     const near = (cell: number, step: number) => Math.min(...mates.map((p) => far(cell, p[Math.min(p.length - 1, (step * 5) / TICK)])));
     const lean = s === 'aggressive' || s === 'careful' ? (place: number) => Math.exp(((s === 'careful' ? 1 : -1) * far(middle(g, floor, place), enemy)) / 5)
       : late(b) && mates.length ? (place: number, step: number) => Math.exp(((s === 'lurker' ? 1 : -1) * near(middle(g, floor, place), step)) / 4) : undefined;
-    out[i] = play(b, floor, g.near, roll, rare?.player === b.player ? rare : undefined, lean);
+    const pull = focus === undefined ? lean : (place: number, step: number) => (lean?.(place, step) ?? 1) * Math.exp(-far(middle(g, floor, place), middle(g, floor, focus)) / 5);
+    out[i] = play(b, floor, g.near, roll, rare?.player === b.player ? rare : undefined, pull);
   }
   return out;
 }
@@ -47,14 +50,14 @@ export function walkPlan(plan: number[][], home: number, floor: Floor): number[]
   return plan.map((stops) => { let at = 0, from = home; const goals = stops.map((cell) => { const o = { t: at, cell }; at += Math.min(LENGTH, floor.apart(from, cell)) / SPEED + 0.5; from = cell; return o; }); return follow(floor, home, goals); });
 }
 
-export type Setup = { d: MapData; g: MapInfo; floor: Floor; side: Side; theirs: Bot[]; ours: Bot[]; plan: number[][] | null; picks: Picks; rare: Rare[] };
+export type Setup = { d: MapData; g: MapInfo; floor: Floor; side: Side; theirs: Bot[]; ours: Bot[]; plan: number[][] | null; picks: Picks; rare: Rare[]; focus?: Focus };
 export type Line = { t: number; foe: boolean | null; boo: boolean; cell: number; who: string; text: string };
 export type Round = { theirs: Run[]; ours: Run[]; ourPaths: number[][]; meets: Meet[]; log: Line[] };
 /** `plan` holds the walked paths of a drawn plan, or null when our own bots play. */
 export function playRound(s: Setup, seed: number, boo: boolean): Round {
   const { d, g, floor } = s, name = (p: string) => d.players[p] ?? p, place = (i: number) => g.places[i].name;
   const roll = dice(seed * 7919), rare = boo && s.rare.length ? s.rare[Math.floor(roll() * s.rare.length)] : null;
-  const theirs = squad(s.theirs, s.picks, g, floor, s.side, roll, rare), ours = s.plan ? [] : squad(s.ours, s.picks, g, floor, other(s.side), roll), ourPaths = s.plan ?? ours.map((r) => r.path);
+  const theirs = squad(s.theirs, s.picks, g, floor, s.side, roll, rare, s.focus), ours = s.plan ? [] : squad(s.ours, s.picks, g, floor, other(s.side), roll), ourPaths = s.plan ?? ours.map((r) => r.path);
   const meets = meetings(ourPaths, theirs.map((r) => r.path), floor), our = (i: number) => (s.plan ? `Your player ${i + 1}` : name(ours[i].player));
   const calls = (runs: Run[], foe: boolean): Line[] => runs.flatMap((r) => r.calls.map((c) => ({ t: c.t, foe, boo: !!c.boo, cell: c.cell, who: name(r.player), text: `${name(r.player)}: ${nice(c.ability)}, ${place(c.place)}` })));
   const log = [...calls(theirs, true), ...calls(ours, false), ...meets.map((m): Line => ({ t: m.t, foe: null, boo: false, cell: m.cell, who: '', text: `${our(m.ours)} would meet ${name(theirs[m.theirs].player)} near ${place(g.near[m.cell])}` }))].sort((a, b) => a.t - b.t);
@@ -75,11 +78,11 @@ export function tryMany(s: Setup, rounds = MANY) {
 }
 
 /** Everything needed to play a round again elsewhere. It holds choices only: no names typed by a person, and never someone's own rounds. */
-export type Spec = { team: string; map: string; side: Side; seed: number; surprise: boolean; matches?: string[]; ourMatches?: string[]; plan?: number[][]; picks?: Picks };
+export type Spec = { team: string; map: string; side: Side; seed: number; surprise: boolean; matches?: string[]; ourMatches?: string[]; plan?: number[][]; picks?: Picks; focus?: number };
 export function setUp(d: MapData, watch: WatchData, files: Files, spec: Spec): Setup {
   const g = d.maps[spec.map], floor = new Floor(g), picks = spec.picks ?? {}, chosen = (t: BotTeam, ids?: string[]) => (ids ? t.matches.filter((m) => ids.includes(m.id)) : t.matches), us = other(spec.side);
   const theirs = botsFor(d, files.theirs, chosen(files.theirs, spec.matches), files.leagues[spec.side], files.typical[spec.side], picks);
   const ours = spec.plan ? [] : botsFor(d, files.ours, chosen(files.ours, spec.ourMatches), files.leagues[us], files.typical[us], picks);
-  return { d, g, floor, side: spec.side, theirs, ours, plan: spec.plan ? walkPlan(spec.plan, spawn(g, floor, us), floor) : null, picks, rare: rarePlays(watch, spec.team, spec.map, spec.side, theirs) };
+  return { d, g, floor, side: spec.side, theirs, ours, plan: spec.plan ? walkPlan(spec.plan, spawn(g, floor, us), floor) : null, picks, rare: rarePlays(watch, spec.team, spec.map, spec.side, theirs), focus: spec.focus };
 }
 export const fileNames = (team: string, map: string, side: Side) => ({ theirs: `${team}-${map}-${side}`, ours: `${CLOUD9_GC}-${map}-${other(side)}` });

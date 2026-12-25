@@ -1,19 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { watchText, type MatchUp } from './Boo';
 import { draft, findHabits, proof, type Card, type CardKind, type Habit } from './cards.ts';
 import { CLOUD9_GC, type MapData, type UsualData, type WatchData } from './data.ts';
 import { findUsual, usualProof, usualTitle } from './usual.ts';
 import { hasServer, list, LocalOnly, open, remove, save, type Plan, type Saved } from './plans.ts';
+import { chatText, drillSteps, playerNotes, watchCsv, type Sheet } from './exports.ts';
+import { saveFile } from './save-file.ts';
+import type { SurprisesData } from '../pipeline/surprise-types.ts';
+import { surpriseEvidence } from './surprise-text.ts';
+import { Answers } from './Answers.tsx';
+import { briefAnswer, checkText, eligibleAnswers, findAnswers, type AnswersCheck, type AnswersData } from './answers.ts';
 
 const KINDS: { kind: CardKind; label: string }[] = [{ kind: 'stop', label: 'Stop' }, { kind: 'hide', label: 'Hide' }, { kind: 'rehearse', label: 'Rehearse' }];
 const DETAIL = 300, NOTES = 600;
 const blank = (kind: CardKind): Card => ({ kind, title: '', detail: '', habit: '' });
-export type Check = { tests: number; before: number; next: number; others: number };
+export type Check = { tests: number; before: number; next: number; others: number; spread: [before: number, next: number, habits: number][] };
 
 /** Eka: three practice cards, saved plans and a page to print. */
-export function PlanView({ data, watch, usual, check, match, onMatch, add, onShow, onPacked }: {
-  data: MapData; watch: WatchData | null; usual: UsualData; check: Check | null; match: MatchUp; onMatch: (m: MatchUp) => void; add: { card: Card; count: number } | null; onShow: (h: Habit) => void; onPacked: (n: number) => void;
+export function PlanView({ data, watch, usual, surprises, check, answers, answersCheck, match, onMatch, add, onShow, onPacked }: {
+  data: MapData; watch: WatchData | null; usual: UsualData; surprises: SurprisesData; check: Check | null; answers: AnswersData | null; answersCheck: AnswersCheck | null; match: MatchUp; onMatch: (m: MatchUp) => void; add: { card: Card; count: number } | null; onShow: (h: Habit) => void; onPacked: (n: number) => void;
 }) {
   const maps = useMemo(() => Object.keys(data.maps).filter((m) => !m.includes('-before-')), [data]);
   const teams = useMemo(() => Object.keys(data.teams).filter((t) => t !== CLOUD9_GC).sort((a, b) => data.teams[a].localeCompare(data.teams[b])), [data]);
@@ -26,6 +32,7 @@ export function PlanView({ data, watch, usual, check, match, onMatch, add, onSho
   };
   const [plan, setPlan] = useState<Plan>(() => fresh(match.team, match.map)), [saved, setSaved] = useState<Saved | null>(null);
   const [mine, setMine] = useState<Saved[]>(list), [say, setSay] = useState(''), [busy, setBusy] = useState(false), [sure, setSure] = useState(false);
+  const [sheet, setSheet] = useState<Sheet>('coach'), print = (s: Sheet) => { flushSync(() => setSheet(s)); window.print(); };
   const drafts = useRef(new Map<string, { plan: Plan; saved: Saved | null }>());
   const team = teams.find((t) => data.teams[t] === plan.opponent) ?? '', { map } = plan;
   const found = useMemo(() => ({ stop: choices('stop', team, map), hide: choices('hide', team, map) }), [data, team, map]);
@@ -62,12 +69,25 @@ export function PlanView({ data, watch, usual, check, match, onMatch, add, onSho
   const startNew = () => { drafts.current.clear(); setPlan(fresh(match.team, match.map)); setSaved(null); setSay('New plan started.'); setSure(false); history.replaceState(null, '', location.pathname); };
   const evidence = (c: Card) => { const h = options(c.kind).find((x) => x.id === c.habit); const r = c.habit.startsWith('round|') && watch?.lists[`${team}|${map}`]?.find((x) => x.id === c.habit);
     if (r) return `Seen against ${r.foe}, round ${r.round}. This place: ${watchText(data, map, r).before}`;
+    const s = surpriseEvidence(surprises, team, map, c.habit); if (s) return s;
     const u = c.habit.startsWith('usual|') && findUsual(usual, c.habit); if (u) return usualProof(u);
     return h ? proof(data, h) : c.habit ? 'This habit is no longer in the latest results.' : ''; };
   // Three lines for the players' page: the clearest habits, whoever they belong to.
   const know = [...(usual[`${team}|${map}`]?.people ?? []).map((p) => ({ gap: p.gap, title: usualTitle(data, p), text: usualProof(p) })), ...found.stop.map((h) => ({ gap: h.gap, title: draft(data, 'stop', h).title, text: proof(data, h) }))].sort((a, b) => b.gap - a.gap).slice(0, 3);
   const where = data.maps[map]?.name ?? map;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const printedAnswer = (c: Card) => {
+    const h = c.kind !== 'hide' && found.stop.find((x) => x.id === c.habit);
+    if (!answers || !h) return '';
+    const entry = findAnswers(answers, h), a = eligibleAnswers(entry).find((x) => x.kind !== 'ability' || data.maps[map]?.places[x.place]);
+    return `Other teams did${entry?.pooled ? ' (same habit by other teams included)' : ''}: ${a ? briefAnswer(data.maps, map, a) : 'not enough data.'}`;
+  };
+
+  const cards = KINDS.map(({ kind, label }) => ({ ...plan.cards.find((x) => x.kind === kind)!, label })), notes = useMemo(() => playerNotes(data, usual, team, map), [data, usual, team, map]), rounds = watch?.lists[`${team}|${map}`]?.length ?? 0;
+  const changed = !!saved && JSON.stringify([plan.title, plan.notes, plan.cards.filter((c) => c.title.trim()).map((c) => [c.kind, c.title, c.detail, c.habit])]) !== JSON.stringify([saved.title, saved.notes, saved.cards.filter((c) => c.title.trim()).map((c) => [c.kind, c.title, c.detail, c.habit])]);
+  const chat = () => navigator.clipboard.writeText(chatText(plan.title || `${plan.opponent} on ${where}`, cards.map((c) => ({ ...c, proof: evidence(c) })), plan.notes, saved && !changed && !saved.id.startsWith('local-') ? location.href : undefined)).then(() => setSay('Copied. Paste it in Discord or any chat.'), () => setSay('This browser did not allow copying.'));
+  const head = <><h1>{plan.title || `${plan.opponent} on ${where}`}</h1>
+    <p>Cloud9 GC against {plan.opponent}, {where}. Printed {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.</p></>;
 
   return (
     <>
@@ -85,7 +105,7 @@ export function PlanView({ data, watch, usual, check, match, onMatch, add, onSho
               <legend>{label}</legend>
               {list.length > 0
                 ? <label>Habit<select value={h ? c.habit : ''} onChange={(e) => { const x = list.find((y) => y.id === e.target.value); setSay(''); setPlan({ ...plan, cards: plan.cards.map((y) => (y.kind === kind ? (x ? draft(data, kind, x) : blank(kind)) : y)) }); }}>
-                  <option value="">{c.habit.startsWith('round|') ? 'From Boo' : c.habit.startsWith('usual|') ? 'From Pe' : 'Write my own'}</option>
+                  <option value="">{['round|', 'time|', 'gun|'].some((prefix) => c.habit.startsWith(prefix)) ? 'From Boo' : c.habit.startsWith('usual|') ? 'From Pe' : 'Write my own'}</option>
                   {list.map((x) => <option key={x.id} value={x.id}>{draft(data, 'stop', x).title} ({x.side === 'attack' ? 'attack' : 'defence'})</option>)}
                 </select></label>
                 : <p className="none">No clear habit found for {kind === 'hide' ? 'Cloud9 GC' : plan.opponent} on {where}. That can mean too few rounds, new players, or that they play like everyone else. You can write your own card.</p>}
@@ -93,29 +113,43 @@ export function PlanView({ data, watch, usual, check, match, onMatch, add, onSho
               {evidence(c) && <p className="proofline">{evidence(c)}</p>}
               {h && <button type="button" className="link" onClick={() => onShow(h)}>See it on the map</button>}
               <label>What to try<textarea rows={4} value={c.detail} maxLength={DETAIL} onChange={(e) => edit(kind, { detail: e.target.value })} /></label>
+              {kind !== 'hide' && h && answers && <Answers data={data} results={answers} habit={h} detail={c.detail} onAdd={(detail) => edit(kind, { detail })} />}
             </fieldset>;
           })}
         </div>
         <label className="notes">Notes<textarea rows={3} value={plan.notes} maxLength={NOTES} onChange={(e) => { setSay(''); setPlan({ ...plan, notes: e.target.value }); }} /></label>
+        {answers && <p className="small">{checkText(answersCheck)}</p>}
         {check && <p className="small">Habits fade, so treat a card as something to check. We looked at {check.tests} habits picked this way and counted them in the player's next match: {pct(check.before)} of rounds before, {pct(check.next)} next time, and {pct(check.others)} for other teams.</p>}
 
         <div className="actions">
           <button type="button" className="main" disabled={busy} onClick={store}>{saved && !saved.key && !saved.id.startsWith('local-') ? 'Save my copy' : 'Save plan'}</button>
-          <button type="button" onClick={() => window.print()}>Print one page</button>
           <button type="button" disabled={busy} onClick={startNew}>New plan</button>
-          {saved && !saved.id.startsWith('local-') && <button type="button" onClick={() => navigator.clipboard.writeText(location.href).then(() => setSay('Link copied. Anyone with it can read the plan.'), () => setSay('Copy the address from the top of the browser.'))}>Copy link</button>}
+          {saved && !saved.id.startsWith('local-') && <button type="button" onClick={() => changed ? setSay('Save the plan first. The link still opens the old words.') : navigator.clipboard.writeText(location.href).then(() => setSay('Link copied. Anyone with it can read the plan.'), () => setSay('Copy the address from the top of the browser.'))}>Copy link</button>}
           {saved && (saved.key || saved.id.startsWith('local-')) && <button type="button" disabled={busy} onClick={() => (sure ? run(async () => { await remove(saved); startNew(); return 'Plan deleted.'; }) : setSure(true))}>{sure ? 'Yes, delete it' : 'Delete'}</button>}
         </div>
         <p className="say" role="status">{say}</p>
+        <h3 className="part">Take it to the team</h3>
+        <ul className="take">
+          <li><button type="button" onClick={() => print('coach')}>Coach page</button><span>The three cards on one page.</span></li>
+          <li><button type="button" onClick={() => print('players')}>Player notes</button><span>What each opponent repeats and what we do about it.</span></li>
+          <li><button type="button" onClick={() => print('drill')}>Drill sheet</button><span>How to run the cards in a VALORANT custom game.</span></li>
+          <li><button type="button" onClick={chat}>Copy for Discord</button><span>The cards as a message.</span></li>
+          {rounds > 0 && watch && <li><button type="button" onClick={() => saveFile(`peekaboo-rounds-${plan.opponent}-${where}.csv`.replaceAll(' ', '-').toLowerCase(), watchCsv(data, watch, team, map), 'text/csv')}>Rounds to watch</button><span>{rounds} of Boo's rounds with date, round and second, for a spreadsheet.</span></li>}
+        </ul>
+        <p className="small">VALORANT cannot load plans or bots from another app, so these are for people to read. Study them before the match: many events do not let players use notes while they play.</p>
         {mine.length > 0 && <div className="saved"><span>Saved plans:</span>{mine.map((p) => <button key={p.id} type="button" disabled={busy} aria-pressed={saved?.id === p.id} onClick={() => load(p.id)}>{p.title}</button>)}</div>}
       </section>
 
       {createPortal(<article className="brief" aria-hidden="true">
-        <h1>{plan.title || `${plan.opponent} on ${where}`}</h1>
-        <p>Cloud9 GC against {plan.opponent}, {where}. Printed {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
-        {KINDS.map(({ kind, label }) => { const c = plan.cards.find((x) => x.kind === kind)!; return c.title.trim() && <section key={kind} className={kind}><h2>{label}: {c.title}</h2><p>{c.detail}</p>{evidence(c) && <p className="proofline">{evidence(c)}</p>}</section>; })}
+        {head}
+        {sheet === 'players' && notes.map((p) => <section key={p.player}><h2>{p.player}</h2>{p.notes.length ? p.notes.map((n) => <div key={n.title}><p><b>{n.title}.</b> {n.job}</p><p className="proofline">{n.proof}</p></div>) : <p>No clear habit found. Play your normal game.</p>}</section>)}
+        {sheet === 'drill' && <><h2>Set up the custom game</h2><ol>{drillSteps(where).map((s) => <li key={s}>{s}</li>)}</ol>
+          {cards.filter((c) => c.title.trim()).map((c) => <section key={c.kind}><h2>{c.label}: {c.title}</h2><p>{c.detail}</p><p>Tries that went as planned: ☐ 1 ☐ 2 ☐ 3 ☐ 4 ☐ 5</p></section>)}</>}
+        {sheet === 'coach' && <>
+        {KINDS.map(({ kind, label }) => { const c = plan.cards.find((x) => x.kind === kind)!; return c.title.trim() && <section key={kind} className={kind}><h2>{label}: {c.title}</h2><p>{c.detail}</p>{evidence(c) && <p className="proofline">{evidence(c)}</p>}{printedAnswer(c) && <p className="answer-line">{printedAnswer(c)}</p>}</section>; })}
         {know.length > 0 && <><h2>What they usually do</h2><ul>{know.map((k) => <li key={k.title}><b>{k.title}.</b> {k.text}</li>)}</ul></>}
         {plan.notes.trim() && <><h2>Notes</h2><p className="pre">{plan.notes}</p></>}
+        </>}
         <footer>Past habits, not predictions. Match data by GRID. Not endorsed by Riot Games. Made with Peekaboo.</footer>
       </article>, document.body)}
     </>
