@@ -3,6 +3,11 @@ import { after, before, test } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { makeApp } from '../src/app.ts';
 import { makePool, migrate } from '../src/db.ts';
+import { makeSite } from '../src/site.ts';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { request } from 'node:http';
 
 // Uses its own database, so saved plans are never touched.
 const admin = makePool(), pool = makePool('peekaboo_test');
@@ -52,4 +57,19 @@ test('only our own site may call it from a browser', async () => {
 test('stops a flood of new plans', async () => {
   let last = 0; for (let i = 0; i < 9; i++) last = (await call('POST', '/plans', plan)).status;
   assert.equal(last, 429);
+});
+test('serves only the built website, and still does when the database is off', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'peekaboo-')); mkdirSync(join(dir, 'dist/assets'), { recursive: true });
+  writeFileSync(join(dir, 'secret.json'), 'secret'); writeFileSync(join(dir, 'dist/index.html'), '<h1>Peekaboo</h1>'); writeFileSync(join(dir, 'dist/assets/a.js'), '1');
+  let tries = 0;
+  const s = makeApp(pool, { site: makeSite(join(dir, 'dist')), ready: async () => { tries++; throw new Error('database off'); } });
+  await new Promise<void>((r) => { s.listen(0, '127.0.0.1', r); });
+  const port = (s.address() as AddressInfo).port, get = (p: string) => fetch(`http://127.0.0.1:${port}${p}`);
+  try {
+    const home = await get('/?plan=x'); assert.equal(home.status, 200); assert.equal(await home.text(), '<h1>Peekaboo</h1>'); assert.match(home.headers.get('content-security-policy')!, /default-src 'self'/);
+    assert.match((await get('/assets/a.js')).headers.get('cache-control')!, /immutable/);
+    // Sent as typed: fetch would tidy these paths first.
+    for (const p of ['/../secret.json', '/%2e%2e/secret.json', '/..\\secret.json', '/evidence.json', '//x']) assert.equal(await new Promise((r) => request({ port, host: '127.0.0.1', path: p }, (x) => { x.resume(); r(x.statusCode); }).end()), 404, p);
+    assert.equal((await get('/api/health')).status, 500); await get('/api/health'); assert.equal(tries, 2, 'tries again');
+  } finally { s.close(); rmSync(dir, { recursive: true }); }
 });

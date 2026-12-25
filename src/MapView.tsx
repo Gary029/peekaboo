@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { day, type Spot } from './Boo';
+import { Map3D, ViewSwitch, type View } from './Map3D';
 import { firstMatchUp, nice } from './cards.ts';
-import { CLOUD9_GC, type MapData, type Row, type Tally } from './data.ts';
+import { CLOUD9_GC, type MapData, type MapInfo, type Row, type Tally } from './data.ts';
 
 type RoundInfo = { game: string; date: string; number: number; patch: string; round: number; attack: string; defend: string; winner: string | null };
 /** The rounds behind each count. Match data, so only the local dev server has it. */
@@ -12,8 +13,8 @@ const ALL = '*', SIDES = ['attack', 'defend'] as const;
 const games = (n: number) => `${n} ${n === 1 ? 'match' : 'matches'}`;
 const pct = (n: number, d: number) => `${Math.round((100 * n) / d)}%`;
 
-/** Sequential scale on cream: pale yellow for few rounds, deep plum for the most. */
-const STOPS = [[255, 223, 128], [255, 138, 92], [194, 46, 92], [42, 28, 51]];
+/** Sequential scale on a dark map: purple for few rounds, bright yellow for the most. */
+const STOPS = [[172, 108, 240], [236, 70, 132], [255, 138, 76], [255, 232, 130]];
 function heat(v: number): string {
   const x = Math.min(1, Math.max(0, v)) * (STOPS.length - 1), i = Math.min(STOPS.length - 2, Math.floor(x)), f = x - i;
   const [a, b] = [STOPS[i], STOPS[i + 1]];
@@ -29,17 +30,30 @@ function sum(rows: Row[], list: 6 | 7): Map<number, Tally> {
   return out;
 }
 
+/** Sites first, then each name moves down until it is clear of the ones already drawn. */
+export function placeLabels(g: MapInfo) {
+  const out: { name: string; kind: string; text: string; x: number; y: number; half: number }[] = [];
+  for (const p of [...g.places].sort((a, b) => Number(b.kind === 'site') - Number(a.kind === 'site'))) {
+    const site = p.kind === 'site', text = site ? p.name[0] : p.name, half = site ? 0.6 : text.length * 0.165;
+    const x = Math.min(g.cols - half, Math.max(half, p.col)); let y = p.row;
+    for (let i = 0; i < 6 && out.some((o) => Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < (o.kind === 'site' ? 1.05 : 0.7)); i++) y += 0.35;
+    out.push({ name: p.name, kind: p.kind, text, x, y, half });
+  }
+  return out;
+}
+
 /** `focus` opens the map on one habit, from Eka's cards. */
-export function MapView({ data, focus }: { data: MapData; focus: { habit: Spot; count: number } | null }) {
+type Look = { active: boolean; view: View; onView: (v: View) => void };
+export function MapView({ data, focus, ...look }: { data: MapData; focus: { habit: Spot; count: number } | null } & Look) {
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   useEffect(() => {
     if (import.meta.env.DEV) fetch('/evidence.json').then((r) => (r.ok ? r.json() : null)).then(setEvidence, () => {});
   }, []);
   const first = useMemo(() => firstMatchUp(data), [data]);
-  return <MapScreen key={focus?.count ?? 0} data={data} evidence={evidence} habit={focus?.habit ?? first.habit} start={first} />;
+  return <MapScreen key={focus?.count ?? 0} data={data} evidence={evidence} habit={focus?.habit ?? first.habit} start={first} {...look} />;
 }
 
-function MapScreen({ data, evidence, habit, start: first }: { data: MapData; evidence: Evidence | null; habit: Spot | null; start: { team: string; map: string } }) {
+function MapScreen({ data, evidence, habit, start: first, active, view, onView }: Look & { data: MapData; evidence: Evidence | null; habit: Spot | null; start: { team: string; map: string } }) {
   const start = habit ?? { ...first, side: 'defend' };
   const [team, setTeam] = useState(start.team), [map, setMap] = useState(start.map), [side, setSide] = useState<string>(start.side);
   const [player, setPlayer] = useState(habit?.player ?? ''), [agent, setAgent] = useState(habit?.agent ?? ''), [mode, setMode] = useState<Mode>('abilities');
@@ -109,17 +123,8 @@ function MapScreen({ data, evidence, habit, start: first }: { data: MapData; evi
     const list = [...first].map(([i, s]) => ({ ...evidence.rounds[i], s })).sort((a, b) => b.date.localeCompare(a.date) || a.game.localeCompare(b.game) || a.round - b.round);
     return [...Map.groupBy(list, (r) => r.game).values()];
   }, [pick, evidence, rows, mode, g]);
-  // Sites first, then each name moves down until it is clear of the ones already drawn.
-  const labels = useMemo(() => {
-    const out: { name: string; kind: string; text: string; x: number; y: number; half: number }[] = [];
-    for (const p of [...g.places].sort((a, b) => Number(b.kind === 'site') - Number(a.kind === 'site'))) {
-      const site = p.kind === 'site', text = site ? p.name[0] : p.name, half = site ? 0.6 : text.length * 0.165;
-      const x = Math.min(g.cols - half, Math.max(half, p.col)); let y = p.row;
-      for (let i = 0; i < 6 && out.some((o) => Math.abs(o.x - x) < o.half + half && Math.abs(o.y - y) < (o.kind === 'site' ? 1.05 : 0.7)); i++) y += 0.35;
-      out.push({ name: p.name, kind: p.kind, text, x, y, half });
-    }
-    return out;
-  }, [g]);
+  const labels = useMemo(() => placeLabels(g), [g]);
+  const solid = useMemo(() => ({ picked: cell, bars: enough ? [...cells].map(([c, [n]]) => ({ cell: c, v: max ? n / max : 0, color: heat(max ? n / max : 0), dim: pick?.kind === 'place' && g.near[c] !== pick.id })) : [] }), [cells, enough, max, pick, cell, g]);
   const span = data.spans[`${team}|${map}`], sideName = side === 'attack' ? 'attack' : 'defence';
   const patches = span && (span.patches.length > 1 ? `patches ${span.patches[0]} to ${span.patches.at(-1)}` : `patch ${span.patches[0]}`);
 
@@ -177,7 +182,8 @@ function MapScreen({ data, evidence, habit, start: first }: { data: MapData; evi
       </p>
 
       <div className="mapwrap">
-        <svg viewBox={`0 0 ${g.cols} ${g.rows}`} role="img" tabIndex={0} onKeyDown={move}
+        <ViewSwitch view={view} onView={onView} />
+        {view === '3d' ? active && <Map3D map={map} g={g} show={solid} onPick={setCell} label={`${g.name} in 3D. Taller bars mean more rounds. The places below give the same numbers.`} /> : <svg viewBox={`0 0 ${g.cols} ${g.rows}`} role="img" tabIndex={0} onKeyDown={move}
           aria-label={`${g.name} heatmap. Arrow keys move between squares, Escape clears.`} aria-describedby="mapview-cell">
           {g.outline.map((c) => <rect key={`o${c}`} x={c % g.cols} y={Math.floor(c / g.cols)} width={1} height={1} className="floor" />)}
           {enough && [...cells].map(([c, [n]]) => (
@@ -188,7 +194,7 @@ function MapScreen({ data, evidence, habit, start: first }: { data: MapData; evi
           ))}
           {cell !== null && <rect x={(cell % g.cols) + 0.05} y={Math.floor(cell / g.cols) + 0.05} width={0.9} height={0.9} className="picked" />}
           {labels.map((p) => <text key={p.name} x={p.x} y={p.y} className={`place ${p.kind}`}>{p.text}</text>)}
-        </svg>
+        </svg>}
         <div className="legend" aria-hidden={!enough}>
           {enough && max > 0 ? <>
             <span>1</span><span className="ramp" style={{ background: `linear-gradient(90deg, ${[0, 0.33, 0.66, 1].map(heat).join(',')})` }} /><span>{max} of {rounds} rounds</span>
@@ -209,7 +215,7 @@ function MapScreen({ data, evidence, habit, start: first }: { data: MapData; evi
             <ul>{rs.map((r) => <li key={r.round}><b>Round {r.round}</b> {r.s < 0 ? `${-r.s} s before it started` : `at ${r.s} s`}{r.winner && <span> · {r.winner === data.teams[team] ? 'won' : 'lost'}</span>}</li>)}</ul>
           </div>)}
         </div>
-        : (pick.kind === 'cell' ? cells : places).has(pick.id) && <p className="local">The list of rounds is match data we may not publish. It opens when you run Peekaboo beside your own copy of the data.</p>)}
+        : (pick.kind === 'cell' ? cells : places).has(pick.id) && <p className="local">We do not publish the full list of rounds. It opens when you run Peekaboo beside your own copy of the data.</p>)}
     </section>
   );
 }

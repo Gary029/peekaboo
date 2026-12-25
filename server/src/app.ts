@@ -1,6 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { createServer, type IncomingMessage } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type pg from 'pg';
+import Anthropic from '@anthropic-ai/sdk';
+import { NoAnswer, TooMany, type makeAsk } from './ask.ts';
 import { BadInput, readPlan } from './plan.ts';
 
 class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
@@ -11,15 +13,23 @@ const SHOWN = 'id, title, opponent, map, notes, cards, version, created_at, upda
 async function readJson(req: IncomingMessage) {
   if (!req.headers['content-type']?.startsWith('application/json')) throw new HttpError(415, 'Send JSON');
   const parts: Buffer[] = []; let size = 0;
-  for await (const p of req) { size += p.length; if (size > 32_768) throw new HttpError(413, 'Plan is too large'); parts.push(p); }
+  for await (const p of req) { size += p.length; if (size > 32_768) throw new HttpError(413, 'That is too large'); parts.push(p); }
   try { return JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { throw new HttpError(400, 'That is not valid JSON'); }
 }
 
 /** Anyone with a plan's link can read it. Only the browser that made it holds the edit key, so only it can change it. */
-export function makeApp(pool: pg.Pool, { origins = [] as string[], newPlansPerHour = 300 } = {}) {
-  let made = 0, hour = 0;
-  async function route(req: IncomingMessage): Promise<[number, unknown]> {
-    const path = new URL(req.url ?? '/', 'http://x').pathname;
+type Options = { origins?: string[]; newPlansPerHour?: number; site?: (req: IncomingMessage, res: ServerResponse, path: string) => void; ready?: () => Promise<void>; ask?: ReturnType<typeof makeAsk>; mcp?: (req: IncomingMessage, res: ServerResponse, body: unknown) => Promise<void>; mcpPerMinute?: number };
+/** Google adds the caller's real address last. Anything before it was sent by the caller and can be made up. */
+const caller = (req: IncomingMessage) => String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '').split(',').at(-1)!.trim();
+export function makeApp(pool: pg.Pool, { origins = [], newPlansPerHour = 300, site, ready, ask, mcp, mcpPerMinute = 60 }: Options = {}) {
+  let made = 0, hour = 0, calls = 0, minute = 0;
+  async function route(req: IncomingMessage, path: string): Promise<[number, unknown]> {
+    if (path === '/api/ask') {
+      if (req.method === 'GET') return [200, ask?.status() ?? { on: false, left: 0 }];
+      if (req.method !== 'POST' || !ask) throw new HttpError(ask ? 405 : 404, ask ? 'Method not allowed' : 'Not found');
+      return [200, await ask.answer(await readJson(req), caller(req))];
+    }
+    if (path.startsWith('/api/')) await ready?.();
     if (path === '/api/health') { await pool.query('SELECT 1'); return [200, { ok: true }]; }
     if (path === '/api/plans' && req.method === 'POST') {
       const p = readPlan(await readJson(req)), now = Math.floor(Date.now() / 3.6e6);
@@ -51,8 +61,20 @@ export function makeApp(pool: pg.Pool, { origins = [] as string[], newPlansPerHo
     return [200, rows[0]];
   }
   return createServer(async (req, res) => {
-    const origin = req.headers.origin;
-    res.setHeader('Vary', 'Origin'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
+    const origin = req.headers.origin, path = (req.url ?? '/').split('?')[0];
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (mcp && path === '/mcp') {
+      const fail = (status: number, message: string) => { res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message }, id: null })); };
+      // AI tools send no Origin. A web page does, and it has no reason to call this.
+      if (origin && !origins.includes(origin)) { fail(403, 'Not allowed from a web page'); return; }
+      if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); fail(405, 'Method not allowed'); return; }
+      const now = Math.floor(Date.now() / 60_000); if (now !== minute) { minute = now; calls = 0; }
+      if (++calls > mcpPerMinute) { fail(429, 'Too many requests. Try again in a minute'); return; }
+      try { await mcp(req, res, await readJson(req)); } catch (e) { if (!(e instanceof HttpError)) console.error('mcp failed:', e instanceof Error ? e.message : e); if (!res.headersSent) fail(e instanceof HttpError ? e.status : 500, e instanceof HttpError ? e.message : 'Something went wrong'); }
+      return;
+    }
+    if (site && !path.startsWith('/api/')) { site(req, res, path); return; }
+    res.setHeader('Vary', 'Origin'); res.setHeader('Cache-Control', 'no-store');
     if (origin && origins.includes(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
@@ -60,9 +82,12 @@ export function makeApp(pool: pg.Pool, { origins = [] as string[], newPlansPerHo
     }
     if (req.method === 'OPTIONS') { res.writeHead(204).end(); return; }
     let status = 500, body: unknown = { error: 'Something went wrong' };
-    try { [status, body] = await route(req); } catch (e) {
+    try { [status, body] = await route(req, path); } catch (e) {
       if (e instanceof HttpError) [status, body] = [e.status, { error: e.message }];
       else if (e instanceof BadInput) [status, body] = [400, { error: e.message }];
+      else if (e instanceof TooMany) [status, body] = [429, { error: e.message }];
+      else if (e instanceof NoAnswer) [status, body] = [502, { error: e.message }];
+      else if (e instanceof Anthropic.APIError) { console.error('chat failed:', e.status, e.name); [status, body] = [502, { error: 'The chat is not available right now' }]; }
       else console.error('request failed:', e instanceof Error ? e.message : e);
     }
     if (status === 413) res.setHeader('Connection', 'close');

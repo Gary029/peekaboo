@@ -1,0 +1,18 @@
+# Leave out everything, then add back only what the image needs.
+*
+!Dockerfile
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+!tsconfig.json
+!src/
+!src/**
+!public/
+!public/**
+!server/
+!server/**
+server/node_modules/
+server/test/
+**/.env*
+**/evidence*.json

@@ -1,0 +1,26 @@
+import type { Card } from './cards.ts';
+import type { MapData, UsualData, UsualPerson } from './data.ts';
+
+export const agentName = (a: string) => (a === 'kay/o' ? 'KAY/O' : a[0].toUpperCase() + a.slice(1));
+const pct = (v: number) => `${Math.round(v * 100)}%`, sideName = (s: string) => (s === 'attack' ? 'attack' : 'defence');
+/** Points to one line in usual.json, so a saved plan holds no match data. */
+export const usualId = (team: string, map: string, p: UsualPerson) => ['usual', team, map, p.kind, p.side, p.player, p.agent].join('|');
+export const findUsual = (u: UsualData, id: string) => { const [, team, map] = id.split('|'); return u[`${team}|${map}`]?.people.find((p) => usualId(team, map, p) === id); };
+
+export function usualTitle(d: MapData, p: UsualPerson): string {
+  const who = d.players[p.player] ?? p.player;
+  return p.kind === 'first' ? `${who}: often takes the first fight on ${sideName(p.side)}` : p.kind === 'op' ? `${who}: often holds the Operator on ${sideName(p.side)}` : `${who}: often starts at ${p.what} on ${sideName(p.side)}`;
+}
+export function usualProof(p: UsualPerson): string {
+  const what = { first: 'Got the first kill or was the first to die', op: 'Held it', stand: 'Was there after 10 seconds' }[p.kind], them = p.kind === 'stand' ? `Other teams' ${agentName(p.agent)} players` : "Other teams' players";
+  return `${what} in ${p.n} of ${p.rounds} rounds (${pct(p.n / p.rounds)}) as ${agentName(p.agent)}, in ${p.games} of ${p.played} matches. ${them}: ${pct(p.usual)}.`;
+}
+/** A first answer to discuss, never a promise that it works. */
+export function usualCard(d: MapData, team: string, map: string, p: UsualPerson): Card {
+  const who = d.players[p.player] ?? p.player, detail = {
+    first: `Do not meet ${who} alone at the start. Go in pairs, and agree who trades if the first of us falls.`,
+    op: `Ask early where ${who} is. Agree which smoke or flash we use before we cross a long line of sight.`,
+    stand: `Agree who checks ${p.what} first, and with which ability. Keep a second route ready, because they may move.`,
+  }[p.kind];
+  return { kind: 'stop', habit: usualId(team, map, p), title: usualTitle(d, p).slice(0, 80), detail };
+}

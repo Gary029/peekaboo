@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { watchText, type MatchUp } from './Boo';
 import { draft, findHabits, proof, type Card, type CardKind, type Habit } from './cards.ts';
-import { CLOUD9_GC, type MapData, type WatchData } from './data.ts';
+import { CLOUD9_GC, type MapData, type UsualData, type WatchData } from './data.ts';
+import { findUsual, usualProof, usualTitle } from './usual.ts';
 import { hasServer, list, LocalOnly, open, remove, save, type Plan, type Saved } from './plans.ts';
 
 const KINDS: { kind: CardKind; label: string }[] = [{ kind: 'stop', label: 'Stop' }, { kind: 'hide', label: 'Hide' }, { kind: 'rehearse', label: 'Rehearse' }];
@@ -10,8 +12,8 @@ const blank = (kind: CardKind): Card => ({ kind, title: '', detail: '', habit: '
 export type Check = { tests: number; before: number; next: number; others: number };
 
 /** Eka: three practice cards, saved plans and a page to print. */
-export function PlanView({ data, watch, check, match, onMatch, add, onShow, onPacked }: {
-  data: MapData; watch: WatchData | null; check: Check | null; match: MatchUp; onMatch: (m: MatchUp) => void; add: { card: Card; count: number } | null; onShow: (h: Habit) => void; onPacked: (n: number) => void;
+export function PlanView({ data, watch, usual, check, match, onMatch, add, onShow, onPacked }: {
+  data: MapData; watch: WatchData | null; usual: UsualData; check: Check | null; match: MatchUp; onMatch: (m: MatchUp) => void; add: { card: Card; count: number } | null; onShow: (h: Habit) => void; onPacked: (n: number) => void;
 }) {
   const maps = useMemo(() => Object.keys(data.maps).filter((m) => !m.includes('-before-')), [data]);
   const teams = useMemo(() => Object.keys(data.teams).filter((t) => t !== CLOUD9_GC).sort((a, b) => data.teams[a].localeCompare(data.teams[b])), [data]);
@@ -59,8 +61,11 @@ export function PlanView({ data, watch, check, match, onMatch, add, onShow, onPa
   });
   const startNew = () => { drafts.current.clear(); setPlan(fresh(match.team, match.map)); setSaved(null); setSay('New plan started.'); setSure(false); history.replaceState(null, '', location.pathname); };
   const evidence = (c: Card) => { const h = options(c.kind).find((x) => x.id === c.habit); const r = c.habit.startsWith('round|') && watch?.lists[`${team}|${map}`]?.find((x) => x.id === c.habit);
-    if (r) return `Seen against ${r.foe}, round ${r.round}. Before that, ${watchText(data, map, r).before}`;
+    if (r) return `Seen against ${r.foe}, round ${r.round}. This place: ${watchText(data, map, r).before}`;
+    const u = c.habit.startsWith('usual|') && findUsual(usual, c.habit); if (u) return usualProof(u);
     return h ? proof(data, h) : c.habit ? 'This habit is no longer in the latest results.' : ''; };
+  // Three lines for the players' page: the clearest habits, whoever they belong to.
+  const know = [...(usual[`${team}|${map}`]?.people ?? []).map((p) => ({ gap: p.gap, title: usualTitle(data, p), text: usualProof(p) })), ...found.stop.map((h) => ({ gap: h.gap, title: draft(data, 'stop', h).title, text: proof(data, h) }))].sort((a, b) => b.gap - a.gap).slice(0, 3);
   const where = data.maps[map]?.name ?? map;
   const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -70,11 +75,6 @@ export function PlanView({ data, watch, check, match, onMatch, add, onShow, onPa
         <h2 id="plan-title">Practise it</h2>
         <p>Three cards for the next practice. Peekaboo fills in the clearest habits, and you change the words.</p>
         <div className="filters">
-          <label>Opponent<select value={team} onChange={(e) => onMatch({ team: e.target.value, map: match.map })}>
-            {!team && <option value="">{plan.opponent || 'Choose a team'}</option>}
-            {teams.map((t) => <option key={t} value={t}>{data.teams[t]}</option>)}
-          </select></label>
-          <label>Map<select value={map} onChange={(e) => onMatch({ team: match.team, map: e.target.value })}>{maps.map((m) => <option key={m} value={m}>{data.maps[m].name}</option>)}</select></label>
           <label className="wide">Plan name<input value={plan.title} maxLength={80} onChange={(e) => { setSay(''); setPlan({ ...plan, title: e.target.value }); }} /></label>
         </div>
 
@@ -85,7 +85,7 @@ export function PlanView({ data, watch, check, match, onMatch, add, onShow, onPa
               <legend>{label}</legend>
               {list.length > 0
                 ? <label>Habit<select value={h ? c.habit : ''} onChange={(e) => { const x = list.find((y) => y.id === e.target.value); setSay(''); setPlan({ ...plan, cards: plan.cards.map((y) => (y.kind === kind ? (x ? draft(data, kind, x) : blank(kind)) : y)) }); }}>
-                  <option value="">{c.habit.startsWith('round|') ? 'From Boo' : 'Write my own'}</option>
+                  <option value="">{c.habit.startsWith('round|') ? 'From Boo' : c.habit.startsWith('usual|') ? 'From Pe' : 'Write my own'}</option>
                   {list.map((x) => <option key={x.id} value={x.id}>{draft(data, 'stop', x).title} ({x.side === 'attack' ? 'attack' : 'defence'})</option>)}
                 </select></label>
                 : <p className="none">No clear habit found for {kind === 'hide' ? 'Cloud9 GC' : plan.opponent} on {where}. That can mean too few rounds, new players, or that they play like everyone else. You can write your own card.</p>}
@@ -110,13 +110,14 @@ export function PlanView({ data, watch, check, match, onMatch, add, onShow, onPa
         {mine.length > 0 && <div className="saved"><span>Saved plans:</span>{mine.map((p) => <button key={p.id} type="button" disabled={busy} aria-pressed={saved?.id === p.id} onClick={() => load(p.id)}>{p.title}</button>)}</div>}
       </section>
 
-      <article className="brief" aria-hidden="true">
+      {createPortal(<article className="brief" aria-hidden="true">
         <h1>{plan.title || `${plan.opponent} on ${where}`}</h1>
         <p>Cloud9 GC against {plan.opponent}, {where}. Printed {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>
         {KINDS.map(({ kind, label }) => { const c = plan.cards.find((x) => x.kind === kind)!; return c.title.trim() && <section key={kind} className={kind}><h2>{label}: {c.title}</h2><p>{c.detail}</p>{evidence(c) && <p className="proofline">{evidence(c)}</p>}</section>; })}
+        {know.length > 0 && <><h2>What they usually do</h2><ul>{know.map((k) => <li key={k.title}><b>{k.title}.</b> {k.text}</li>)}</ul></>}
         {plan.notes.trim() && <><h2>Notes</h2><p className="pre">{plan.notes}</p></>}
         <footer>Past habits, not predictions. Match data by GRID. Not endorsed by Riot Games. Made with Peekaboo.</footer>
-      </article>
+      </article>, document.body)}
     </>
   );
 }

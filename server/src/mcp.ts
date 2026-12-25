@@ -1,0 +1,36 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { z } from 'zod';
+import { STYLES, type Style } from '../../src/round.ts';
+import { BadInput } from './plan.ts';
+import { LIMITS, type Rounds } from './rounds.ts';
+
+/** Peekaboo for AI tools such as Claude, Junie or AI Assistant in WebStorm. Read-only: no plans, no accounts, nothing is saved. */
+export function makeMcp(rounds: Rounds) {
+  const build = () => {
+    const s = new McpServer({ name: 'peekaboo', version: '0.1.0' }, { instructions: `Scouting help for the VALORANT team Cloud9 GC, from counts of past matches on Haven and Lotus. Start with list_teams. ${LIMITS}` });
+    const look = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, map = z.enum(rounds.siteNames as [string, ...string[]]), team = z.string().max(40).describe('Team name from list_teams, for example "FlyQuest Red"');
+    const answer = (make: () => unknown) => { try { return { content: [{ type: 'text' as const, text: JSON.stringify(make()) }] }; } catch (e) { if (!(e instanceof BadInput)) throw e; return { isError: true, content: [{ type: 'text' as const, text: e.message }] }; } };
+    const choice = { opponent: team, map, opponent_side: z.enum(['attack', 'defend']), play_styles: z.record(z.string().max(40), z.enum(Object.keys(STYLES) as [Style, ...Style[]])).optional().describe('What if: a play style for some players, by name. Our own setting, not data.'), agents: z.record(z.string().max(40), z.string().max(40)).optional().describe('What if: another agent for some players, by name, for example {"evv": "jett"}') };
+    type Choice = { opponent: string; map: string; opponent_side: 'attack' | 'defend'; play_styles?: Record<string, Style>; agents?: Record<string, string> };
+    const spec = (c: Choice, more: object = {}) => {
+      const picks: Record<string, { agent?: string; style?: Style }> = {}, who = (n: string) => { const id = rounds.playerId(n); if (!id) throw new BadInput(`Unknown player: ${n}`); return (picks[id] ??= {}); };
+      for (const [n, style] of Object.entries(c.play_styles ?? {})) who(n).style = style;
+      for (const [n, agent] of Object.entries(c.agents ?? {})) who(n).agent = agent.toLowerCase();
+      return rounds.readSpec({ team: c.opponent, map: c.map, side: c.opponent_side, picks, ...more });
+    };
+    s.registerTool('list_teams', { title: 'List teams', description: 'Teams, their latest line-up, and how many rounds and matches the data has on each map and side.', annotations: look }, () => answer(rounds.teams));
+    s.registerTool('rare_plays', { title: 'Rare plays', description: 'Ability uses that were very unusual for that player, with the match and round to watch. Unusual does not mean good.', inputSchema: { team, map }, annotations: look }, (a) => answer(() => rounds.rare(a.team, a.map)));
+    s.registerTool('practice_round', { title: 'Play a practice round', description: 'One round of the opponent\'s bots against Cloud9 GC\'s bots, second by second: abilities, places and who would meet. The same round number and choices always give the same round, also on the website.', inputSchema: { ...choice, round: z.number().int().min(1).max(1_000_000).default(1), surprise: z.boolean().default(true).describe('Add one rare play from the opponent') }, annotations: look },
+      (a) => answer(() => rounds.describe(spec(a, { seed: a.round, surprise: a.surprise }))));
+    s.registerTool('try_100_rounds', { title: 'Try 100 rounds', description: 'Plays 100 bot rounds and gives averages: how many opponents are near each site at 20 seconds, and who Cloud9 GC would meet first. A summary of the past, not a forecast.', inputSchema: choice, annotations: look }, (a) => answer(() => rounds.many(spec(a))));
+    return s;
+  };
+  // Every request stands alone, so nothing is remembered between callers.
+  return async (req: IncomingMessage, res: ServerResponse, body: unknown) => {
+    const server = build(), transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    res.on('close', () => { void transport.close(); void server.close(); });
+    await server.connect(transport as Parameters<McpServer['connect']>[0]); await transport.handleRequest(req, res, body);
+  };
+}

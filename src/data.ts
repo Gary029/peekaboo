@@ -26,3 +26,9 @@ export type WatchRound = {
 };
 type Won = [won: number, rounds: number];
 export type WatchData = { rare: number; lists: Record<string, WatchRound[]>; wins: Record<string, { with: Won; without: Won }> };
+
+/** What a team usually does. `n` of `rounds`; `usual` is the share for other teams. */
+export type UsualLine = { what: string; n: number; rounds: number; games: number; played: number; usual: number };
+export type UsualPerson = UsualLine & { kind: 'first' | 'stand' | 'op'; side: 'attack' | 'defend'; player: string; agent: string; gap: number };
+export type UsualData = Record<string, { sites: UsualLine[]; pace: UsualLine[]; agents: [agent: string, matches: number][]; matches: number; people: UsualPerson[] }>;
+export type UsualCheck = Record<'site' | 'pace' | 'first' | 'stand' | 'op', { tests: number; before: number; next: number; others: number }> & { agents: { tests: number; same: number; others: number } };

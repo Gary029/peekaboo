@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { nice, type Card } from './cards.ts';
-import { CLOUD9_GC, type MapData, type WatchData, type WatchRound } from './data.ts';
+import { type MapData, type WatchData, type WatchRound } from './data.ts';
 
 export type MatchUp = { team: string; map: string };
 export type Spot = MatchUp & { side: string; player: string; agent: string; ability: string; place: number };
@@ -23,12 +23,16 @@ export function answer(d: MapData, map: string, r: WatchRound): Card {
   return { kind: 'rehearse', habit: r.id, title: `If ${who} uses ${nice(r.ability)} from ${where}`.slice(0, 80), detail: `Watch the round once together. Agree who calls it and what we do next. Then play it three times from ${where}, and go back to our normal plan.` };
 }
 
+/** The Boo meter: one more bar each time the play is half as likely. */
+const boos = (chance: number) => Math.max(1, Math.min(5, Math.floor(-Math.log2(chance)) - 2));
+const Meter = ({ chance }: { chance: number }) => <span className="meter" role="img" aria-label={`Boo meter ${boos(chance)} of 5`}>{[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= boos(chance) ? 'on' : ''} />)}</span>;
+
 /** The side's chance of winning through the round. Boo pops up where the unusual play happened. */
 function Heartbeat({ r, team }: { r: WatchRound; team: string }) {
   const W = 600, H = 200, L = 56, R = 12, T = 34, B = 28, from = Math.min(0, r.t), to = Math.max(r.line.at(-1)![0], r.t + 1);
   const x = (t: number) => L + ((t - from) / (to - from)) * (W - L - R), y = (v: number) => T + (1 - v) * (H - T - B);
   let path = `M${x(from)},${y(r.line[0][1])}`; r.line.forEach(([t, v]) => { path += `H${x(t)}V${y(v)}`; });
-  const at = y(r.line.filter(([t]) => t <= Math.max(0, r.t)).at(-1)![1]), px = x(r.t), ticks = [0, 30, 60, 90, 120].filter((t) => t <= to);
+  const at = y(r.line.filter(([t]) => t <= Math.max(0, r.t)).at(-1)![1]), px = x(r.t), ticks = (to < 40 ? [0, 10, 20, 30] : [0, 30, 60, 90, 120]).filter((t) => t <= to);
   return (
     <svg className="heartbeat" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${team}'s chance of winning started at ${pct(r.line[0][1])}. The round was ${r.won ? 'won' : 'lost'}.`}>
       {[0, 0.5, 1].map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="grid" /><text x={L - 8} y={y(v)} className="axis end">{pct(v)}</text></g>)}
@@ -40,8 +44,8 @@ function Heartbeat({ r, team }: { r: WatchRound; team: string }) {
   );
 }
 
-export function BooView({ data, watch, match, onMatch, onShow, onPractise, onScore }: {
-  data: MapData; watch: WatchData; match: MatchUp; onMatch: (m: MatchUp) => void; onShow: (s: Spot) => void; onPractise: (c: Card) => void; onScore: (n: number) => void;
+export function BooView({ data, watch, match, onShow, onPractise, onScore }: {
+  data: MapData; watch: WatchData; match: MatchUp; onShow: (s: Spot) => void; onPractise: (c: Card) => void; onScore: (n: number) => void;
 }) {
   const [sort, setSort] = useState<keyof typeof SORTS>('rare'), [picked, setPicked] = useState('');
   const { team, map } = match, name = data.teams[team], where = data.maps[map].name;
@@ -54,22 +58,18 @@ export function BooView({ data, watch, match, onMatch, onShow, onPractise, onSco
   return (
     <section id="boo" className="boo-view" aria-labelledby="boo-title">
       <h2 id="boo-title">Spot it</h2>
-      <p>Rounds where one player broke their own pattern. Unusual does not mean good: watch the round, then decide. Boo looks at each player's first use of an ability, up to 20 seconds into the round, so the map below can show other uses too.</p>
+      <p>Pe knows the usual plan. These are the rounds where one player broke it. Unusual does not mean good: watch the round, then decide. Boo looks at each player's first use of an ability, up to 20 seconds into the round, so the map can show other uses too.</p>
       <div className="filters">
-        <label>Opponent<select value={team} onChange={(e) => onMatch({ team: e.target.value, map })}>
-          {Object.entries(data.teams).filter(([id]) => id !== CLOUD9_GC).sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => <option key={id} value={id}>{n}</option>)}
-        </select></label>
-        <label>Map<select value={map} onChange={(e) => onMatch({ team, map: e.target.value })}>{Object.keys(data.maps).filter((m) => !m.includes('-before-')).map((m) => <option key={m} value={m}>{data.maps[m].name}</option>)}</select></label>
         <label>Order<select value={sort} onChange={(e) => setSort(e.target.value as keyof typeof SORTS)}>{Object.entries(SORTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       </div>
       {!r || !t ? <p className="none">Not enough data to call anything unusual for {name} on {where}. Boo needs at least 15 earlier uses of an ability by a player in the latest line-up.</p>
         : <div className="watch">
-          <ol>{list.map((x) => { const w = watchText(data, map, x); return <li key={x.id}><button type="button" aria-pressed={x.id === r.id} onClick={() => choose(x.id)}><b>{w.title}</b><span>vs {x.foe}, {day(x.date)}, round {x.round}</span></button></li>; })}</ol>
+          <ol>{list.map((x) => { const w = watchText(data, map, x); return <li key={x.id}><button type="button" aria-pressed={x.id === r.id} onClick={() => choose(x.id)}><b>{w.title}</b><span>vs {x.foe}, {day(x.date)}, round {x.round}</span><Meter chance={x.chance} /></button></li>; })}</ol>
           <div className="round" ref={detail}>
             <h3>{t.title}</h3>
             <p>{name} vs {r.foe}, {day(r.date)}. Map {r.number} ({where}), round {r.round}, {when(r.t)}. {name} {r.won ? 'won' : 'lost'} the round on {r.side === 'attack' ? 'attack' : 'defence'}.</p>
             <dl>
-              <div><dt>How unusual</dt><dd>{rarity(r.chance)}</dd><p>Used here {t.before} Other teams: {r.others < 0.01 ? 'under 1%' : pct(r.others)}.</p></div>
+              <div><dt>How unusual</dt><dd>{rarity(r.chance)} <Meter chance={r.chance} /></dd><p>Used here {t.before} Other teams: {r.others < 0.01 ? 'under 1%' : pct(r.others)}.</p></div>
               <div><dt>Biggest turn</dt><dd>{r.turn.by ? `${r.turn.by > 0 ? '+' : '−'}${Math.round(Math.abs(r.turn.by) * 100)} points` : 'None'}</dd><p>{r.turn.by ? `${r.turn.t} s into the round, in ${name}'s chance of winning. We cannot say this play caused it.` : 'No kill or plant before the end.'}</p></div>
             </dl>
             <Heartbeat r={r} team={name} />

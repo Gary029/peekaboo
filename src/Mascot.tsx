@@ -3,11 +3,11 @@ import './three-global';
 import './mochi.js';
 
 export type Kind = 'pe' | 'eka' | 'boo';
-type Handle = { set(value: number): void; play(): void; repaint(): void };
+type Handle = { set(value: number): void; play(): void; repaint(): void; label(text: string): void };
 declare global { interface Window { Mochi: (canvas: HTMLCanvasElement, kind: Kind) => Handle } }
 
 /** pe: how often a habit repeats (20-95). eka: cards packed (0-3). boo: surprise score (0-5). */
-export function Mascot({ kind, value, label }: { kind: Kind; value: number; label: string }) {
+export function Mascot({ kind, value, says, cheer }: { kind: Kind; value: number; says?: string; cheer: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const handle = useRef<Handle | null>(null);
   useEffect(() => {
@@ -19,5 +19,7 @@ export function Mascot({ kind, value, label }: { kind: Kind; value: number; labe
       .then(() => handle.current?.repaint(), () => {});
   }, []);
   useEffect(() => { handle.current?.set(value); }, [value]);
-  return <canvas ref={canvas} role="img" aria-label={label} tabIndex={0} />;
+  useEffect(() => { if (says) handle.current?.label(says); }, [says]);
+  useEffect(() => { if (cheer) handle.current?.play(); }, [cheer]); // the little act when it is chosen
+  return <canvas ref={canvas} aria-hidden="true" />;
 }

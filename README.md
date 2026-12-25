@@ -1,13 +1,22 @@
 # Peekaboo
 
-VALORANT scouting that goes from "this round was unusual" to "practise this". Built for Cloud9 GC in the
+**Try it: https://peekaboo-590820997452.us-central1.run.app**
+
+VALORANT scouting that goes from "they usually do this" to "practise this", and warns you about the surprises. Built for Cloud9 GC in the
 Cloud9 x JetBrains: Sky's The Limit Hackathon 2026 (Category 1).
 
-- **Boo** lists opponent rounds where a player broke their own pattern.
-- **Pe** shows the habits our own team gives away, next to what other teams do.
-- **Eka** turns both into three practice cards, saved plans and a one-page printout.
+- **Pe** (know it) shows what an opponent's players usually do: who takes the first fight, where they start, who holds the Operator
+  and where they use abilities, next to what other teams do. The same screen shows what Cloud9 GC gives away.
+- **Eka** (practise it) turns habits into three practice cards, saved plans and a one-page printout.
+- **Boo** (spot it) lists opponent rounds where a player broke their own pattern.
 
-A map view shows where abilities and the Operator are used, with place names and sample sizes.
+A map view, in 2D or 3D with measured ground height, shows where abilities and the Operator are used.
+
+**Practice round:** bots built from the opponent's real players walk the map against a plan you draw, or against Cloud9 GC's own bots.
+Choose the matches they learn from, change a bot's agent or play style, load your own rounds from a CSV file, and turn on a voice that reads the calls.
+Bots do not shoot and nobody wins.
+
+**For AI tools:** the server has a read-only MCP address with teams, rare plays and practice rounds, for Claude or for WebStorm's AI tools. See [server/README.md](server/README.md).
 
 ## Run it
 
@@ -29,10 +38,13 @@ Each test learns from earlier matches and is checked on later ones.
 | --- | --- |
 | Can we tell where a player will use an ability? | 6.6% lower error (log loss) than the league average, on 37,209 plays |
 | Do the habits on the cards come back? | 884 habits: 63% of rounds before, 51% in the next match, 28% for other teams |
+| Do players keep taking the first fight? | 806 habits: 44% of rounds before, 36% in the next match, 20% for others |
+| Do they start in the same place? | 1,288 habits: 40% before, 28% next, 17% for others |
+| Does the same player hold the Operator? | 381 habits: 32% before, 21% next, 4% for others |
 | Do rare plays come back? | At least once in the player's next match in 27% of 2,258 cases |
 
 Limits: this covers Lotus and Haven only. Unusual does not mean good, and we have not shown that any of this wins rounds. An earlier version
-of the score had already been checked on 2026 matches, so that year was not fully unseen. Attack site and timing could not be predicted, so they are left out.
+of the score had already been checked on 2026 matches, so that year was not fully unseen. Attack site and timing could not be predicted, so past plants are shown as background only.
 
 ## Build the results again
 
@@ -41,8 +53,14 @@ With the match data in place (below) and its path in `.env`:
 ```
 npm run extract
 npm run export:map
+npm run export:heights
+npm run extract:routes
+npm run export:bots
 npm run export:watch
+npm run export:usual
+npm run check:usual
 npm run check:habits
+npm run check:bots
 npm run check:watch
 ```
 

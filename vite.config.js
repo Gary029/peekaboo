@@ -17,4 +17,4 @@ const localEvidence = (mode) => ({
   },
 });
 // Relative paths, so the site also works from a GitHub Pages sub-folder.
-export default defineConfig(({ mode }) => ({ base: './', plugins: [react(), localEvidence(mode)] }));
+export default defineConfig(({ mode }) => ({ base: './', server: { proxy: { '/api/ask': 'http://127.0.0.1:8787' } }, plugins: [react(), localEvidence(mode)] }));

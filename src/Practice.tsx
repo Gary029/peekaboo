@@ -1,0 +1,263 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { Ask } from './Ask';
+import { day, type MatchUp } from './Boo';
+import { Floor, LENGTH, TICK, type Bot, type BotTeam, type League, type Typical } from './bots.ts';
+import { nice, type Card } from './cards.ts';
+import { CLOUD9_GC, type MapData, type WatchData } from './data.ts';
+import { Map3D, ViewSwitch, type View } from './Map3D';
+import { placeLabels } from './MapView';
+import { COLUMNS, merge, readRounds } from './own-rounds.ts';
+import { botsFor, ENOUGH, fileNames, MANY, playRound, rarePlays, sideName, siteCell, sites as sitesOf, spawn, STYLES, tryMany, walkPlan, type Files, type Picks, type Setup, type Side, type Spec, type Style } from './round.ts';
+import { callouts } from './callouts.ts';
+import { canSpeak, hush, speak } from './voice.ts';
+
+const STORE = 'peekaboo.rounds', FEW = 15, FRESH = 10;
+const files = new Map<string, Promise<unknown>>();
+/** Each file is asked for once. A team that never played this map and side has none. */
+function load<T>(name: string): Promise<T | null> {
+  let f = files.get(name);
+  if (!f) files.set(name, (f = fetch(`${import.meta.env.BASE_URL}results/bots/${name}.json`).then((r) => (r.headers.get('content-type')?.includes('json') ? r.json() : null)).catch((e) => { files.delete(name); throw e; })));
+  return f as Promise<T | null>;
+}
+type Loaded = Files & { key: string };
+
+/** Eka's practice round: the opponent's bots on the map, against a plan you draw or against Cloud9 GC's own bots. */
+export function BotsView({ data, watch, match, active, view, onView, onPractise, onBoo }: { data: MapData; watch: WatchData; match: MatchUp; active: boolean; view: View; onView: (v: View) => void; onPractise: (c: Card) => void; onBoo: () => void }) {
+  const [side, setSide] = useState<Side>('defend'), [text, setText] = useState(() => { try { return localStorage.getItem(STORE) ?? ''; } catch { return ''; } }), [say, setSay] = useState('');
+  const [got, setGot] = useState<Loaded | null>(null), [failed, setFailed] = useState(false), [seen, setSeen] = useState(false), ourSide: Side = side === 'attack' ? 'defend' : 'attack', key = `${match.team}-${match.map}-${side}`;
+  useEffect(() => { if (active) setSeen(true); }, [active]);
+  useEffect(() => {
+    if (!seen) return; // nothing is downloaded until the screen is opened
+    let live = true; setFailed(false);
+    const empty = (team: string, s: Side): BotTeam => ({ team, map: match.map, side: s, abilities: [], matches: [] });
+    const team = (id: string, s: Side) => (data.rounds[`${id}|${match.map}|${s}`] ? load<BotTeam>(fileNames(id, match.map, s).theirs) : null), nobody: Typical = { abilities: [], uses: {} };
+    Promise.all([team(match.team, side), team(CLOUD9_GC, ourSide), load<League>(`everyone-${match.map}-attack`), load<League>(`everyone-${match.map}-defend`), load<Typical>(`agents-${match.map}-attack`), load<Typical>(`agents-${match.map}-defend`)])
+      .then(([theirs, ours, attack, defend, a, b]) => { if (live) setGot({ key, theirs: theirs ?? empty(match.team, side), ours: ours ?? empty(CLOUD9_GC, ourSide), leagues: { attack: attack ?? {}, defend: defend ?? {} }, typical: { attack: a ?? nobody, defend: b ?? nobody } }); }, () => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [seen, key]);
+  const own = useMemo(() => { try { return text ? readRounds(text, data) : []; } catch { return []; } }, [text, data]);
+  const add = async (file?: File) => {
+    if (!file) return;
+    try {
+      const t = await file.text(), teams = readRounds(t, data), rounds = teams.reduce((n, x) => n + x.matches.reduce((m, y) => m + y.rounds, 0), 0);
+      setText(t); setSay(`Added ${rounds} rounds for ${[...new Set(teams.map((x) => `${data.teams[x.team]} on ${data.maps[x.map].name} ${sideName(x.side)}`))].join(', ')}. They stay in this browser.`);
+      try { localStorage.setItem(STORE, t); } catch { setSay('The rounds work now, but this browser could not keep them for next time.'); }
+    } catch (e) { setSay(e instanceof Error ? e.message : 'That file could not be read.'); }
+  };
+  const forget = () => { try { localStorage.removeItem(STORE); } catch { /* nothing was kept */ } setText(''); setSay('Your own rounds are removed.'); };
+  return (
+    <section id="bots" className="bots" aria-labelledby="bots-title">
+      <h2 id="bots-title">Practice round</h2>
+      <p>Five bots play {data.teams[match.team]}. They use abilities where and as often as the real players did, and start where they start. Bots never shoot and nobody wins: use it to find a plan worth playing for real.</p>
+      <div className="modes" role="group" aria-label="The opponent's side">
+        {(['defend', 'attack'] as const).map((s) => <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}>They {s === 'attack' ? 'attack' : 'defend'}</button>)}
+      </div>
+      {got?.key === key ? <Arena key={`${key}|${text.length}`} data={data} watch={watch} match={match} got={got} own={own} active={active} view={view} onView={onView} onPractise={onPractise} onBoo={onBoo} />
+        : <p className="wait">{failed ? 'The bots could not be loaded. Check the connection and choose a side again.' : 'Loading the bots…'}</p>}
+      <details className="own">
+        <summary>Add your own rounds</summary>
+        <p>Note scrims in a spreadsheet and save it as CSV, one line per note: where a player was at which second, and the ability if they used one. The rounds join the match list above and stay in this browser.</p>
+        <p className="small">Columns: {COLUMNS.join(', ')}. <a href={`${import.meta.env.BASE_URL}example-rounds.csv`} download>Download an example</a> with made-up rounds.</p>
+        <div className="actions"><label className="file">Choose a CSV file<input type="file" accept=".csv,text/csv,text/plain" onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ''; }} /></label>
+          {text && <button type="button" onClick={forget}>Remove my rounds</button>}</div>
+        <p className="say" role="status">{say}</p>
+      </details>
+    </section>
+  );
+}
+
+/** Which matches the bots learn from: a date range, then single matches. */
+function useMatches(t: BotTeam) {
+  const dates = t.matches.map((m) => m.date).sort(), [from, setFrom] = useState(''), [to, setTo] = useState(''), [off, setOff] = useState<Set<string>>(new Set());
+  const inside = t.matches.filter((m) => (!from || m.date >= from) && (!to || m.date <= to)), on = useMemo(() => inside.filter((m) => !off.has(m.id)), [t, from, to, off]);
+  return { all: t.matches, inside, on, from, to, off, first: dates[0], last: dates.at(-1), setFrom, setTo, toggle: (id: string) => setOff((o) => { const n = new Set(o); if (!n.delete(id)) n.add(id); return n; }) };
+}
+function Matches({ name, m }: { name: string; m: ReturnType<typeof useMatches> }) {
+  const rounds = m.on.reduce((n, x) => n + x.rounds, 0);
+  return <details className="matches">
+    <summary>{name}: {m.on.length} of {m.all.length} {m.all.length === 1 ? 'match' : 'matches'}, {rounds} rounds</summary>
+    <div className="filters">
+      <label>From<input type="date" value={m.from} min={m.first} max={m.last} onChange={(e) => m.setFrom(e.target.value)} /></label>
+      <label>To<input type="date" value={m.to} min={m.first} max={m.last} onChange={(e) => m.setTo(e.target.value)} /></label>
+    </div>
+    <ul>{m.inside.map((x) => <li key={x.id}><label><input type="checkbox" checked={!m.off.has(x.id)} onChange={() => m.toggle(x.id)} /> {day(x.date)}, vs {x.foe} ({x.rounds} rounds{x.id.startsWith('own|') ? ', yours' : ''})</label></li>)}</ul>
+    {!m.inside.length && <p className="small">No matches between these dates.</p>}
+  </details>;
+}
+
+/** Agent and play style for each bot. */
+function Players({ name, data, team, bots, picks, typical, league, onChange, onReset }: { name: string; data: MapData; team: BotTeam; bots: Bot[]; picks: Picks; typical: Typical; league: League; onChange: (p: string, to: Picks[string]) => void; onReset: () => void }) {
+  const own = (p: string) => { const m = new Map<string, number>(); for (const x of team.matches) { const l = x.players[p]; if (l) m.set(l.agent, (m.get(l.agent) ?? 0) + l.rounds); } return [...m].sort((a, b) => b[1] - a[1]); };
+  const free = Object.keys(typical.uses).filter((a) => league[a]?.rounds >= ENOUGH).sort();
+  return <details className="players">
+    <summary>Change agents and play styles: {name}</summary>
+    {bots.map((b) => { const mine = own(b.player), who = data.players[b.player] ?? b.player; return <div key={b.player} className="filters" role="group" aria-label={who}>
+      <label>{who}<select value={b.agent} onChange={(e) => onChange(b.player, { agent: e.target.value })}>
+        <optgroup label="Their own rounds">{mine.map(([a, n]) => <option key={a} value={a}>{nice(a)} ({n} rounds)</option>)}</optgroup>
+        <optgroup label="Like any player of the agent">{free.filter((a) => !mine.some(([x]) => x === a)).map((a) => <option key={a} value={a}>{nice(a)}</option>)}</optgroup>
+      </select></label>
+      <label>Play style<select value={picks[b.player]?.style ?? 'normal'} onChange={(e) => onChange(b.player, { style: e.target.value as Style })}>{Object.entries(STYLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+    </div>; })}
+    <p className="small">Play styles are Peekaboo's own settings for "what if", not something from the match data. They change where a bot walks, not which abilities it uses.</p>
+    {bots.some((b) => picks[b.player]) && <button type="button" className="link" onClick={onReset}>Back to the real players</button>}
+  </details>;
+}
+
+function Arena({ data, watch, match, got, own, active, view, onView, onPractise, onBoo }: { view: View; onView: (v: View) => void; data: MapData; watch: WatchData; match: MatchUp; got: Loaded; own: BotTeam[]; active: boolean; onPractise: (c: Card) => void; onBoo: () => void }) {
+  const g = data.maps[match.map], floor = useMemo(() => new Floor(g), [g]), labels = useMemo(() => placeLabels(g), [g]);
+  const theirData = useMemo(() => merge(got.theirs, own), [got, own]), ourData = useMemo(() => merge(got.ours, own), [got, own]), side = got.theirs.side, ourSide = got.ours.side;
+  const theirM = useMatches(theirData), ourM = useMatches(ourData);
+  const [picks, setPicks] = useState<Picks>({}), change = (p: string, to: Picks[string]) => setPicks((o) => ({ ...o, [p]: { ...o[p], ...to } }));
+  const theirs = useMemo(() => botsFor(data, theirData, theirM.on, got.leagues[side], got.typical[side], picks), [theirData, theirM.on, picks]), ourBots = useMemo(() => botsFor(data, ourData, ourM.on, got.leagues[ourSide], got.typical[ourSide], picks), [ourData, ourM.on, picks]);
+  const sites = useMemo(() => sitesOf(g), [g]), cellAt = (i: number) => siteCell(g, floor, i), home = useMemo(() => spawn(g, floor, ourSide), [g, floor]);
+  const all = (i: number) => Array.from({ length: 5 }, () => [cellAt(sites[i])]), spread = () => Array.from({ length: 5 }, (_, i) => [cellAt(sites[i % sites.length])]);
+  const [who, setWho] = useState<'plan' | 'bots'>('plan'), [plan, setPlan] = useState<number[][]>(() => (ourSide === 'attack' ? all(0) : spread())), [token, setToken] = useState(0);
+  const [seed, setSeed] = useState(1), [surprise, setSurprise] = useState(true), [t, setT] = useState(0), [playing, setPlaying] = useState(false), [fast, setFast] = useState(3), [many, setMany] = useState<ReturnType<typeof tryMany> | null>(null), [voice, setVoice] = useState(false);
+  const name = (p: string) => data.players[p] ?? p, placeName = (i: number) => g.places[i].name;
+
+  const planned = useMemo(() => walkPlan(plan, home, floor), [plan, home, floor]);
+  // One rare play from Boo's list, by a player who is on the map as a bot.
+  const rare = useMemo(() => rarePlays(watch, match.team, match.map, side, theirs), [watch, match, side, theirs]);
+  const setup = useMemo((): Setup => ({ d: data, g, floor, side, theirs, ours: ourBots, plan: who === 'plan' ? planned : null, picks, rare }), [data, g, floor, side, theirs, ourBots, who, planned, picks, rare]);
+  const spec: Spec = { team: match.team, map: match.map, side, seed, surprise, matches: theirM.on.map((m) => m.id), picks, ...(who === 'plan' ? { plan } : { ourMatches: ourM.on.map((m) => m.id) }) };
+  const now = useMemo(() => playRound(setup, seed, surprise), [setup, seed, surprise]), { ourPaths, log } = now;
+  const past = log.filter((l) => l.t <= t), list = useRef<HTMLOListElement>(null);
+  useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [past.length]); // keep the newest line in view
+
+  useEffect(() => { setMany(null); setT(0); setPlaying(false); }, [theirs, ourBots, who]);
+  useEffect(() => { setMany(null); }, [plan]);
+  useEffect(() => { if (!active) { setPlaying(false); hush(); } }, [active]);
+  useEffect(() => hush, []);
+
+  // The clock. Boo's mascot jumps when the surprise comes.
+  const clock = useRef(0), heard = useRef(-1), told = useRef(false), rare1 = log.find((l) => l.boo);
+  useEffect(() => { clock.current = t; if (t < (rare1?.t ?? 0)) told.current = false; else if (playing && rare1 && !told.current) { told.current = true; onBoo(); } }, [t]);
+  // The voice reads what is new since the last picture. Moving the slider is silent.
+  useEffect(() => { if (t < heard.current || !playing) heard.current = t === 0 ? -1 : t; if (playing) { if (voice && t > heard.current) speak(callouts(log, heard.current, t)); heard.current = t; } }, [t, playing]);
+  useEffect(() => { if (!playing) hush(); }, [playing]);
+  const talk = () => { if (voice) hush(); else { setFast(1); speak([{ text: 'Voice on.', loud: true, who: 'meet' }]); } setVoice(!voice); };
+  useEffect(() => {
+    if (!playing) return;
+    let frame = 0, last = performance.now();
+    const tick = (at: number) => { const next = Math.min(LENGTH, clock.current + (Math.max(0, at - last) / 1000) * fast); last = at; clock.current = next; setT(next); if (next >= LENGTH) setPlaying(false); else frame = requestAnimationFrame(tick); };
+    frame = requestAnimationFrame(tick); return () => cancelAnimationFrame(frame);
+  }, [playing, fast]);
+  const start = () => { if (t >= LENGTH) setT(clock.current = 0); setPlaying(!playing); };
+  const again = () => { setSeed((s) => s + 1); setT(clock.current = 0); told.current = false; setPlaying(true); };
+
+  const [cursor, setCursor] = useState<number | null>(null);
+  const goTo = (cell: number) => { if (who !== 'plan') return; const c = floor.snap(cell); setPlaying(false); setT(0); setPlan((p) => p.map((s, i) => (i !== token ? s : s.length >= 4 ? [c] : [...s, c]))); };
+  const click = (e: MouseEvent<SVGSVGElement>) => {
+    if (who !== 'plan') return;
+    const b = e.currentTarget.getBoundingClientRect(); goTo(Math.min(g.rows - 1, Math.max(0, Math.floor(((e.clientY - b.top) / b.height) * g.rows))) * g.cols + Math.min(g.cols - 1, Math.max(0, Math.floor(((e.clientX - b.left) / b.width) * g.cols))));
+  };
+  const keys = (e: KeyboardEvent<SVGSVGElement>) => {
+    const d = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key], c = cursor ?? home;
+    if (who !== 'plan') return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(c); return; }
+    if (!d) return; e.preventDefault();
+    setCursor(Math.min(g.rows - 1, Math.max(0, Math.floor(c / g.cols) + d[1])) * g.cols + Math.min(g.cols - 1, Math.max(0, (c % g.cols) + d[0])));
+  };
+  const xy = (c: number) => [(c % g.cols) + 0.5, Math.floor(c / g.cols) + 0.5];
+  const spot = (path: number[], time: number) => { const k = Math.min(path.length - 1, Math.floor(time / TICK)), f = time / TICK - k, a = xy(path[k]), b = xy(path[Math.min(path.length - 1, k + 1)]); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
+  const ground = useMemo(() => g.outline.map((c) => <rect key={c} x={c % g.cols} y={Math.floor(c / g.cols)} width={1} height={1} className="floor" />), [g]);
+  // Players standing in one square are placed around it, so every one stays readable.
+  const crowd = (paths: number[][]) => paths.map((p, i) => {
+    const [px, py] = spot(p, t), before = paths.slice(0, i).filter((q) => Math.hypot(spot(q, t)[0] - px, spot(q, t)[1] - py) < 0.8).length, [ox, oy] = [[0, 0], [1.25, 0], [0.6, 1.1], [-0.65, 1.1], [-1.25, 0]][before];
+    return [Math.min(g.cols - 0.7, Math.max(0.7, px + ox)), Math.min(g.rows - 0.7, py + oy)];
+  });
+  const solid = useMemo(() => {
+    if (view !== '3d') return {};
+    const pawns = (paths: number[][], team: 'us' | 'foe', full: (i: number) => string) => crowd(paths).map(([x, y], i) => { const a = spot(paths[i], t), b = spot(paths[i], Math.min(LENGTH, t + TICK)); return { x, y, team, name: full(i), to: [b[0] - a[0], b[1] - a[1]] as [number, number] }; });
+    return {
+      pawns: [...pawns(ourPaths, 'us', (i) => (who === 'plan' ? String(i + 1) : name(now.ours[i].player))), ...pawns(now.theirs.map((r) => r.path), 'foe', (i) => name(now.theirs[i].player))],
+      casts: past.filter((l) => l.foe !== null).map((l) => ({ cell: l.cell, team: l.foe ? 'foe' as const : 'us' as const, fresh: t - l.t < 2 })), rings: past.filter((l) => l.foe === null && t - l.t < 2.5).map((l) => l.cell),
+      routes: who === 'plan' && t === 0 ? plan.map((_, i) => ({ cells: [...new Set(planned[i])], on: i === token })) : [], shout: rare1 && t >= rare1.t && t - rare1.t < 5 ? { cell: rare1.cell, text: 'Boo!' } : null,
+    };
+  }, [view, t, now, ourPaths, plan, token, who, g]);
+  const dots = (paths: number[][], cls: string, tag: (i: number) => string) => paths.map((p, i) => {
+    const [x, y] = crowd(paths)[i];
+    const trail = [6, 5, 4, 3, 2, 1, 0].map((n) => spot(p, Math.max(0, t - n * TICK)).join(',')).join(' ');
+    return <g key={i} className={`dot ${cls}`}><polyline points={trail} /><circle cx={x} cy={y} r={0.62} /><text x={x} y={y}>{tag(i)}</text></g>;
+  });
+  const thin = theirs.filter((b) => b.rounds < FEW), count = (n: number) => n.toFixed(1);
+  const card = (): Card => {
+    // As many calls as fit, always with the rare one, in the order they happen.
+    const calls = now.theirs.flatMap((r) => r.calls.map((c) => ({ ...c, bit: `${c.t} s ${name(r.player)} ${nice(c.ability)}, ${placeName(c.place)}. ` }))).sort((a, b) => Number(!!b.boo) - Number(!!a.boo) || a.t - b.t); let room = 300 - 60;
+    const detail = 'One of us copies these calls while the others run the plan. ' + calls.filter((c) => (room -= c.bit.length) >= 0).sort((a, b) => a.t - b.t).map((c) => c.bit).join('');
+    return { kind: 'rehearse', habit: '', title: `Bot round ${seed}: ${data.teams[match.team]} ${sideName(side)}`.slice(0, 80), detail: detail.trim() };
+  };
+
+  if (!theirs.length) return <>
+    <p>{theirData.matches.length ? 'Choose at least one match for the bots to learn from.' : `${data.teams[match.team]} has no ${sideName(side)} rounds on ${g.name} in the data. Choose another opponent, map or side, or add your own rounds.`}</p>
+    {theirData.matches.length > 0 && <Matches name={data.teams[match.team]} m={theirM} />}
+  </>;
+  return (
+    <div className="arena">
+      <div className="mapwrap">
+        <ViewSwitch view={view} onView={onView} />
+        {view === '3d' ? active && <Map3D map={match.map} g={g} show={solid} onPick={who === 'plan' ? goTo : undefined} label={`${g.name} in 3D.${who === 'plan' ? ` Click the ground to send player ${token + 1} there.` : ''} The list beside the map tells what happens.`} /> : <svg viewBox={`0 0 ${g.cols} ${g.rows}`} className={who === 'plan' ? 'draw' : ''} role={who === 'plan' ? 'application' : 'img'} tabIndex={who === 'plan' ? 0 : -1} onClick={click} onKeyDown={keys} onBlur={() => setCursor(null)}
+          aria-label={`${g.name} from above.${who === 'plan' ? ` Click to send player ${token + 1} there. Or move with the arrow keys and press Enter.` : ''} The list beside the map tells what happens.`}>
+          {ground}
+          {labels.map((p) => <text key={p.name} x={p.x} y={p.y} className={`place ${p.kind}`}>{p.text}</text>)}
+          {who === 'plan' && t === 0 && plan.map((s, i) => <polyline key={i} className={`route${i === token ? ' on' : ''}`} points={[...new Set(planned[i])].map((c) => xy(c).join(',')).join(' ')} />)}
+          {cursor !== null && who === 'plan' && <rect x={(cursor % g.cols) + 0.05} y={Math.floor(cursor / g.cols) + 0.05} width={0.9} height={0.9} className="picked" />}
+          {past.filter((l) => l.foe !== null).map((l, i) => { const [x, y] = xy(l.cell); return <g key={i} className={`cast ${l.foe ? 'foe' : 'us'}${t - l.t < 2 ? ' new' : ''}`}><rect x={x - 0.36} y={y - 0.36} width={0.72} height={0.72} transform={`rotate(45 ${x} ${y})`} /></g>; })}
+          {dots(ourPaths, 'us', (i) => (who === 'plan' ? String(i + 1) : name(now.ours[i].player).slice(0, 2)))}
+          {dots(now.theirs.map((r) => r.path), 'foe', (i) => name(now.theirs[i].player).slice(0, 2))}
+          {past.filter((l) => l.foe === null && t - l.t < 2.5).map((l, i) => { const [x, y] = xy(l.cell); return <circle key={i} cx={x} cy={y} r={1.5} className="meet" />; })}
+          {rare1 && t >= rare1.t && t - rare1.t < 5 && <text x={Math.min(g.cols - 3, Math.max(3, xy(rare1.cell)[0]))} y={Math.max(2, xy(rare1.cell)[1] - 1.6)} className="boo-word">Boo!</text>}
+        </svg>}
+        <div className="clock"><button type="button" className="go" onClick={start}>{playing ? 'Pause' : t > 0 && t < LENGTH ? 'Go on' : 'Play'}</button>
+          <input type="range" min={0} max={LENGTH} step={0.5} value={t} aria-label="Seconds into the round" onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} /><output>{Math.floor(t)} s</output></div>
+        <p className="small">Pink: {data.teams[match.team]}. Blue: Cloud9 GC. Diamonds show where a player stood when using an ability. Walls are approximate, so real routes can take longer. {t >= FRESH && <b>After about {FRESH} seconds, a bot walks more like any player of its agent.</b>}</p>
+      </div>
+
+      <div className="side">
+        <div className="actions">
+          <button type="button" className="main" onClick={again}>New round</button>
+          <button type="button" onClick={() => setMany(tryMany(setup))}>Try {MANY} rounds</button>
+          <button type="button" onClick={() => onPractise(card())}>Practise this round</button>
+        </div>
+        <div className="filters">
+          <label>Speed<select value={fast} onChange={(e) => setFast(Number(e.target.value))}><option value={1}>Real time</option><option value={3}>3 times</option><option value={6}>6 times</option></select></label>
+          <label>Boo's surprise<select value={surprise && rare.length ? 'yes' : 'no'} disabled={!rare.length} onChange={(e) => { setSurprise(e.target.value === 'yes'); setT(0); }}><option value="yes">One rare play</option><option value="no">{rare.length ? 'Off' : 'None found here'}</option></select></label>
+        </div>
+
+        <div className="modes"><button type="button" aria-pressed={voice} disabled={!canSpeak()} onClick={talk}>{canSpeak() ? `Voice: ${voice ? 'on' : 'off'}` : 'No voice in this browser'}</button></div>
+        <Players name={data.teams[match.team]} data={data} team={theirData} bots={theirs} picks={picks} typical={got.typical[side]} league={got.leagues[side]} onChange={change} onReset={() => setPicks({})} />
+
+        <h3>Cloud9 GC</h3>
+        <div className="modes" role="group" aria-label="Who plays Cloud9 GC">
+          <button type="button" aria-pressed={who === 'plan'} onClick={() => setWho('plan')}>Draw a plan</button>
+          <button type="button" aria-pressed={who === 'bots'} disabled={!ourBots.length} onClick={() => setWho('bots')}>Our real players</button>
+        </div>
+        {who === 'plan' ? <>
+          <p>Choose a player, then click the map to send them there, up to four stops.</p>
+          <div className="tokens" role="group" aria-label="Player to move">{plan.map((_, i) => <button key={i} type="button" aria-pressed={token === i} onClick={() => { setToken(i); setT(0); setPlaying(false); }}>{i + 1}</button>)}
+            <button type="button" className="wide" onClick={() => { setT(0); setPlan((p) => p.map((s, i) => (i === token ? [] : s))); }}>Clear {token + 1}</button></div>
+          <div className="tokens" role="group" aria-label="Ready plans">{sites.map((s, i) => <button key={s} type="button" className="wide" onClick={() => { setT(0); setPlan(all(i)); }}>All {placeName(s)[0]}</button>)}<button type="button" className="wide" onClick={() => { setT(0); setPlan(spread()); }}>Spread</button></div>
+        </> : <>
+          <p>{ourBots.map((b) => `${name(b.player)} (${nice(b.agent)})`).join(', ')}{ourBots.some((b) => b.typical) ? '.' : `, from their own ${sideName(ourSide)} rounds.`}</p>
+          <Players name="Cloud9 GC" data={data} team={ourData} bots={ourBots} picks={picks} typical={got.typical[ourSide]} league={got.leagues[ourSide]} onChange={change} onReset={() => setPicks({})} />
+        </>}
+
+        <h3>What happened</h3>
+        <ol className="log" ref={list} tabIndex={0} aria-label="Calls and meetings so far">{past.map((l, i) => <li key={i} className={l.boo ? 'boo' : l.foe === null ? 'met' : l.foe ? 'foe' : 'us'}><b>{Math.floor(l.t)} s</b> {l.text}{l.boo && ' (rare play)'}</li>)}</ol>
+        <Ask spec={spec} own={[...theirM.on, ...(who === 'bots' ? ourM.on : [])].some((m) => m.id.startsWith('own|'))} />
+        {many && <div className="many" role="status">
+          <h3>In {MANY} bot rounds</h3>
+          <p>{many.rounds ? `Someone would meet a bot in ${many.rounds} rounds, usually about ${Math.round(many.first)} s in, most often near ${placeName(many.where[0])}.` : 'Nobody would meet a bot in the first 40 seconds.'}</p>
+          <div className="bars">{many.at.map((v, i) => <div key={i}><span style={{ width: `${(100 * v) / 5}%` }} /><i>{placeName(sites[i])[0]} side: {count(v)} of {theirs.length} bots at 20 s</i></div>)}</div>
+          {many.met.length > 0 && <p>Met most: {many.met.slice(0, 3).map(([n, v]) => `${n} in ${v}`).join(', ')}.</p>}
+          <p className="small">This repeats past matches. It is not a forecast of the next one.</p>
+        </div>}
+
+        <h3>What the bots learn from</h3>
+        <Matches name={data.teams[match.team]} m={theirM} />
+        {who === 'bots' && <Matches name="Cloud9 GC" m={ourM} />}
+        <p className="small">{theirs.map((b) => `${name(b.player)}, ${nice(b.agent)}: ${b.typical ? `not their own rounds, but ${b.rounds.toLocaleString('en')} by everyone` : `${b.rounds} rounds`}`).join('. ')}. {thin.length > 0 && <b>Fewer than {FEW} rounds means a bot walks mostly like any player of that agent.</b>} Bots do not react to your players or to each other.</p>
+      </div>
+    </div>
+  );
+}
