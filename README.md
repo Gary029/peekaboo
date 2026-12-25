@@ -100,3 +100,5 @@ match data are stopped by `scripts/check-no-data.mjs`.
 
 Match data is provided by GRID. This project is not endorsed by Riot Games. Place names come from [valorant-api.com](https://valorant-api.com).
 The code is under the [MIT licence](LICENSE). How it was built: [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
+
+If Peekaboo helps you, a star is welcome.
