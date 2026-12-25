@@ -1,6 +1,6 @@
 # Rules for coding agents (Claude Code, Junie, Codex)
 
-New to the project? Read `docs/TEAM.md` first: setup, open tasks, where things are, and what we may say.
+New to the project? If you have `docs/TEAM.md` (sent to teammates, not in this repository), read it first. Setup is in `README.md`.
 
 - Never commit GRID match data, or any extract, cache or database built from it. Extracts go to `PEEKABOO_DERIVED_DIR`, outside this repository.
 - Never bypass the git hooks with `--no-verify`.

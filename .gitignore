@@ -18,3 +18,6 @@ stl-hackathon-2026-grid-starter/
 .idea/workspace.xml
 .idea/usage.statistics.xml
 .idea/shelf/
+
+# Team guide: sent to teammates directly, not published
+/docs/TEAM.md
