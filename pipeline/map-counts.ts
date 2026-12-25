@@ -33,12 +33,19 @@ export function outline(rounds: Round[], g: Grid, min: number): number[] {
 
 /** The game's own minimap has the y axis running left to right and high x at the top. Turning points this way makes our map match it. */
 export const turn = <P extends Point>(p: P): P => ({ ...p, x: p.y, y: p.x });
-/** Riot rebuilt the A side of Lotus in patch 12.05, so rounds from before it are kept as a map of their own. */
+export const MAPS: string[] = ['lotus', 'haven', 'split', 'pearl'];
+/** Riot rebuilt Lotus in 12.05 and Pearl in 11.08, so earlier rounds are separate maps. */
 export function mapVersion(map: string, patch: string): string {
   const [major, minor] = patch.split('.').map(Number);
   if (!Number.isInteger(major) || !Number.isInteger(minor)) throw new Error(`Unknown patch "${patch}" on ${map}`);
-  return map === 'lotus' && major * 100 + minor < 1205 ? 'lotus-before-12.05' : map;
+  const version = major * 100 + minor;
+  if (map === 'lotus' && version < 1205) return 'lotus-before-12.05';
+  if (map === 'pearl' && version < 1108) return 'pearl-before-11.08';
+  return map;
 }
+export const baseMap = (version: string): string => version.split('-before-')[0];
+/** Old Pearl is not part of the results or their checks. Old Lotus remains available separately. */
+export const publishableMap = (version: string): boolean => version !== 'pearl-before-11.08';
 /** The round as the map view counts it: turned like the minimap, on the right version of the map. */
 export const forMap = (r: Round, patch: string): Round => ({
   ...r, map: mapVersion(r.map, patch), casts: r.casts.map(turn), operator: r.operator.map(turn), plant: r.plant && turn(r.plant),

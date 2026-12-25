@@ -1,4 +1,4 @@
-// Area names and their positions for Lotus and Haven, as the game itself names them (valorant-api.com/v1/maps, read 24 December 2026).
+// Area names and their positions as the game itself names them (valorant-api.com/v1/maps, read 24 December 2026 for Lotus and Haven, 25 December for Split and Pearl).
 // Positions are game coordinates [x, y], the same system the match data uses. They are single label points, not area borders.
 export type Place = { name: string; kind: 'site' | 'spawn' | 'area'; x: number; y: number };
 const read = (text: string): Place[] => text.trim().split('\n').map((line) => {
@@ -60,4 +60,58 @@ Mid Window|1950|-5568
 Attacker spawn|1742|-2643
 Defender spawn|2946|-12715`);
 
-export const PLACES: Record<string, Place[]> = { lotus: LOTUS, haven: HAVEN };
+const SPLIT = read(`
+A Back|7345|-7858
+A Lobby|6814|-2458
+A Main|6280|-4493
+A Rafters|5435|-6258
+A Ramps|4330|-4750
+A Screens|5649|-8869
+A Sewer|4863|-2367
+A Site|6589|-6761
+A Tower|4637|-6748
+B Alley|-1158|-8066
+B Back|-3107|-7417
+B Link|-28|-2370
+B Garage|-2191|-3848
+B Rafters|-637|-6071
+B Site|-2167|-6265
+B Stairs|1061|-6761
+B Tower|169|-5290
+B Lobby|-1272|-1984
+Mid Bottom|1923|-2899
+Mid Mail|1155|-4809
+Mid Top|2022|-4597
+Mid Vent|3155|-5339
+Attacker spawn|1902|60
+Defender spawn|2142|-8965`);
+
+// B Club is omitted because the source puts it at exactly the same point as Mid Shops.
+const PEARL = read(`
+B Hall|7496|-4954
+Mid Doors|4701|597
+Mid Connector|6047|1800
+Defender Water|7808|1800
+A Flowers|9264|2507
+A Secret|10458|3832
+A Dugout|7661|5854
+A Site|6614|5570
+Defender Records|8973|-1470
+Mid Top|2075|725
+B Tunnel|8973|-2155
+B Tower|8533|-2851
+A Main|6369|3825
+A Restaurant|4430|2813
+B Link|4503|-592
+A Art|4562|3407
+A Link|6055|3783
+Mid Plaza|2750|-325
+Mid Shops|800|-1450
+B Ramp|1750|-3800
+B Main|4050|-4375
+B Site|5800|-2850
+B Screen|6260|-5001
+Attacker spawn|-550|-600
+Defender spawn|11092|379`);
+
+export const PLACES: Record<string, Place[]> = { lotus: LOTUS, haven: HAVEN, split: SPLIT, pearl: PEARL };

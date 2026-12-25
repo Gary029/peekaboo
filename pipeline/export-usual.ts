@@ -1,4 +1,4 @@
-// Writes public/results/usual.json: what Cloud9 GC and every 2026 opponent usually do on Lotus and Haven. Totals only.
+// Writes public/results/usual.json: what Cloud9 GC and every 2026 opponent usually do on each map. Totals only.
 // Run after export:map and extract:routes. Usage: npm run export:usual
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';

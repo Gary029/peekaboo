@@ -1,9 +1,9 @@
 // Do the habits on Eka's cards come back? Finds habits from earlier matches with the app's own rule, then counts them in
-// that player's next match on the same map, side and agent. Lotus and Haven, every team. Usage: npm run check:habits
+// that player's next match on the same map, side and agent, for every team. Usage: npm run check:habits
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA_DIR, DERIVED_DIR, readCsv } from './paths.ts';
-import { addRound, emptyCounts, forMap, lineups, makeGrid, nameCells, outline, summarise, turn } from './map-counts.ts';
+import { addRound, emptyCounts, forMap, lineups, makeGrid, MAPS, nameCells, outline, publishableMap, summarise, turn } from './map-counts.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';
 import { blended, DEFENCE_ONLY, isHabit, ownSpawn } from '../src/cards.ts';
@@ -11,7 +11,7 @@ import type { Round, SeriesResult } from './types.ts';
 
 const info = new Map(readCsv(join(DATA_DIR, 'meta/games.csv')).filter((g) => g.title === 'val' && g.session_valid === 'True').map((g) => [`${g.game_id}|${g.session}`, g]));
 const dir = join(DERIVED_DIR, 'rounds');
-const all = readdirSync(dir).flatMap((f) => (JSON.parse(readFileSync(join(dir, f), 'utf8')) as SeriesResult).rounds.filter((r) => PLACES[r.map] && info.has(`${r.game}|${r.session}`)));
+const all = readdirSync(dir).flatMap((f) => (JSON.parse(readFileSync(join(dir, f), 'utf8')) as SeriesResult).rounds.filter((r) => MAPS.includes(r.map) && info.has(`${r.game}|${r.session}`)));
 
 type Sum = { rounds: number; games: number; places: Map<number, [number, number]> };
 const get = (m: Map<string, Sum>, k: string) => { let s = m.get(k); if (!s) m.set(k, (s = { rounds: 0, games: 0, places: new Map() })); return s; };
@@ -21,8 +21,8 @@ const add = (s: Sum, rounds: number, places: Map<number, number>) => {
 };
 type Test = { before: number; forecast: number; usual: number; n: number; rounds: number; placed: boolean };
 const tests: Test[] = [];
-for (const map of Object.keys(PLACES)) {
-  const rounds = all.filter((r) => r.map === map).map((r) => forMap(r, info.get(`${r.game}|${r.session}`)!.patch));
+for (const map of MAPS) {
+  const rounds = all.filter((r) => r.map === map).map((r) => forMap(r, info.get(`${r.game}|${r.session}`)!.patch)).filter((r) => publishableMap(r.map));
   const g = makeGrid(rounds.flatMap((r) => [...r.kills.flatMap((k) => [k.at, k.from].filter((p) => p !== null)), ...r.casts]), 400), played = lineups(rounds);
   for (const [, rs] of Map.groupBy(rounds, (r) => r.map)) {
     const near = nameCells(g, outline(rs, g, 25), PLACES[map].map(turn)).near;

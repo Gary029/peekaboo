@@ -1,5 +1,5 @@
 // Do the "usually" lines come back? Each line is built from earlier matches of the same players and counted in the next match.
-// Haven and Lotus, every team. Usage: npm run check:usual
+// Every map in the results, every team. Usage: npm run check:usual
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { blended } from '../src/cards.ts';

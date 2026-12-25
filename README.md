@@ -36,14 +36,14 @@ Each test learns from earlier matches and is checked on later ones.
 
 | Question | Result |
 | --- | --- |
-| Can we tell where a player will use an ability? | 6.6% lower error (log loss) than the league average, on 37,209 plays |
-| Do the habits on the cards come back? | 884 habits: 63% of rounds before, 51% in the next match, 28% for other teams |
-| Do players keep taking the first fight? | 806 habits: 44% of rounds before, 36% in the next match, 20% for others |
-| Do they start in the same place? | 1,288 habits: 40% before, 28% next, 17% for others |
-| Does the same player hold the Operator? | 381 habits: 32% before, 21% next, 4% for others |
-| Do rare plays come back? | At least once in the player's next match in 27% of 2,258 cases |
+| Can we tell where a player will use an ability? | 7.9% lower error (log loss) than the league average, on 44,364 plays |
+| Do the habits on the cards come back? | 1,223 habits: 67% of rounds before, 57% in the next match, 30% for other teams |
+| Do players keep taking the first fight? | 1,060 habits: 44% of rounds before, 36% in the next match, 20% for others |
+| Do they start in the same place? | 1,789 habits: 41% before, 29% next, 17% for others |
+| Does the same player hold the Operator? | 530 habits: 32% before, 22% next, 4% for others |
+| Do rare plays come back? | At least once in the player's next match in 27% of 2,611 cases |
 
-Limits: this covers Lotus and Haven only. Unusual does not mean good, and we have not shown that any of this wins rounds. An earlier version
+Limits: this covers Lotus, Haven, Split and current Pearl (patch 11.08 onward); the two Lotus layouts are counted separately and older Pearl is excluded. Unusual does not mean good, and we have not shown that any of this wins rounds. An earlier version
 of the score had already been checked on 2026 matches, so that year was not fully unseen. Attack site and timing could not be predicted, so past plants are shown as background only.
 
 ## Build the results again

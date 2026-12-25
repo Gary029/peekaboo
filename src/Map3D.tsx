@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import * as THREE from 'three';
 import type { MapInfo } from './data.ts';
+import { visibleLabels } from './label-layout.ts';
 import { placeLabels } from './MapView';
 
 export type View = '2d' | '3d';
@@ -98,6 +99,14 @@ export function Map3D({ map, g, show, onPick, label }: { map: string; g: MapInfo
     if (show.shout) { const s = text(`!${show.shout.text}`, () => sign(show.shout!.text, 2.8, '#ffd23f', '64px "Bagel Fat One", Figtree, sans-serif')); s.position.copy(at(show.shout.cell)); s.position.y += 3.4; }
     const h = Math.round(size * 0.8), ratio = Math.min(devicePixelRatio, 2); w.renderer.setPixelRatio(ratio); w.renderer.setSize(size, h, false);
     const far = Math.max(g.cols, g.rows) * 1.72 * cam.far; w.camera.aspect = size / h; w.camera.position.set(Math.sin(cam.turn) * Math.cos(cam.tilt) * far, Math.sin(cam.tilt) * far, Math.cos(cam.turn) * Math.cos(cam.tilt) * far); w.camera.lookAt(0, 0.5, 0); w.camera.updateProjectionMatrix();
+    w.camera.updateMatrixWorld();
+    const labels = w.ground.children.filter((o): o is THREE.Sprite => o instanceof THREE.Sprite);
+    const boxes = labels.map((s) => {
+      const p = s.position.clone().applyMatrix4(w.camera.matrixWorldInverse), depth = -p.z, center = s.position.clone().project(w.camera);
+      const halfWidth = s.scale.x * w.camera.projectionMatrix.elements[0] / (2 * depth) + 2 / size, halfHeight = s.scale.y * w.camera.projectionMatrix.elements[5] / (2 * depth) + 2 / h;
+      return { left: center.x - halfWidth, right: center.x + halfWidth, top: center.y - halfHeight, bottom: center.y + halfHeight };
+    });
+    visibleLabels(boxes).forEach((visible, i) => { labels[i].visible = visible; });
     w.renderer.render(w.scene, w.camera);
   }, [show, tall, g, cam, size, small]);
 

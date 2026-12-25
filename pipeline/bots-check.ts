@@ -5,8 +5,9 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { dice, Floor, makeBots, play, STEP, STEPS, toLog, type BotTeam } from '../src/bots.ts';
 import { loadSeen, mapData, type Seen } from './bot-data.ts';
 import { add, chance, placesAt, total, type Counts } from './bots.ts';
+import { MAPS } from './map-counts.ts';
 
-const MIN = 15, SIM = 800, EVERY = 14, PARTS = ['haven|attack', 'haven|defend', 'lotus|attack', 'lotus|defend'], floors = new Map(Object.entries(mapData.maps).map(([m, v]) => [m, new Floor(v)]));
+const MIN = 15, SIM = 800, EVERY = 14, PARTS = MAPS.flatMap((map) => [`${map}|attack`, `${map}|defend`]), floors = new Map(Object.entries(mapData.maps).map(([m, v]) => [m, new Floor(v)]));
 const key = (s: Seen) => `${s.map}|${s.side}|${s.agent}`;
 type Sum = { n: number; own: number; bots: number; league: number; hitOwn: number; hitLeague: number };
 const zero = (): Sum => ({ n: 0, own: 0, bots: 0, league: 0, hitOwn: 0, hitLeague: 0 }), sums = new Map<string, Sum>(), note = (k: string, a: number, bot: number, b: number, h: boolean, l: boolean) => { const s = sums.get(k) ?? zero(); sums.set(k, s); s.n++; s.own -= Math.log(a); s.bots -= Math.log(bot); s.league -= Math.log(b); s.hitOwn += +h; s.hitLeague += +l; };

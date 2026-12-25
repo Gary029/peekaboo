@@ -1,4 +1,4 @@
-// Writes two files for the map view (Lotus and Haven, Cloud9 GC and every team it met in 2026):
+// Writes two files for the map view (Cloud9 GC and every team it met in 2026):
 //   public/results/map.json  totals only, safe to publish
 //   <derived>/evidence.json  the rounds behind every total. This is match data under the licence, so it stays outside the
 //                            repository; only the local dev server can show it.
@@ -6,23 +6,24 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DATA_DIR, DERIVED_DIR, readCsv } from './paths.ts';
-import { addRound, emptyCounts, forMap, lineups, makeGrid, nameCells, OP_BANDS, outline, summarise, turn, type Grid, type Uses } from './map-counts.ts';
+import { addRound, emptyCounts, forMap, lineups, makeGrid, MAPS, mapVersion, nameCells, OP_BANDS, outline, publishableMap, summarise, turn, type Grid, type Uses } from './map-counts.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';
 import type { Point, Round, SeriesResult } from './types.ts';
 
 const CLOUD9_GC = '3429', CELL = 400, OUTLINE_MIN = 25, MIN_ROUNDS = 15;
-const VERSIONS = [
-  { id: 'lotus', map: 'lotus', name: 'Lotus', label: 'Lotus (now)' },
-  { id: 'lotus-before-12.05', map: 'lotus', name: 'old Lotus', label: 'Lotus (before patch 12.05)' },
-  { id: 'haven', map: 'haven', name: 'Haven', label: 'Haven' },
-];
+const VERSIONS = MAPS.flatMap((map) => {
+  const name = map[0].toUpperCase() + map.slice(1);
+  return map === 'lotus'
+    ? [{ id: map, map, name, label: `${name} (now)` }, { id: 'lotus-before-12.05', map, name: 'old Lotus', label: 'Lotus (before patch 12.05)' }]
+    : [{ id: map, map, name, label: name }];
+});
 const OUT = join(import.meta.dirname, '../public/results/map.json'), EVIDENCE = join(DERIVED_DIR, 'evidence.json');
 
 const games = readCsv(join(DATA_DIR, 'meta/games.csv')).filter((g) => g.title === 'val' && g.session_valid === 'True');
 const valid = new Set(games.map((g) => `${g.game_id}|${g.session}`)), info = new Map(games.map((g) => [g.game_id, g]));
 const dir = join(DERIVED_DIR, 'rounds');
-const all: Round[] = readdirSync(dir).flatMap((f) => (JSON.parse(readFileSync(join(dir, f), 'utf8')) as SeriesResult).rounds.filter((r) => valid.has(`${r.game}|${r.session}`)));
+const all: Round[] = readdirSync(dir).flatMap((f) => (JSON.parse(readFileSync(join(dir, f), 'utf8')) as SeriesResult).rounds.filter((r) => valid.has(`${r.game}|${r.session}`) && (r.map !== 'pearl' || publishableMap(mapVersion(r.map, info.get(r.game)!.patch)))));
 
 const teams = new Set([CLOUD9_GC]), names = new Map<string, string>();
 for (const r of all) {
@@ -35,8 +36,8 @@ const everyone = new Set(all.flatMap((r) => [r.attack.team, r.defend.team])), le
 const counts = emptyCounts(), spans: Record<string, Span> = {}, near: Record<string, number[]> = {}, seen = new Map<string, Round>();
 const maps: Record<string, Grid & { name: string; label: string; outline: number[]; places: { name: string; kind: string; col: number; row: number }[]; near: number[]; next: number[] }> = {};
 const byPatch = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true });
-for (const map of new Set(VERSIONS.map((v) => v.map))) {
-  const rounds = all.filter((r) => r.map === map).map((r) => forMap(r, info.get(r.game)!.patch));
+for (const map of MAPS) {
+  const rounds = all.filter((r) => r.map === map).map((r) => forMap(r, info.get(r.game)!.patch)).filter((r) => publishableMap(r.map));
   const points: Point[] = rounds.flatMap((r) => [...r.kills.flatMap((k) => [k.at, k.from].filter((p) => p !== null)), ...r.casts]);
   const g = makeGrid(points, CELL), played = lineups(rounds), places = PLACES[map].map(turn);
   for (const v of VERSIONS.filter((x) => x.map === map)) {

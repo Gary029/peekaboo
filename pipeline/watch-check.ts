@@ -6,18 +6,19 @@ import { DATA_DIR, DERIVED_DIR, readCsv } from './paths.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';
 import { ownSpawn } from '../src/cards.ts';
+import { baseMap, MAPS, mapVersion, publishableMap } from './map-counts.ts';
 import { chance, nameMaps, playsIn, surprise } from './watch.ts';
 import type { SeriesResult } from './types.ts';
 
 const patch = new Map(readCsv(join(DATA_DIR, 'meta/games.csv')).filter((g) => g.title === 'val' && g.session_valid === 'True').map((g) => [`${g.game_id}|${g.session}`, g.patch]));
 const dir = join(DERIVED_DIR, 'rounds'), id = (r: { game: string; session: number }) => `${r.game}|${r.session}`;
-const all = readdirSync(dir).flatMap((f) => (JSON.parse(readFileSync(join(dir, f), 'utf8')) as SeriesResult).rounds.filter((r) => PLACES[r.map] && patch.has(id(r))));
+const all = readdirSync(dir).flatMap((f) => (JSON.parse(readFileSync(join(dir, f), 'utf8')) as SeriesResult).rounds.filter((r) => MAPS.includes(r.map) && patch.has(id(r)) && publishableMap(mapVersion(r.map, patch.get(id(r))!))));
 type Bag = Map<number, number>; const total = (b: Bag) => { let s = 0; for (const v of b.values()) s += v; return s; };
 type Score = { n: number; league: number; ours: number; games: Map<string, number> };
 const score = new Map<string, Score>(), bins = Array.from({ length: 5 }, () => ({ n: 0, said: 0, hit: 0 }));
 const rare = { plays: 0, players: 0, forecast: 0, back: 0, chances: 0, backGames: 0 };
 for (const m of nameMaps(all, (r) => patch.get(id(r))!)) {
-  const count = PLACES[m.map.startsWith('lotus') ? 'lotus' : m.map].length, own = new Map<string, Bag>(), league = new Map<string, Bag>(), pending = new Map<string, Map<number, number>>();
+  const count = PLACES[baseMap(m.map)].length, own = new Map<string, Bag>(), league = new Map<string, Bag>(), pending = new Map<string, Map<number, number>>();
   const bag = (map: Map<string, Bag>, k: string) => { let b = map.get(k); if (!b) map.set(k, (b = new Map())); return b; };
   for (const game of [...Map.groupBy(m.rounds, (r) => r.game).values()].sort((a, b) => a[0].date.localeCompare(b[0].date))) {
     const plays = game.flatMap((r) => playsIn(r, m));
@@ -35,7 +36,7 @@ for (const m of nameMaps(all, (r) => patch.get(id(r))!)) {
         s.n++; s.league += surprise(base); s.ours += surprise(q); s.games.set(p.round.game, (s.games.get(p.round.game) ?? 0) + gain);
       }
       for (let a = 0; a < count; a++) { const v = chance(mine.get(a) ?? 0, n, them.get(a) ?? 0, N, count), b = bins[Math.min(4, Math.floor(v * 5))]; b.n++; b.said += v; b.hit += Number(a === p.place); }
-      if (q < 0.06 && !ownSpawn(p.side, PLACES[m.map.startsWith('lotus') ? 'lotus' : m.map][p.place].name)) { rare.plays++; const k = `${p.who}|${p.where}`; let r = pending.get(k); if (!r) pending.set(k, (r = new Map())); r.set(p.place, q); }
+      if (q < 0.06 && !ownSpawn(p.side, PLACES[baseMap(m.map)][p.place].name)) { rare.plays++; const k = `${p.who}|${p.where}`; let r = pending.get(k); if (!r) pending.set(k, (r = new Map())); r.set(p.place, q); }
     }
     for (const p of plays) { const a = bag(own, `${p.who}|${p.where}`), b = bag(league, p.where); a.set(p.place, (a.get(p.place) ?? 0) + 1); b.set(p.place, (b.get(p.place) ?? 0) + 1); }
   }

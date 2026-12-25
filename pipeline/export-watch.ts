@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DATA_DIR, DERIVED_DIR, readCsv } from './paths.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';
-import { cellOf, lineups } from './map-counts.ts';
+import { cellOf, lineups, MAPS, mapVersion, publishableMap } from './map-counts.ts';
 import { chance, nameMaps, playsIn, surprise, winLine, winTable, type Play } from './watch.ts';
 import { CLOUD9_GC, type MapData, type WatchData, type WatchRound } from '../src/data.ts';
 import { findHabits, ownSpawn } from '../src/cards.ts';
@@ -19,7 +19,7 @@ const dir = join(DERIVED_DIR, 'rounds'), idOf = (r: Round) => `${r.game}|${r.ses
 const all = readdirSync(dir).flatMap((f) => (JSON.parse(readFileSync(join(dir, f), 'utf8')) as SeriesResult).rounds.filter((r) => info.has(idOf(r))));
 const table = winTable(all), result: WatchData = { rare: RARE, lists: {}, wins: {} };
 
-for (const m of nameMaps(all.filter((r) => PLACES[r.map]), (r) => info.get(idOf(r))!.patch)) {
+for (const m of nameMaps(all.filter((r) => MAPS.includes(r.map) && publishableMap(mapVersion(r.map, info.get(idOf(r))!.patch))), (r) => info.get(idOf(r))!.patch)) {
   if (m.map.includes('-before-')) continue;
   const plays = m.rounds.flatMap((r) => playsIn(r, m)), byPlace = Map.groupBy(plays, (p) => p.where), places = PLACES[m.map].length;
   for (const team of Object.keys(map.teams)) {
@@ -65,4 +65,4 @@ function near(a: Play, b: Play, cols: number) { return Math.max(Math.abs((a.cell
 const text = JSON.stringify(result); writeFileSync(join(OUT, 'watch.json'), text);
 console.log(`watch.json: ${(text.length / 1024).toFixed(0)} KB`);
 for (const [k, l] of Object.entries(result.lists)) { const [t, m] = k.split('|'); console.log(`${map.teams[t]} ${m}: ${l.length}`); for (const x of l.slice(0, 3)) console.log(`   ${x.date} vs ${x.foe} r${x.round}: ${map.players[x.player]} ${x.ability} ${map.maps[m].places[x.place].name} (usually ${map.maps[m].places[x.usual].name} ${Math.round(100 * x.usualShare)}%), ${x.own}/${x.uses} before, others ${Math.round(100 * x.others)}%, chance ${(100 * x.chance).toFixed(1)}%, ${x.won ? 'won' : 'lost'}, also ${x.also.length}`); }
-for (const h of [...findHabits(map, CLOUD9_GC, 'lotus'), ...findHabits(map, CLOUD9_GC, 'haven')]) console.log(map.players[h.player], h.ability, map.maps[h.map].places[h.place].name, h.side, JSON.stringify(result.wins[h.id]));
+for (const h of MAPS.flatMap((m) => findHabits(map, CLOUD9_GC, m))) console.log(map.players[h.player], h.ability, map.maps[h.map].places[h.place].name, h.side, JSON.stringify(result.wins[h.id]));

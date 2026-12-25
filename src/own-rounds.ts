@@ -14,12 +14,13 @@ export function readRounds(text: string, d: MapData): BotTeam[] {
   const missing = COLUMNS.filter((c) => c !== 'ability' && !head.includes(c));
   if (missing.length) throw new RowError(`The first line needs these columns too: ${missing.join(', ')}.`);
   if (lines.length > 20_000) throw new RowError('That file is too long. Use up to 20,000 lines.');
+  const maps = Object.keys(d.maps).filter((m) => !m.includes('-before-'));
   const rounds = new Map<string, Line & { teamId: string; mapId: string; walk: Walk; uses: Use[] }>();
   lines.forEach((raw, n) => {
     if (!n || !raw.trim()) return;
     const at = `Line ${n + 1}: `, v = cells(raw), r = Object.fromEntries(COLUMNS.map((c) => [c, v[head.indexOf(c)] ?? ''])) as Line;
     const team = Object.keys(d.teams).find((t) => same(d.teams[t], r.team)); if (!team) throw new RowError(`${at}the team "${r.team}" is not in Peekaboo. Use one of: ${Object.values(d.teams).join(', ')}.`);
-    const map = Object.keys(d.maps).find((m) => !m.includes('-before-') && same(d.maps[m].name, r.map)); if (!map) throw new RowError(`${at}the map must be Haven or Lotus.`);
+    const map = maps.find((m) => same(d.maps[m].name, r.map)); if (!map) throw new RowError(maps.length ? `${at}the map must be one of: ${maps.map((m) => d.maps[m].name).join(', ')}.` : `${at}there are no maps in Peekaboo.`);
     const side = /^att/i.test(r.side) ? 'attack' : /^def/i.test(r.side) ? 'defend' : ''; if (!side) throw new RowError(`${at}the side must be attack or defence.`);
     if (!/^\d{4}-\d\d-\d\d$/.test(r.date) || Number.isNaN(Date.parse(r.date))) throw new RowError(`${at}write the date like 2026-12-24.`);
     if (!r.player || !r.agent || !r.round) throw new RowError(`${at}the round, player and agent are needed.`);

@@ -1,4 +1,4 @@
-// One play for each player, ability and round on Lotus and Haven, and how expected its place was. Pure functions.
+// One play for each player, ability and round, and how expected its place was. Pure functions.
 import { cellOf, forMap, makeGrid, nameCells, outline, turn, type Grid } from './map-counts.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';

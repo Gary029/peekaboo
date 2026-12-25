@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addRound, ALL, cellOf, emptyCounts, forMap, lineups, makeGrid, mapVersion, nameCells, opBand, outline, summarise, type Grid, type Ref } from './map-counts.ts';
+import { addRound, ALL, baseMap, cellOf, emptyCounts, forMap, lineups, makeGrid, mapVersion, nameCells, opBand, outline, publishableMap, summarise, type Grid, type Ref } from './map-counts.ts';
 import type { Cast, OpSample, Round } from './types.ts';
 
 // Made-up rounds: no GRID data is used here.
@@ -111,6 +111,28 @@ test('Lotus before patch 12.05 is a map of its own', () => {
   assert.equal(mapVersion('lotus', '12.11'), 'lotus');
   assert.equal(mapVersion('haven', '11.07'), 'haven');
   assert.throws(() => mapVersion('lotus', ''));
+});
+
+test('Pearl changes at 11.08, while Split has one version', () => {
+  assert.equal(mapVersion('pearl', '11.00'), 'pearl-before-11.08');
+  assert.equal(mapVersion('pearl', '11.07'), 'pearl-before-11.08');
+  assert.equal(mapVersion('pearl', '11.08'), 'pearl');
+  assert.equal(mapVersion('pearl', '12.00'), 'pearl');
+  assert.equal(mapVersion('split', '11.00'), 'split');
+});
+
+test('base map and publishable versions keep old Pearl out of counts', () => {
+  assert.equal(baseMap('lotus-before-12.05'), 'lotus');
+  assert.equal(baseMap('pearl-before-11.08'), 'pearl');
+  assert.equal(baseMap('split'), 'split');
+  const rounds = ['11.07', '11.08'].map((patch, i) => forMap({ ...round(i + 1), map: 'pearl' }, patch));
+  assert.deepEqual(rounds.map((r) => r.map), ['pearl-before-11.08', 'pearl']);
+  const c = emptyCounts();
+  for (const r of rounds.filter((r) => publishableMap(r.map))) add(c, r, new Set(['A']));
+  assert.equal(c.rounds.get('A|pearl|attack')?.rounds, 1);
+  assert.equal(c.rounds.has('A|pearl-before-11.08|attack'), false);
+  assert.equal(publishableMap('lotus-before-12.05'), true);
+  assert.equal(publishableMap('split'), true);
 });
 
 test('points are turned to match the minimap, and the round itself is left alone', () => {

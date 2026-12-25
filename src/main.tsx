@@ -25,7 +25,7 @@ const asked = (): Screen => { const h = location.hash.slice(1) as Screen; return
 function Game({ data, watch, usual, check, usualCheck }: { data: MapData; watch: WatchData; usual: UsualData; check: Check | null; usualCheck: UsualCheck | null }) {
   const [match, setMatch] = useState<MatchUp>(() => { const { team, map } = firstMatchUp(data); return { team, map }; });
   const [screen, setScreen] = useState<Screen>(asked), [cheer, setCheer] = useState({ boo: 0, pe: 0, eka: 0 }), [boo, setBoo] = useState(0), [eka, setEka] = useState(0);
-  const [focus, setFocus] = useState<{ habit: Spot; count: number } | null>(null), [add, setAdd] = useState<{ card: Card; count: number } | null>(null), stage = useRef<HTMLDivElement>(null);
+  const [focus, setFocus] = useState<{ habit: Spot | null; count: number }>({ habit: null, count: 0 }), [add, setAdd] = useState<{ card: Card; count: number } | null>(null), stage = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>(() => { try { return localStorage.getItem('peekaboo.view') === '3d' && has3D() ? '3d' : '2d'; } catch { return '2d'; } });
   const look = (v: View) => { setView(v); try { localStorage.setItem('peekaboo.view', v); } catch { /* only this visit */ } };
   const go = (to: Screen) => {
@@ -34,7 +34,10 @@ function Game({ data, watch, usual, check, usualCheck }: { data: MapData; watch:
   };
   // A button inside a screen can lead to another one, so bring the top of that screen into view.
   const jump = (to: Screen) => { go(to); requestAnimationFrame(() => { if ((stage.current?.getBoundingClientRect().top ?? 0) < 0) stage.current?.scrollIntoView(); }); };
-  const show = (habit: Spot) => { setFocus((f) => ({ habit, count: (f?.count ?? 0) + 1 })); jump('map'); };
+  const show = (habit: Spot) => { setFocus((f) => ({ habit, count: f.count + 1 })); jump('map'); };
+  // A new match-up also moves the map, so both always show the same team.
+  const choose = (m: MatchUp) => { setMatch(m); setFocus((f) => ({ habit: null, count: f.count + 1 })); };
+  const openMap = () => { setFocus((f) => ({ habit: null, count: f.count + 1 })); go('map'); };
   const put = (card: Card) => { setAdd((a) => ({ card, count: (a?.count ?? 0) + 1 })); jump('plan'); };
   useEffect(() => { const on = () => setScreen(asked()); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on); }, []);
   // Pe calls out the opponent's clearest habit, more often when it comes back more often.
@@ -47,8 +50,8 @@ function Game({ data, watch, usual, check, usualCheck }: { data: MapData; watch:
   return <>
     <div className="versus" role="group" aria-label="Match-up">
       <b>Cloud9 GC</b><i>vs</i>
-      <label><span>Opponent</span><select value={match.team} onChange={(e) => setMatch({ ...match, team: e.target.value })}>{teams.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
-      <label><span>Map</span><select value={match.map} onChange={(e) => setMatch({ ...match, map: e.target.value })}>{maps.map(([m, v]) => <option key={m} value={m}>{v.name}</option>)}</select></label>
+      <label><span>Opponent</span><select value={match.team} onChange={(e) => choose({ ...match, team: e.target.value })}>{teams.map(([id, n]) => <option key={id} value={id}>{n}</option>)}</select></label>
+      <label><span>Map</span><select value={match.map} onChange={(e) => choose({ ...match, map: e.target.value })}>{maps.map(([m, v]) => <option key={m} value={m}>{v.name}</option>)}</select></label>
     </div>
     <nav className="roster" aria-label="Choose a scout">
       {SCOUTS.map((s) => (
@@ -61,14 +64,14 @@ function Game({ data, watch, usual, check, usualCheck }: { data: MapData; watch:
     </nav>
     <div className="extra">
       <button type="button" className="tomap" aria-current={screen === 'bots' ? 'page' : undefined} onClick={() => go('bots')}>Play a practice round</button>
-      <button type="button" className="tomap" aria-current={screen === 'map' ? 'page' : undefined} onClick={() => go('map')}>Open the map</button>
+      <button type="button" className="tomap" aria-current={screen === 'map' ? 'page' : undefined} onClick={openMap}>Open the map</button>
     </div>
     <div className="stage" ref={stage}>
       <div hidden={screen !== 'boo'}><BooView data={data} watch={watch} match={match} onShow={show} onPractise={put} onScore={setBoo} /></div>
       <div hidden={screen !== 'pe'}><PeView data={data} watch={watch} usual={usual} check={usualCheck} match={match} onShow={show} onCard={put} /></div>
-      <div hidden={screen !== 'plan'}><PlanView data={data} watch={watch} usual={usual} check={check} match={match} onMatch={setMatch} add={add} onPacked={setEka} onShow={show} /></div>
+      <div hidden={screen !== 'plan'}><PlanView data={data} watch={watch} usual={usual} check={check} match={match} onMatch={choose} add={add} onPacked={setEka} onShow={show} /></div>
       <div hidden={screen !== 'bots'}><BotsView data={data} watch={watch} match={match} active={screen === 'bots'} view={view} onView={look} onPractise={put} onBoo={() => setCheer((c) => ({ ...c, boo: c.boo + 1 }))} /></div>
-      <div hidden={screen !== 'map'}><MapView data={data} focus={focus} active={screen === 'map'} view={view} onView={look} /></div>
+      <div hidden={screen !== 'map'}><MapView data={data} match={match} focus={focus} active={screen === 'map'} view={view} onView={look} /></div>
     </div>
   </>;
 }

@@ -9,7 +9,7 @@ import { LIMITS, type Rounds } from './rounds.ts';
 /** Peekaboo for AI tools such as Claude, Junie or AI Assistant in WebStorm. Read-only: no plans, no accounts, nothing is saved. */
 export function makeMcp(rounds: Rounds) {
   const build = () => {
-    const s = new McpServer({ name: 'peekaboo', version: '0.1.0' }, { instructions: `Scouting help for the VALORANT team Cloud9 GC, from counts of past matches on Haven and Lotus. Start with list_teams. ${LIMITS}` });
+    const s = new McpServer({ name: 'peekaboo', version: '0.1.0' }, { instructions: `Scouting help for the VALORANT team Cloud9 GC, from counts of past matches${rounds.siteNames.length ? ` on ${rounds.siteNames.join(', ')}` : ''}. Start with list_teams. ${LIMITS}` });
     const look = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }, map = z.enum(rounds.siteNames as [string, ...string[]]), team = z.string().max(40).describe('Team name from list_teams, for example "FlyQuest Red"');
     const answer = (make: () => unknown) => { try { return { content: [{ type: 'text' as const, text: JSON.stringify(make()) }] }; } catch (e) { if (!(e instanceof BadInput)) throw e; return { isError: true, content: [{ type: 'text' as const, text: e.message }] }; } };
     const choice = { opponent: team, map, opponent_side: z.enum(['attack', 'defend']), play_styles: z.record(z.string().max(40), z.enum(Object.keys(STYLES) as [Style, ...Style[]])).optional().describe('What if: a play style for some players, by name. Our own setting, not data.'), agents: z.record(z.string().max(40), z.string().max(40)).optional().describe('What if: another agent for some players, by name, for example {"evv": "jett"}') };

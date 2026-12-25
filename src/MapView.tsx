@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { day, type Spot } from './Boo';
+import { day, type MatchUp, type Spot } from './Boo';
 import { Map3D, ViewSwitch, type View } from './Map3D';
-import { firstMatchUp, nice } from './cards.ts';
+import { findHabits, nice } from './cards.ts';
 import { CLOUD9_GC, type MapData, type MapInfo, type Row, type Tally } from './data.ts';
 
 type RoundInfo = { game: string; date: string; number: number; patch: string; round: number; attack: string; defend: string; winner: string | null };
@@ -42,19 +42,20 @@ export function placeLabels(g: MapInfo) {
   return out;
 }
 
-/** `focus` opens the map on one habit, from Eka's cards. */
+/** `focus` opens the map on one habit, from a scout's page. Without one it opens on the clearest habit of the match-up. */
 type Look = { active: boolean; view: View; onView: (v: View) => void };
-export function MapView({ data, focus, ...look }: { data: MapData; focus: { habit: Spot; count: number } | null } & Look) {
+export function MapView({ data, match, focus, ...look }: { data: MapData; match: MatchUp; focus: { habit: Spot | null; count: number } } & Look) {
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   useEffect(() => {
     if (import.meta.env.DEV) fetch('/evidence.json').then((r) => (r.ok ? r.json() : null)).then(setEvidence, () => {});
   }, []);
-  const first = useMemo(() => firstMatchUp(data), [data]);
-  return <MapScreen key={focus?.count ?? 0} data={data} evidence={evidence} habit={focus?.habit ?? first.habit} start={first} {...look} />;
+  const clearest = useMemo(() => findHabits(data, match.team, match.map)[0] ?? null, [data, match]);
+  return <MapScreen key={focus.count} data={data} evidence={evidence} habit={focus.habit ?? clearest} start={match} {...look} />;
 }
 
 function MapScreen({ data, evidence, habit, start: first, active, view, onView }: Look & { data: MapData; evidence: Evidence | null; habit: Spot | null; start: { team: string; map: string } }) {
-  const start = habit ?? { ...first, side: 'defend' };
+  const seen = (s: string) => data.rounds[`${first.team}|${first.map}|${s}`]?.[0] ?? 0;
+  const start = habit ?? { ...first, side: seen('attack') > seen('defend') ? 'attack' : 'defend' };
   const [team, setTeam] = useState(start.team), [map, setMap] = useState(start.map), [side, setSide] = useState<string>(start.side);
   const [player, setPlayer] = useState(habit?.player ?? ''), [agent, setAgent] = useState(habit?.agent ?? ''), [mode, setMode] = useState<Mode>('abilities');
   const [ability, setAbility] = useState(habit?.ability ?? ''), [band, setBand] = useState(0), [pick, setPick] = useState<Pick>(habit && { kind: 'place', id: habit.place }), opened = useRef(false);
