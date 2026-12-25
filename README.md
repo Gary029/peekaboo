@@ -1,6 +1,6 @@
 # Peekaboo
 
-**Try it: https://peekaboo-590820997452.us-central1.run.app**
+**Try it:** the online version is moving to a new address. Until then, it runs on your computer in two commands (below).
 
 VALORANT scouting that goes from "they usually do this" to "practise this", and warns you about the surprises. Built for Cloud9 GC in the
 Cloud9 x JetBrains: Sky's The Limit Hackathon 2026 (Category 1).
