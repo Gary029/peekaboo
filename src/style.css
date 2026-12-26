@@ -920,6 +920,7 @@ h3 {
 .plan textarea {
   resize: vertical;
   display: block;
+  field-sizing: content;
 }
 
 .card p {

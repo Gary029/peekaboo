@@ -8,7 +8,7 @@ The short version is in the [README](../README.md). How the numbers are made is 
   and where they use abilities, next to what other teams do. It also shows how the team spends. The same screen shows what Cloud9 GC gives away.
   Each habit also shows the player's last match, so an old habit is easy to spot.
   *Would this have helped?* puts the opponent's latest match next to the habits Peekaboo would have listed the day before, misses included.
-- **Eka** (practise it) writes a match plan: what happened last time, at most three "if we see this, we do that" calls, and one job for each Cloud9 GC player. A practice plan says which map to start with, what to practise and when to play a scrim. The coach can change every word and who leads each call.
+- **Eka** (practise it) writes a match plan: what happened last time, at most three calls, and one job for each Cloud9 GC player. What the opponent does in at least 70% of rounds is planned for from the start; for the rest it is "if we see this, we do that". There is a call for each side when the data has one, and each job says an action and who trades whom. A practice plan says which map to start with, what to practise and when to play a scrim. The coach can change every word and who leads each call.
 - **Boo** (spot it) lists opponent rounds where a player broke their own pattern: a rare place, a rare time or a rare gun.
 
 ## The other tools
@@ -30,6 +30,8 @@ A map view, in 2D or 3D with measured ground height, shows where abilities and t
 **Practice round:** bots built from the opponent's real players walk the map against a plan you draw, or against Cloud9 GC's own bots.
 Choose the matches they learn from, change a bot's agent or play style, choose a site they lean to, repeat the same round by its number, and turn on a voice that reads the calls. The voice plays recordings made with Kokoro, an open voice model. It rounds chances to 5%; the page shows the exact number. A call in a coach's own words uses the voice of the device.
 Bots do not shoot and nobody wins. Numbers under 5 in a match are hidden to protect the match data, so a bot from one match alone is mostly like any player of that agent.
+
+**Ask Boo about the plan:** a player can ask "who trades me?", "where do I smoke?", "what if it does not come?", "who has the operator?" or "they rush B, what do I do?". The answers come from the match plan and the counts.
 
 **My page:** a Cloud9 GC player picks their name and sees their job, who to watch, what opponents can read about them and one thing to practise.
 

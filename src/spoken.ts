@@ -34,6 +34,8 @@ const two = (s: string) => s.split(/, and | and (?=[^ ]+(?: [^ ]+)?'s )/).flatMa
 const title = (s: string) => s.replace(': ', ', ').replace(/ \(they (attack|defend)\)/, ', when they $1');
 const RULES: [RegExp, (m: string[]) => string[]][] = [
   [/^Likely (\w), (?:about )?(\d+)%.*$/, (m) => [`I think it's ${m[1]}!`, about(Number(m[2]))]],
+  [/^Maybe (\w): \d+% to \d+%\.$/, (m) => [`Maybe ${m[1]}.`]],
+  [/^The signs do not agree: .+\.$/, () => ["The signs don't agree."]],
   [/^Still open\.$/, () => []],
   [/^\w (?:is|was) only \d+%, so do not rotate yet\.$/, () => ["I'm not sure yet. Don't rotate."]],
   [/^No sign yet\.$/, () => ['No sign yet.']],
@@ -52,7 +54,7 @@ const RULES: [RegExp, (m: string[]) => string[]][] = [
   [/^(\d+) of 10 done\.$/, (m) => [`${word(m[1])} done.`]],
   [/^([^ ]+), ((?:Lead call|Back up|Know the calls|They can read|We have no clear) .+)$/, (m) => [`${m[1]}.`, ...spoken(m[2])]],
   [/^Lead call (\d): (.+)\.$/, (m) => [`You lead call ${word(m[1])}.`, `${title(m[2])}.`]],
-  [/^If we see (.+): ([^:]+?)(?: \([^)]+\))? leads\.$/, (m) => [`If we see ${title(m[1])}.`, `${m[2]} leads.`]],
+  [/^(If we see|We expect) (.+): ([^:]+?)(?: \([^)]+\))? leads\.$/, (m) => [`${m[1]} ${title(m[2])}.`, `${m[3]} leads.`]],
   // A call in a practice round: "melya, Toxic screen, Garage"
   [/^([^ ,]+(?: [^ ,]+)?), ([^,]+), ([^,]+?)\.?$/, (m) => saidMove(m[1], m[2], m[3])],
   [/^[^ ]+(?: [^ ]+)?: .+$/, (m) => move(m[0])]

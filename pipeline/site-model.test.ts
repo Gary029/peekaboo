@@ -158,6 +158,19 @@ test('a position gets old after a few seconds', () => {
     standKey([0, 0, 0], ['A', 'B', 'C'])
   ], ['B3', null, null]);
 });
+test('the answer never points away from the counts under it', () => {
+  const d = read('map'), live = read('live'), base = { data: d, live, spike: null, team: Object.keys(d.teams)[0] };
+  // A model that is sure of B, while the counts for five near A say A.
+  const w = [0, 1].map((k) => [...Array(14).fill(0), 0, 0, 0, 0, 0, 0, k * 4]),
+    model = { split: Object.fromEntries([15, 25, 35, 45].map((t) => [t, { letters: ['A', 'B'], w: w.map((r) => r.filter((_, i) => i < 14 || i === 20)), p: w }])) };
+  const a = tell({ ...base, map: 'split', model }, putAt({ ...fresh('attack'), t: 15 }, 'A', 5));
+  assert.ok(!a.clear && /do not agree|Maybe|Still open/.test(a.say), a.say);
+  for (const [said, want] of [['3 A 2 C', { A: 3, C: 2 }], ['A is empty', { A: 0 }], ['six at A', { A: 5 }]] as const) assert.deepEqual(
+    hear(d, 'haven', fresh('attack'), said).now.stand, want, said);
+  const faked = ['three at A', 'they faked A and went B'].reduce<Now>((n, s) => hear(d, 'haven', n, s).now, fresh('attack'));
+  assert.deepEqual(faked.stand, { A: 0, B: 3 });
+  assert.deepEqual(hear(d, 'haven', fresh('attack'), 'they faked a flash and went B').now.stand, {}, 'a flash is not A');
+});
 test('positions use their own weights, and count without a model', () => {
   const d = read('map'),
     told = putAt({ ...fresh('attack'), t: 15 }, 'B', 3),

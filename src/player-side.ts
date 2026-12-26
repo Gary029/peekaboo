@@ -1,10 +1,12 @@
 // Training for our own players: what a player can ask Boo between two tries. Simple rules in this browser, like the ones for the coach.
 import type { LiveData } from '../pipeline/live.ts';
 import { nice, type Card } from './cards.ts';
-import type { MapData } from './data.ts';
+import { CLOUD9_GC, type MapData, type UsualPerson } from './data.ts';
+import { usualTitle } from './usual.ts';
+import { abilityKind } from './ability-kinds.ts';
 import { hear } from './listen.ts';
 import { fresh, moveText } from './live-logic.ts';
-import { splitDo, type Job } from './match-plan.ts';
+import { EXPECT, splitDo, type Job } from './match-plan.ts';
 import { spoken } from './spoken.ts';
 
 /** What Eka's match plan says right now, with the coach's own words. */
@@ -13,7 +15,8 @@ export type Orders = {
   map: string;
   calls: Card[];
   jobs: Job[];
-  /** The counts behind each call. */ proofs?: string[]
+  /** The counts behind each call. */ proofs?: string[];
+  /** What their players do more often than others: first fights, the Operator, where they start. */ people?: UsualPerson[]
 };
 export type Ask = { kind: 'good' | 'bad' | 'undo' | 'job' | 'score' | 'none' } | { kind: 'answer'; say: string };
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, to: 2, too: 2 };
@@ -28,7 +31,7 @@ export const callText = (o: Orders, i: number) => {
   const c = o.calls[i];
   if (!c?.title.trim()) return `There is no call ${i + 1} in the match plan.`;
   const [we, no] = splitDo(c.detail);
-  return `Call ${i + 1}. If we see ${c.title}: ${we}${no ? ` If it does not come, ${no}` : ''}`;
+  return `Call ${i + 1}. ${we.includes(EXPECT) ? 'We expect' : 'If we see'} ${c.title}: ${we}${no ? ` If it does not come, ${no}` : ''}`;
 };
 /** The result of a try, for the copying side and for our players. */
 export const heardResult = (said: string): 'good' | 'bad' | null => {
@@ -37,11 +40,48 @@ export const heardResult = (said: string): 'good' | 'bad' | null => {
     t) ? 'bad' : /\b(it |that )?worked\b|\bi did (it|my job)\b|^ (yes|done|good) $/.test(t) ? 'good' : null;
 };
 
-export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string): Ask {
+export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, me = ''): Ask {
   const t = plain(said);
   if (!t.trim()) return { kind: 'none' };
   const call = t.match(/\bcall (?:number )?(one|two|three|to|too|[1-3])\b/);
   if (call) return { kind: 'answer', say: callText(o, (NUM[call[1]] ?? Number(call[1])) - 1) };
+  const mine = o.jobs.find((j) => j.player === me), lines = (mine?.text ?? '').split(/(?<=[.!?]) +/),
+    answer = (say: string): Ask => ({ kind: 'answer', say });
+  if (/\bwho (is |can |will )?(trad|back|cover|help)\w* (me|for me)\b/.test(t)) {
+    const said = lines.find((l) => / trades you\.$/.test(l)),
+      other = mine && o.jobs.find((j) => j !== mine && new RegExp(`\\btrade ${mine.name}\\b`).test(j.text));
+    return answer(said ?? (other ? `${other.name} trades you.` : 'You go in second, so nobody is named to trade you. Stay together.'));
+  }
+  if (/\bwho (do|should) i (trade|follow|help|cover|back)\b/.test(t)) return answer(
+    lines.filter((l) => /\btrade [^ ]+/i.test(l) && !/ trades you/.test(l)).join(' ')
+    || 'The plan names nobody for you. Stay close to your team.');
+  if (/\b(where|when|what) .*\bi .*\b(smokes?|wall)\b/.test(t)) {
+    const kinds = new Set(d.abilities.filter((r) => ['smoke', 'wall'].includes(abilityKind(r[5]))).map((r) => nice(r[5])));
+    const smokes = (text: string) => text.split(/(?<=[.!?]) +/).filter((l) => /^smoke /i.test(l) || (/^(Use|Keep|Put) /.test(l) && [...kinds].some((k) => l.includes(k)))),
+      line = smokes(mine?.text ?? ''), other = o.jobs.find((j) => j !== mine && smokes(j.text).length);
+    if (!line.length) return answer(other ? `${other.name} has the smoke.` : 'The plan has no smoke. Agree it with your coach.');
+    // Where they stood most often for a smoke, from our own rounds. We do not know where it landed.
+    const own = (['attack', 'defend'] as const).flatMap((side) => {
+      const m = (live.moves[`${CLOUD9_GC}|${o.map}|${side}`] ?? []).filter((x) => x.player === me && x.agent === mine!.agent
+        && kinds.has(nice(x.ability))).sort((a, b) => b.n / b.rounds - a.n / a.rounds)[0];
+      return m ? [`When we ${side}, you often stand at ${d.maps[o.map].places[m.place].name} for it.`] : [];
+    });
+    return answer([...line, ...own].join(' '));
+  }
+  if (/\b(if|when) (it|that|they|this) (does not|doesnt|dont|do not|never|isnt) (come|do|happen|there|use|show)/.test(t)) {
+    const no = splitDo(o.calls[mine?.call ?? 0]?.detail ?? '')[1];
+    return answer(no ? `If it does not come, ${no}` : 'The plan does not say that. Play your normal game.');
+  }
+  if (/\bwho .*\b(op|operator|awp|sniper)\b/.test(t)) {
+    const p = o.people?.filter((x) => x.kind === 'op') ?? [];
+    return answer(p.length ? `${p.map((x) => usualTitle(d, x).replace(': ', ' ')).join('. ')}.`
+      : 'Nobody stands out with the Operator here.');
+  }
+  // "They rush B, what do I do?" is about their attack, so the job for our attack would be the wrong answer.
+  if (/\bthey (?:are |re )?(rush|push|attack|come|coming|hit|go|execute)\w*\b/.test(t)) {
+    const i = o.calls.findIndex((c) => /\(they attack\)|on attack$/.test(c.title));
+    return answer(i >= 0 ? callText(o, i) : 'The plan has no call for their attack, so ask your coach.');
+  }
   const r = heardResult(said);
   if (r) return { kind: r };
   if (/\bundo\b|\btake (that|it) back\b/.test(t)) return { kind: 'undo' };
@@ -65,6 +105,12 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string):
       say: i >= 0 ? callText(o, i) : `Expect ${list(moves.filter((x) => x.m.ability
         === thing))}. The plan has no call for it, so ask your coach.`
     };
+  }
+  const who = [...new Set(moves.map((x) => x.m.player))].find((p) => words.includes(flat(d.players[p] ?? p)));
+  if (who) {
+    const stands = o.people?.filter((x) => x.kind === 'stand' && x.player === who) ?? [];
+    return answer(stands.length ? `${stands.map((x) => usualTitle(d, x).replace(': ', ' ')).join('. ')}.`
+      : `Expect ${list(moves.filter((x) => x.m.player === who))}.`);
   }
   const { place, site } = hear(d, o.map, fresh('defend'), said).now;
   if (place !== null || site) {

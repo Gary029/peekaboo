@@ -29,6 +29,8 @@ import {
   pickCalls,
   seenProof,
   seenSoFar,
+  SMOKES,
+  inMost,
   splitDo,
   timing
 } from './match-plan.ts';
@@ -248,7 +250,7 @@ export function PlanView({
   };
   const extra = (c: Card) => {
     const h = c.kind === 'stop' && habitOf(c);
-    return h ? [timing(live, h), againstUs(live, h)].filter(Boolean).join(' ') : '';
+    return h ? [timing(live, h), SMOKES.has(h.ability) && 'The place is where they stood, not where the smoke landed.', againstUs(live, h)].filter(Boolean).join(' ') : '';
   };
   const auto = useMemo(() => jobsFor(data, live, team, map, calls, five), [data, live, team, map, plan.cards, five]);
   const jobs = auto.map((j) => {
@@ -256,7 +258,7 @@ export function PlanView({
     return { ...j, text: own ? own.detail : j.text, edited: !!own };
   });
   // Boo reads the same calls and jobs to our players, with the coach's own words.
-  const orders = JSON.stringify({ team, map, calls, jobs, proofs: calls.map(evidence) });
+  const orders = JSON.stringify({ team, map, calls, jobs, proofs: calls.map(evidence), people });
   useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
   const setJob = (player: string, text: string | null) => {
     setSay('');
@@ -320,13 +322,14 @@ export function PlanView({
         <p>What to do against {plan.opponent} on {where}: at most three calls and one job for each player. Peekaboo
           writes a first version from the counts. You change the words.</p>
         <LastTime data={data} last={last} map={map} name={plan.opponent} rounds={known} />
-        <h3 className="part">{filled.length ? 'If we see this, we do that' : 'Your calls'}</h3>
+        <h3 className="part">{filled.length ? 'What they do, and what we do' : 'Your calls'}</h3>
         {!filled.length && known > 0 && <p>Nothing stood out in their {known} rounds here. Write your own call, or add
           one from Pe or Boo.</p>}
         <div className="cards">
           {calls.map((c, i) => {
             const h = habitOf(c);
-            return <Call key={i} n={i + 1} five={five} card={c} proof={evidence(c)} more={extra(c)} onChange={(x) => edit(i, x)}
+            return <Call key={i} n={i + 1} five={five} card={c} proof={evidence(c)} more={extra(c)}
+              most={!!h && inMost(h)} onChange={(x) => edit(i, x)}
               pick={theirs.length + soFar.length + people.length > 0 && <label>From the counts<select value={chosen(c)}
                 onChange={(e) => choose(i, e.target.value)}>
                 <option value="">{c.habit.startsWith('round|') || c.habit.startsWith('time|') || c.habit.startsWith(

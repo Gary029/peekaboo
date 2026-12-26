@@ -93,6 +93,19 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     const near = '(?:near|on|at|to|towards?|into|in|inside|outside|around|rushing|pushing|holding|going)',
       who = '(?: (?:of them|players?|people|guys|enem(?:y|ies)|opponents?|attackers?|more))?',
       doing = '(?: (?:are|is|left|going|coming|running|rushing|standing|waiting|moving|all))*';
+    // Other ways to say the same: "A is empty", "3 A 2 C", "they faked A and went B".
+    const any = letters.map((l) => SOUND[l.toLowerCase()]).join('|'),
+      of = (s: string) => letters.find((l) => SOUND[l.toLowerCase()].split('|').includes(s))!;
+    t = t.replace(new RegExp(`\\b(${any})(?: site)? is (?:empty|clear|free)\\b`, 'g'), 'nobody at $1')
+      .replace(/\b[6-9] (?=(?:of them |players? )?(?:at|on|near) )/g, () => {
+        heard.push('They have only five players, so I count five');
+        return '5 ';
+      });
+    if (new RegExp(`^ (?:[0-5] (?:${any}) (?:and )?){2,}$`).test(t)) t = t.replace(new RegExp(`([0-5]) (${any}) `, 'g'),
+      '$1 at $2 ; ');
+    const fake = t.match(new RegExp(`\\bfaked? (?:at |on )?(${any})(?! (?:\\w+ )?(?:${THINGS})\\b)\\b.*?\\b(?:went|go|going|now|rotated|moved)(?: to| at)? (${any})\\b`));
+    if (fake && fake[1] !== fake[2]) t = t.replace(fake[0], ` nobody at ${fake[1]} ; ${now.stand[of(fake[1])]
+    || Math.min(3, now.them)} at ${fake[2]} `);
     const spots = [
       ...names.map((x) => ({
         letter: letters.find((y) => x.p.name.startsWith(`${y} `)) ?? null,

@@ -30,6 +30,9 @@ type Say = {
   late: Say['model'];
   only: Say['model'];
   crowd: Say['model'];
+  /** The average of the model and the counts for the same signs: abilities, the group alone, and both. */ mix: Say['model'];
+  onlyMix: Say['model'];
+  groupMix: Say['model'];
   usual: boolean
 };
 const says: Say[] = [], cuts: Record<string, string> = {};
@@ -68,11 +71,21 @@ for (const [map, m] of Object.entries(input.maps)) {
         c = own && n >= MIN_LIKE ? own : base,
         s = c.reduce((a, b) => a + b, 0);
       const [all5, five] = r.stand!,
-        told = (n: number[], x = r.x) => grade(ask(model[t], x, n.some((v) => v) ? n : null).p, r.y),
+        chance = (n: number[], x = r.x) => ask(model[t], x, n.some((v) => v) ? n : null).p,
+        told = (n: number[], x = r.x) => grade(chance(n, x), r.y),
         key = standKey(all5, lettersOf(m)),
         crowd = key ? crowds.get(key) : undefined,
-        many = crowd?.reduce((a, b) => a + b, 0) ?? 0;
+        many = crowd?.reduce((a, b) => a + b, 0) ?? 0,
+        both = (p: number[], ...c: (number[] | null)[]) => {
+          const l = [p, ...c.filter((x) => x !== null)];
+          return grade(p.map((_, i) => l.reduce((a, x) => a + x[i], 0) / l.length), r.y);
+        },
+        byAbility = c === base ? null : c.map((v) => v / s),
+        byGroup = many >= MIN_LIKE ? crowd!.map((v) => v / many) : null;
       says.push({
+        mix: both(chance([], r.x), byAbility),
+        onlyMix: both(chance(biggest(all5), r.x.map(() => 0)), byGroup),
+        groupMix: both(chance(biggest(all5)), byGroup),
         game: r.game,
         map,
         all: told(all5),
@@ -88,7 +101,7 @@ for (const [map, m] of Object.entries(input.maps)) {
   }
 }
 const mean = (l: number[]) => +(l.reduce((a, b) => a + b, 0) / Math.max(1, l.length)).toFixed(4);
-const sum = (l: Say[], k: 'model' | 'counts' | 'all' | 'group' | 'late' | 'only' | 'crowd') => {
+const sum = (l: Say[], k: 'model' | 'counts' | 'all' | 'group' | 'late' | 'only' | 'crowd' | 'mix' | 'onlyMix' | 'groupMix') => {
   const named = l.filter((s) => s[k][0] >= CLEAR);
   return {
     named: mean(l.map((s) => +(s[k][0] >= CLEAR))),
@@ -125,6 +138,7 @@ const out = {
   usual: mean(says.map((s) => +s.usual)),
   model: sum(says, 'model'),
   counts: sum(says, 'counts'),
+  mix: sum(says, 'mix'),
   gain: range(0),
   stand: {
     all: sum(says, 'all'),
@@ -132,6 +146,8 @@ const out = {
     late: sum(says, 'late'),
     only: sum(says, 'only'),
     counts: sum(says, 'crowd'),
+    onlyMix: sum(says, 'onlyMix'),
+    groupMix: sum(says, 'groupMix'),
     gain: range(2)
   },
   cuts,

@@ -31,9 +31,9 @@ export function HowAi({ model, crowd, check, chat }: {
             <dt>How often it was right</dt>
             <dd>We tested it on {model.matches} later matches that it had not seen. It named a site
               in {pct(model.model.named)} of moments and was right {pct(model.model.right)} of the time. Counting alone
-              named one in {pct(model.counts.named)} and was right {pct(model.counts.right)}. {model.stand && <><b>When it
-                also knew where their biggest group stood, it named a site in {pct(model.stand.group.named)} of moments
-                and was right {pct(model.stand.group.right)}.</b> </>}The test knew every ability and kill, so with less
+              named one in {pct(model.counts.named)} and was right {pct(model.counts.right)}. {model.stand && <><b>When you
+                also say where their biggest group stands, Boo takes the middle of the AI and the counts. It named a site
+                in {pct(model.stand.groupMix.named)} of moments and was right {pct(model.stand.groupMix.right)}.</b> </>}The test knew every ability and kill, so with less
               to go on it will do worse.
             </dd>
           </div>

@@ -91,7 +91,7 @@ Everything learns from earlier matches and is tested on later ones. We used 857 
 | Counting past rounds | 24% | 73% |
 | Boo's small model (logistic regression) | **40%** | **79%** |
 | Counting, also told where their biggest group stands | 45% | 76% |
-| The model, told the same | **54%** | **79%** |
+| The model and the counts together, told the same (this is what Boo says) | **56%** | **78%** |
 
 **How the match data is protected:** the licence allows total results, but no match data. So the practice bots' files hide every number under 5: a small number in one match can point to a single round. The same goes for a habit in a player's last match. Boo's lists do name single rounds, with the date and the opponent so people can find them, but nothing about how the round went on except who won it. You can still choose which matches the bots learn from. The gaps are filled with what players of that agent usually do, so the bots are a little less exact. [The rule, the cost and the other files](docs/DATA.md#what-we-hide-in-the-bot-files). The organisers have not reviewed this.
 

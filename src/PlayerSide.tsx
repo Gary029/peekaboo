@@ -75,13 +75,13 @@ export function PlayerSide({ data, live, orders, on, cheer, say, me, onMe }: {
   const said = (text: string) => {
     if (isEcho(text, last.current)) return; // Boo heard itself
     setHeard(text);
-    const a = hearPlayer(data, live, orders, text);
+    const a = hearPlayer(data, live, orders, text, me);
     if (a.kind === 'answer') {
       talk(a.say);
       cheer();
     } else if (a.kind === 'job') tell(); else if (a.kind === 'good' || a.kind === 'bad') result(a.kind
       === 'good'); else if (a.kind === 'undo') undo(); else if (a.kind === 'score') talk(score(tries));
-    else talk('I did not understand that. Try "my job", "call one", "what is at B" or "it worked".');
+    else talk('I did not understand that. Try "my job", "who trades me", "call one" or "it worked".');
   };
   return <>
     <p>Boo tells you your job before a try and answers questions between tries. It does not tell you what the others

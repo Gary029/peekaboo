@@ -25,7 +25,7 @@ export type ModelCheck = {
   matches: number;
   model: { named: number; right: number };
   counts: { named: number; right: number };
-  /** With the attackers' positions told: all of them, only the biggest group, and that group just counted. */ stand?: Record<'all' | 'group' | 'counts', {
+  /** With the attackers' positions told: all of them, only the biggest group, that group just counted, and the average Boo uses. */ stand?: Record<'all' | 'group' | 'counts' | 'groupMix', {
     named: number;
     right: number
   }>

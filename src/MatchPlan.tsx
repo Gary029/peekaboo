@@ -43,12 +43,13 @@ export function LastTime({ data, last, map, name, rounds }: {
 }
 
 /** One call: what we see, what we do, and what if it does not come. */
-export function Call({ n, card, five, proof, more, pick, onChange, children }: {
+export function Call({ n, card, five, proof, more, most, pick, onChange, children }: {
   n: number;
   five: Ours[];
   card: Card;
   proof: string;
   more: string;
+  /** They do it in most rounds, so we plan for it. */ most: boolean;
   pick: ReactNode;
   onChange: (c: Partial<Card>) => void;
   children?: ReactNode
@@ -57,7 +58,7 @@ export function Call({ n, card, five, proof, more, pick, onChange, children }: {
   return <fieldset className="card stop">
     <legend>Call {n}</legend>
     {pick}
-    <label>If we see<textarea rows={2}
+    <label>{most ? 'We expect' : 'If we see'}<textarea rows={2}
       value={card.title}
       maxLength={80}
       onChange={(e) => onChange({ title: e.target.value.replace(/\n/g, ' ') })} /></label>
@@ -90,8 +91,8 @@ export function Jobs({ jobs, onChange, onReset }: {
     <ul className="jobs">{jobs.map((j) => <li key={j.player}><h4>{j.name}{j.agent && <span> {j.agent[0].toUpperCase()
       + j.agent.slice(1)}</span>}</h4>
       <textarea aria-label={`Job for ${j.name}`}
-        rows={4}
-        maxLength={300}
+        rows={6}
+        maxLength={400}
         value={j.text}
         onChange={(e) => onChange(j.player, e.target.value)} />
       {j.edited && <button type="button" className="link" onClick={() => onReset(j.player)}>Use the first

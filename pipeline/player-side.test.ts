@@ -52,6 +52,21 @@ test('questions are answered from the plan first, then from the counts', () => {
   assert.match(say('what is at B'), /^At B, expect .* rounds/);
   assert.match(say('what do they have at garage'), /Garage/);
 });
+test('Boo answers who trades, who smokes, and what they do on attack', () => {
+  const x = { ...o, people: read('usual')[`${o.team}|haven`]?.people ?? [] },
+    by = (name: string, s: string) => {
+      const a = hearPlayer(d, live, x, s, x.jobs.find((j) => j.name === name)!.player);
+      return a.kind === 'answer' ? a.say : a.kind;
+    };
+  assert.match(by('gia', 'who trades me?'), /^[^ ]+ trades you\.$/);
+  assert.match(by('gia', 'where do I smoke?'), /^Smoke the way in with Dark cover\..* you often stand at /);
+  assert.equal(by('leelee', 'where do I smoke'), 'gia has the smoke.');
+  assert.match(by('gia', 'what if it doesn\'t come'), /^If it does not come, /);
+  assert.match(by('gia', 'who has the operator'), /holds the Operator|Nobody stands out/);
+  assert.match(by('gia', 'they rush B, what do I do?'), /they attack/);
+  assert.match(by('gia', 'where does melya stand?'), /melya/);
+  assert.equal(by('gia', 'what do I do'), 'job');
+});
 test('the coach\'s own words are used', () => {
   const j = o.jobs[0];
   assert.equal(jobText({ ...o, jobs: [{ ...j, text: 'Break the Alarmbot.' }] }, j.player), 'Break the Alarmbot.');

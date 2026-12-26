@@ -5,11 +5,13 @@ import { nice } from '../src/cards.ts';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import type { LookBackFile } from '../src/look-back-logic.ts';
 import { jobsFor, ourFive, pickCalls } from '../src/match-plan.ts';
-import { callText } from '../src/player-side.ts';
+import { callText, hearPlayer } from '../src/player-side.ts';
 import { about, clipId, saidMove, spoken } from '../src/spoken.ts';
 import type { LiveData } from './live.ts';
 
 const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../public/results/${n}.json`), 'utf8'));
+
+export const QUESTIONS = ['who trades me', 'who do I trade', 'where do I smoke', 'what if it does not come', 'who has the operator', 'they rush B what do I do'];
 
 export function voiceLines(): Map<string, string> {
   const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'),
@@ -43,7 +45,8 @@ export function voiceLines(): Map<string, string> {
     I have no clear habit for x after a plant. Go. Voice on. Boo! A rare play! No tries yet. Good. Okay, next one. Taken back.
     You are ready for a scrim. Talk to your coach: change the job, or run it again.
     The plan has no call for it, so ask your coach. When they attack. When they defend.
-    I did not understand that. Try "my job", "call one", "what is at B" or "it worked".`.replace(/\s+/g, ' '));
+    I did not understand that. Try "my job", "who trades me", "call one" or "it worked".
+    Maybe A: 60% to 70%. Maybe B: 60% to 70%. Maybe C: 60% to 70%. The signs do not agree: A or B. Wait for one more sign. Do not rotate yet.`.replace(/\s+/g, ' '));
   add('And');
   // The calls and jobs of every plan as Eka drafts it. A coach's own words use the voice of the device.
   for (const key of Object.keys(live.moves)) {
@@ -51,7 +54,13 @@ export function voiceLines(): Map<string, string> {
     if (team === CLOUD9_GC || map.includes('-before-')) continue;
     const ours = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, ours, last);
     for (const j of jobsFor(d, live, team, map, calls, ours)) say(`${j.name}, ${j.text}`);
-    calls.forEach((_, i) => say(callText({ team, map, calls, jobs: [] }, i)));
+    const orders = { team, map, calls, jobs: jobsFor(d, live, team, map, calls, ours), people: usual[key]?.people ?? [] };
+    calls.forEach((_, i) => say(callText(orders, i)));
+    // What our players ask most. An answer from the plan is said with the same voice.
+    for (const j of orders.jobs) for (const q of QUESTIONS) {
+      const a = hearPlayer(d, live, orders, q, j.player);
+      if (a.kind === 'answer') say(a.say);
+    }
   }
   for (let i = 0; i < 3; i++) say(callText({ team: '', map: '', calls: [], jobs: [] }, i));
   for (const [id, t] of out) if (!/[a-z0-9]/i.test(t) || /^x[.!]?$|^x, y/.test(t)) out.delete(id);

@@ -114,7 +114,7 @@ function Result({ published: d, live, model, check, got, made }: {
     habits = useMemo(() => checkHabits(d, got.own), [got, d]);
   const tested = habits.filter((h) => h.word !== 'Not tested'),
     came = tested.filter((h) => h.word === 'Came back').length,
-    usual = model ? (check?.stand?.group ?? check?.model)?.right : (check?.stand?.counts ?? check?.counts)?.right;
+    usual = model ? (check?.stand?.groupMix ?? check?.model)?.right : (check?.stand?.counts ?? check?.counts)?.right;
   return <div className="own-check">
     <h3 className="part">Was Peekaboo right?</h3>
     {made && <p className="small"><b>Made-up rounds.</b> The score only shows how the check works.</p>}

@@ -62,6 +62,7 @@ export type Guess = {
   share: number;
   rest: [site: string, share: number][];
   reasons: Reason[];
+  /** What the model alone said for this site, when the answer is an average. */ alone?: number;
   at: number
 };
 /** `all`: abilities whose age nobody said count as new too. */
@@ -77,7 +78,14 @@ export const signsOf = (now: Now, letters: string[], all = true): Sign[] => lett
 }));
 
 /** Null when there is no model for the map or nothing was seen. Without a time, the most careful answer is used. */
-export function guess(model: SiteModel | null | undefined, map: string, now: Now, letters: string[]): Guess | null {
+export function guess(
+  model: SiteModel | null | undefined,
+  map: string,
+  now: Now,
+  letters: string[],
+  /** Counts for the same moment. The answer is then the average of both: in our test that was about as good as the model alone, and better than the counts. */
+  counts?: (at: number) => number[] | null
+): Guess | null {
   const looks = model?.[map],
     signs = signsOf(now, letters),
     other = signsOf(now, letters, false),
@@ -89,7 +97,7 @@ export function guess(model: SiteModel | null | undefined, map: string, now: Now
     times = Object.keys(looks).map(Number),
     use = now.t === null ? times : [times.reduce((a, b) => (Math.abs(b - now.t!) < Math.abs(a - now.t!) ? b : a))];
   return use.flatMap((at) => xs.map((row) => {
-    const m = looks[at], { x, w, p } = ask(m, row, stand),
+    const m = looks[at], { x, w, p: own } = ask(m, row, stand), c = counts?.(at), p = c ? own.map((v, i) => (v + c[i]) / 2) : own,
       order = p.map((_, i) => i).sort((a, b) => p[b] - p[a]), [first, second] = order,
       by = new Map<string, Reason>();
     // How much each sign speaks for the first site against the second one.
@@ -103,6 +111,7 @@ export function guess(model: SiteModel | null | undefined, map: string, now: Now
       site: m.letters[first],
       share: p[first],
       rest: order.slice(1).map((i) => [m.letters[i], p[i]] as [string, number]),
+      ...(c ? { alone: own[first] } : {}),
       reasons: [...by.values()].filter((r) => r.by > 0.1).sort((a, b) => b.by - a.by).slice(0, 3),
       at
     };

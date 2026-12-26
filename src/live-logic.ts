@@ -179,12 +179,20 @@ export function tell({ data: d, live, spike, team, map, model }: Sources, now: N
     || letterAt(d, m, map) === site)).sort((a, b) => a.t[1] - b.t[1])[0];
   if (own && own.rounds
     >= FEW) facts.push(`${name} themselves: ${own.site} in ${own.n} of ${own.rounds} planted rounds like this.`);
-  const g = guess(model, map, now, letters);
+  // With positions, the model and the counts are averaged, so the answer cannot fall far below the count shown under it.
+  const g = guess(model, map, now, letters, key ? (at) => {
+    const c = likely(live.stand?.[map]?.[at], key, letters);
+    return c && c.rounds >= MIN_LIKE ? letters.map((l) => (l === c.site ? c.share : c.rest.find((x) => x[0] === l)![1]))
+      : null;
+  } : undefined);
   if (g) {
     const clear = g.share >= CLEAR,
       m = next(clear ? g.site : null),
       rest = g.rest.map(([l, v]) => `${l} ${pct(v)}`).join(', ');
-    facts.unshift(`Boo's small model, if they plant: ${g.site} ${pct(g.share)}, ${rest}.${g.reasons.length
+    const counted = [all, crowd].filter((c) => c && c.share >= CLEAR) as Likely[],
+      split = counted.some((c) => c.site !== g.site && (c.share >= g.share || clear)),
+      most = Math.max(...counted.filter((c) => c.site === g.site).map((c) => c.share), 0);
+    facts.unshift(`Boo's small model${g.alone === undefined ? '' : ' and the counts together'}, if they plant: ${g.site} ${pct(g.share)}, ${rest}.${g.reasons.length
       ? ` It leaned on: ${g.reasons.map(reasonText).join(', ')}.`
       : ''}${now.t === null ? ' Say the time for a closer answer.' : ''}`);
     if (crowdText) facts.splice(1, 0, crowdText);
@@ -196,11 +204,14 @@ export function tell({ data: d, live, spike, team, map, model }: Sources, now: N
     );
     if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${clock(m.t[0])} and ${clock(m.t[2])}.`);
     return {
-      say: clear ? `Likely ${g.site}, about ${pct(g.share)} if they plant.${m ? ` Next, watch for ${moveText(
+      say: split
+        ? `The signs do not agree: ${[...new Set([g.site, ...counted.map((c) => c.site)])].join(' or ')}. Do not rotate yet.${extra}`
+        : !clear && most ? `Maybe ${g.site}: ${pct(g.share)} to ${pct(most)}. Wait for one more sign.${extra}` : clear
+        ? `Likely ${g.site}, about ${pct(g.share)} if they plant.${m ? ` Next, watch for ${moveText(
         d,
         map,
         m
-      )}.` : ''}${extra}` : `Still open. ${g.site} is only ${pct(g.share)}, so do not rotate yet.${extra}`, facts, clear
+      )}.` : ''}${extra}` : `Still open. ${g.site} is only ${pct(g.share)}, so do not rotate yet.${extra}`, facts, clear: clear && !split
     };
   }
   // Without the trained model, a told group says more than the abilities do.

@@ -5,7 +5,8 @@ import test from 'node:test';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import { hear } from '../src/listen.ts';
 import { fresh, likely, nowLikely, tell, type Now } from '../src/live-logic.ts';
-import { joinDo, joinLead, jobsFor, lastTime, ourFive, pickCalls, splitDo, splitLead, WE } from '../src/match-plan.ts';
+import { findHabits } from '../src/cards.ts';
+import { joinDo, joinLead, jobsFor, lastTime, ourFive, pickCalls, seenSoFar, splitDo, splitLead, WE } from '../src/match-plan.ts';
 import { mapOrder, practicePlan, scrims } from '../src/practice-plan.ts';
 import { castOf, script } from '../src/training.ts';
 import { didBetter, type Answer } from '../src/answers.ts';
@@ -187,6 +188,26 @@ test('a plan has at most three calls, says who leads, and gives every player a s
   assert.ok(known >= 20, `${known}`);
   assert.deepEqual(splitDo(joinDo('go', 'wait')), ['go', 'wait']);
   assert.deepEqual(splitDo('go'), ['go', '']);
+});
+test('there is a call for each side when we know one, and a sure thing is planned from the start', () => {
+  for (const [team, map] of pairs) {
+    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five),
+      attack = calls.filter((c) => /\(they attack\)|on attack$/.test(c.title)).length;
+    const known = [...findHabits(d, team, map), ...seenSoFar(d, live, team, map), ...usual[`${team}|${map}`]?.people ?? []];
+    if (known.some((x) => x.side === 'attack')) assert.ok(attack > 0, `${team} ${map} attack`);
+    if (known.some((x) => x.side === 'defend')) assert.ok(attack < calls.length, `${team} ${map} defence`);
+  }
+  const team = id('FlyQuest Red'), five = ourFive(d, live, 'haven'), calls = pickCalls(d, usual, live, team, 'haven', five);
+  assert.match(calls.find((c) => c.title.includes('Toxic screen from Garage'))!.detail, /Expect it in most rounds/);
+  assert.ok(calls.some((c) => c.title.includes('Toxic screen from A Garden (they attack)')));
+});
+test('every job says an action, and somebody trades each leader', () => {
+  for (const [team, map] of pairs) {
+    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five),
+      jobs = jobsFor(d, live, team, map, calls, five);
+    if (calls.length) for (const j of jobs) assert.match(j.text, / trades you\.|[Tt]rade |Use |Keep |Put |Smoke |Go in |Fight /, j.text);
+    for (const j of jobs) assert.ok(j.text.length <= 400, `${j.text.length}`);
+  }
 });
 test('rewriting a call keeps its leader, and the leader keeps the job', () => {
   const team = id('FlyQuest Red'), five = ourFive(d, live, 'haven'), [c, ...more] = pickCalls(d, usual, live, team,
