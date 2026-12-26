@@ -2,7 +2,20 @@
 // Each match is compared with that player's earlier matches only, and with other teams' players of the same agent.
 // Usage: npm run check:bots   (each map and side runs in its own worker)
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { dice, Floor, makeBots, play, STEP, STEPS, toLog, type BotTeam } from '../src/bots.ts';
+import {
+  ANYONE,
+  dice,
+  Floor,
+  hideSmall,
+  makeBots,
+  play,
+  STEP,
+  STEPS,
+  thin,
+  toLog,
+  type BotTeam,
+  type Typical
+} from '../src/bots.ts';
 import { loadSeen, mapData, type Seen } from './bot-data.ts';
 import { add, chance, placesAt, total, type Counts } from './bots.ts';
 import { MAPS } from './map-counts.ts';
@@ -41,7 +54,14 @@ const work = (groups: Map<string, Seen[]>) => {
       const others = list.filter((s) => s.team !== team),
         same = placesAt(list.filter((s) => s.team === team).map((s) => s.walk), near);
       if (others.length < 50) continue;
-      const typical = { [list[0].agent]: toLog(others, near, () => 0) };
+      // The same files as in the app: small numbers are hidden in each match, and everyone together fills the gaps.
+      const names: string[] = [], index = (a: string) => {
+        const i = names.indexOf(a);
+        return i >= 0 ? i : names.push(a) - 1;
+      };
+      const together = thin(toLog(others, near, index)), agent = list[0].agent,
+        everyone = { [agent]: together, [ANYONE]: together },
+        typical: Typical = { abilities: names, uses: { [agent]: together.uses } };
       const league = all.map((m, i) => {
         const o = new Map(m);
         for (const [p, n] of same[i]) add(o, p, -n);
@@ -58,17 +78,15 @@ const work = (groups: Map<string, Seen[]>) => {
           map: version,
           side,
           abilities,
-          matches: [
-            {
-              id: '',
-              date: '',
-              foe: '',
-              rounds: past.length,
-              players: { [game[0].player]: toLog(past, near, (a) => abilities.indexOf(a)) }
-            }
-          ]
+          matches: [...Map.groupBy(past, (s) => s.game).values()].map((g) => ({
+            id: '',
+            date: '',
+            foe: '',
+            rounds: g.length,
+            players: { [game[0].player]: hideSmall(toLog(g, near, (a) => abilities.indexOf(a))) }
+          }))
         } as BotTeam;
-        const [bot] = makeBots(data, data.matches, [game[0].player], typical),
+        const [bot] = makeBots(data, data.matches, [game[0].player], everyone, {}, typical),
           roll = dice(1),
           acted = Array.from({ length: STEPS }, () => new Map<number, number>()),
           used = new Map<string, number>();

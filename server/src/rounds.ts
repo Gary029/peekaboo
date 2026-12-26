@@ -197,7 +197,7 @@ export function openRounds(dir: string) {
         agent: nice(b.agent),
         basedOn: b.typical
           ? `the agent was picked by hand: ${b.rounds} rounds by other players, none of their own`
-          : `${b.rounds} of their own rounds`,
+          : `${b.rounds} of their own rounds. Anything done in under 5 rounds of a match is hidden and filled with what players of the agent usually do`,
         playStyle: spec.picks?.[b.player]?.style ?? 'normal'
       });
     return {

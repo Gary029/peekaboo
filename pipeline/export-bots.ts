@@ -1,9 +1,19 @@
 // Writes the practice bots: one small file per team, map and side in public/results/bots/.
-// Counts per player and match. No full routes and no round numbers, but one match is a small sample, so many counts are 1.
+// One match only holds what a player did in at least HIDE rounds: no walks, no routes, no round numbers. The other files hold everyone
+// together, also without numbers under HIDE. pipeline/bot-files.test.ts checks the files.
 // Usage: npm run export:bots
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { toLog, type BotMatch, type BotTeam, type League, type Typical } from '../src/bots.ts';
+import {
+  ANYONE,
+  hideSmall,
+  thin,
+  toLog,
+  type BotMatch,
+  type BotTeam,
+  type League,
+  type Typical
+} from '../src/bots.ts';
 import { ENOUGH } from '../src/round.ts';
 import { loadSeen, mapData } from './bot-data.ts';
 
@@ -28,7 +38,7 @@ for (const [key, list] of Map.groupBy(seen, (s) => `${s.team}-${s.map}-${s.side}
     rounds: new Set(g.map((s) => s.round)).size,
     players: Object.fromEntries([...Map.groupBy(g, (s) => s.player)].map(([p, rounds]) => [
       p,
-      toLog(rounds, near, index)
+      hideSmall(toLog(rounds, near, index))
     ])),
   }));
   const text = JSON.stringify({ team, map, side, abilities, matches } satisfies BotTeam);
@@ -39,9 +49,12 @@ for (const [key, list] of Map.groupBy(seen, (s) => `${s.team}-${s.map}-${s.side}
 }
 for (const [key, list] of Map.groupBy(all, (s) => `${s.map}-${s.side}`)) {
   // Abilities go in a file of their own, for a bot whose agent is changed by hand. Rarely played agents are left out.
-  const league: League = Object.fromEntries([...Map.groupBy(list, (s) => s.agent)].map(([a, rounds]) => [
+  const league: League = Object.fromEntries([
+    ...[...Map.groupBy(list, (s) => s.agent)].filter(([, rounds]) => rounds.length >= ENOUGH),
+    [ANYONE, list] as const
+  ].map(([a, rounds]) => [
     a,
-    toLog(rounds.map((r) => ({ ...r, uses: [] })), mapData.maps[list[0].map].near, () => 0)
+    { ...thin(toLog(rounds.map((r) => ({ ...r, uses: [] })), mapData.maps[list[0].map].near, () => 0)), agent: a }
   ]));
   const abilities: string[] = [], index = (a: string) => {
     const i = abilities.indexOf(a);
@@ -50,7 +63,7 @@ for (const [key, list] of Map.groupBy(all, (s) => `${s.map}-${s.side}`)) {
   const typical: Typical = {
     abilities,
     uses: Object.fromEntries([...Map.groupBy(list, (s) => s.agent)].flatMap(([a, rounds]) => (rounds.length >= ENOUGH
-      ? [[a, toLog(rounds, mapData.maps[list[0].map].near, index).uses]]
+      ? [[a, thin(toLog(rounds, mapData.maps[list[0].map].near, index)).uses]]
       : [])))
   };
   for (const [name, what] of [['everyone', league], ['agents', typical]] as const) {

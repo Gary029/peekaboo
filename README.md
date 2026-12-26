@@ -59,7 +59,7 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 | Technological Implementation | How we used JetBrains tools, below, and [six mistakes we caught](AI_SHOWCASE.md) |
 | Design | One choice of opponent and map drives every screen. All 3D art is ours, made in code |
 | Potential Impact | Habits are tested on later matches, below |
-| Quality of the Idea | One habit goes from a number, to a plan, to a practice round against bots that copy the real opponent |
+| Quality of the Idea | One habit goes from a number, to a plan, to a practice round against bots based on the real opponent |
 | Presentation | The [one-page PDF](docs/one-page/Peekaboo-one-page.pdf). The video is on its way |
 
 ### How we used JetBrains tools
@@ -92,6 +92,8 @@ Everything learns from earlier matches and is tested on later ones. We used 857 
 | Boo's small model (logistic regression) | **40%** | **79%** |
 | Counting, also told where their biggest group stands | 45% | 76% |
 | The model, told the same | **54%** | **79%** |
+
+**How the match data is protected:** the licence allows total results, but no match data. So the practice bots' files hide every number under 5: a small number in one match can point to a single round. You can still choose which matches the bots learn from. The gaps are filled with what players of that agent usually do, so the bots are a little less exact. [The rule, the cost and the other files](docs/DATA.md#what-we-hide-in-the-bot-files). The organisers have not reviewed this.
 
 Boo stays quiet when it is not sure, so "names a site" is how often it gives an answer. This test has only rounds with a plant, and every ability and kill was known. **What we cannot say:** that this wins rounds, or that a coach likes it. No Cloud9 coach has tried it yet. Riot's event rules do not allow Boo in official matches; it is for training and for watching. [All results, including the weak ones](docs/RESULTS.md).
 

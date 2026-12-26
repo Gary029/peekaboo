@@ -1,13 +1,15 @@
 // The practice bots. Abilities come from one real player's chosen matches: which one, where and when.
-// Walking is a mix of that player and other players of the agent, because alone a player's past walks did not describe their next
-// match any better (npm run check:bots). OWN was chosen on 2025 matches and checked on 2026.
+// In the published files small numbers are hidden (see HIDE), and the gaps are filled with what players of that agent usually do.
+// Walking comes from all players of the agent, because alone a player's past walks did not describe their next match any better
+// (npm run check:bots). Only rounds that a user adds also bring their own walks.
 // It never aims and nobody wins: the data does not say enough about fights to pretend otherwise.
 import type { MapInfo } from './data.ts';
 
 export const STEP = 5, STEPS = 9, LENGTH = STEP * (STEPS - 1); // a choice every 5 s, for 40 s
 /** One player in one match, as counts only. `walk`: step, from place (-1 = not known), to place, rounds. `spots`: place, cell, times.
- * `uses`: ability, step (-1 = before the round), place, rounds. */
-export type Log = { agent: string; rounds: number; walk: number[]; spots: number[]; uses: number[] };
+ * `uses`: ability, step (-1 = before the round), place, rounds. With `hidden`, walks and small numbers were taken out, and the step is
+ * the start of a part of the round. */
+export type Log = { agent: string; rounds: number; walk: number[]; spots: number[]; uses: number[]; hidden?: true };
 export type OwnSample = { round: string; player: string; agent: string; uses: Use[] };
 export type BotMatch = {
   id: string;
@@ -85,7 +87,79 @@ export function toLog(
   return { agent: rounds[0].agent, rounds: rounds.length, walk: flat(walks), spots: flat(spots), uses: flat(uses) };
 }
 
-/** Other players of the agent count as much as this many of the player's own rounds. */
+/** Published bot files never show a number under this one. A small number in one match can point to a single round. */
+export const HIDE = 5;
+/** Before the round, its first 20 seconds, and later. */
+export const partOf = (step: number) => (step < 0 ? -1 : step < 4 ? 0 : 4);
+/** The league entry for agents that too few people played to show on their own. */
+export const ANYONE = '';
+
+/** One match, safe to publish: only what a player did in at least HIDE rounds, by part of the round. No walks. */
+export function hideSmall(l: Log): Log {
+  const seen = new Map<string, number>();
+  for (let i = 0; i < l.uses.length; i += 4) bump(
+    seen,
+    `${l.uses[i]}|${partOf(l.uses[i + 1])}|${l.uses[i + 2]}`,
+    l.uses[i + 3]
+  );
+  return {
+    agent: l.agent,
+    rounds: l.rounds,
+    walk: [],
+    spots: [],
+    uses: [...seen].flatMap(([k, n]) => (n >= HIDE ? [...k.split('|').map(Number), n] : [])),
+    hidden: true
+  };
+}
+
+/** Everyone together, without the small numbers. For abilities the rest grows a little, so that each is still used as often. */
+export function thin(l: Log): Log {
+  const rows = (v: number[], w: number) => Array.from({ length: v.length / w }, (_, i) => v.slice(i * w, i * w + w)),
+    big = (v: number[], w: number) => rows(v, w).filter((r) => r[w - 1] >= HIDE);
+  const all = new Map<number, number>(), kept = new Map<number, number>(), uses = big(l.uses, 4);
+  for (const [a, , , n] of rows(l.uses, 4)) bump(all, a, n);
+  for (const [a, , , n] of uses) bump(kept, a, n);
+  return {
+    ...l,
+    walk: big(l.walk, 4).flat(),
+    spots: big(l.spots, 3).flat(),
+    uses: uses.flatMap(([a, s, p, n]) => [a, s, p, Math.round((n * all.get(a)!) / kept.get(a)!)])
+  };
+}
+
+type Uses = Map<string, [step: number, place: number, rounds: number][]>;
+const byName = (abilities: string[], uses: number[] = []): Uses => {
+  const out: Uses = new Map();
+  for (let i = 0; i < uses.length; i += 4) {
+    const a = abilities[uses[i]];
+    out.set(a, [...(out.get(a) ?? []), [uses[i + 1], uses[i + 2], uses[i + 3]]]);
+  }
+  return out;
+};
+
+/** Fills the hidden part of one match with what players of the agent usually do, `rounds` of them. Nothing here is a guess of the real number. */
+function fill(own: Uses, l: Log, usual: Uses, rounds: number): Uses {
+  const out: Uses = new Map();
+  for (const a of new Set([...own.keys(), ...usual.keys()])) {
+    const shown = own.get(a) ?? [], like = usual.get(a) ?? [],
+      same = (s: number, p: number) => shown.some(([x, y]) => x === partOf(s) && y === p);
+    // The seconds inside a part of the round are not published for one player, so they follow the others.
+    const rows = shown.flatMap(([part, place, n]): [number, number, number][] => {
+      const when = like.filter(([s, p]) => p === place && partOf(s) === part),
+        sum = when.reduce((t, x) => t + x[2], 0);
+      return sum ? when.map(([s, , m]) => [s, place, (n * m) / sum]) : [[part < 0 ? -1 : part + 1, place, n]];
+    });
+    const rest = like.filter(([s, p]) => !same(s, p)),
+      left = l.rounds - shown.reduce((t, x) => t + x[2], 0),
+      never = Math.max(0, rounds - like.reduce((t, x) => t + x[2], 0)),
+      of = never + rest.reduce((t, x) => t + x[2], 0);
+    if (left > 0 && of) rows.push(...rest.map(([s, p, m]): [number, number, number] => [s, p, (left * m) / of]));
+    out.set(a, rows);
+  }
+  return out;
+}
+
+/** Other players of the agent count as much as this many rounds that a user added. */
 export const OWN = 80;
 
 /** Adds the chosen matches together. Each player gets the agent they played most in them. */
@@ -107,7 +181,11 @@ export function makeBots(
       agent = pick;
       rounds = agents.get(pick) ?? league[pick].rounds;
     }
-    const list = strange ? typical!.abilities : data.abilities,
+    const usual = byName(typical?.abilities ?? [], typical?.uses[agent]), mine = logs.filter((l) => l.agent === agent),
+      list = strange ? typical!.abilities : mine.some((l) => l.hidden) ? [...new Set([
+        ...data.abilities,
+        ...usual.keys()
+      ])] : data.abilities,
       bot: Bot = {
         player,
         agent,
@@ -118,13 +196,7 @@ export function makeBots(
         uses: list.map(() => []),
         abilities: list
       };
-    const uses = (u: number[]) => {
-      for (let i = 0; i < u.length; i += 4) bot.uses[u[i]].push([
-        u[i + 1],
-        u[i + 2],
-        u[i + 3]
-      ]);
-    };
+    const uses = (u: Uses) => { for (const [a, rows] of u) bot.uses[list.indexOf(a)].push(...rows); };
     const walks = (l: Log, w: number) => {
       for (let i = 0; i < l.walk.length; i += 4) {
         const [s, from, to, n] = l.walk.slice(i, i + 4);
@@ -133,12 +205,14 @@ export function makeBots(
       }
       for (let i = 0; i < l.spots.length; i += 3) bump(into(bot.spots, l.spots[i]), l.spots[i + 1], l.spots[i + 2] * w);
     };
-    if (league[agent]) walks(league[agent], OWN / league[agent].rounds);
-    for (const l of logs) if (l.agent === agent) {
+    const all = league[agent] ?? league[ANYONE];
+    if (all) walks(all, OWN / all.rounds);
+    if (strange) uses(usual);
+    else for (const l of mine) {
+      const own = byName(data.abilities, l.uses);
       walks(l, 1);
-      uses(l.uses);
+      uses(l.hidden ? fill(own, l, usual, league[agent]?.rounds ?? 0) : own);
     }
-    if (strange) uses(typical!.uses[agent]);
     return bot.at[0].size ? [bot] : [];
   });
 }

@@ -7,6 +7,22 @@ You do not need the match data to run the app. The counts it shows are in `publi
 - `scripts/check-no-data.mjs` runs before every commit and push. It stops the file types and names that match data uses. It does not read what is inside a file, so look at new result files yourself.
 - Boo's trained model (`public/model/`) is made from the match data, so it is not published either. Without it, Boo uses plain counts.
 
+## What we hide in the bot files
+One match is a small sample. Before this rule, most numbers in a single match were 1, which can point to one round. Hiding small counts is a normal method in official statistics; the US health agency CMS, for example, [does not show counts from 1 to 10](https://www.hhs.gov/guidance/document/cms-cell-suppression-policy).
+
+| File in `public/results/bots/` | What it holds | What is hidden |
+| --- | --- | --- |
+| One team, map and side | For each match: date, opponent, rounds, who played which agent, and the abilities a player used in **at least 5 rounds** at one place in one part of the round (before it, the first 20 seconds, later) | Every number under 5, the exact seconds, and all walks |
+| `everyone-*`, `agents-*` | All teams together: walks and abilities for each agent with at least 100 rounds | Every number under 5. Agents with fewer rounds walk like everyone |
+
+**How the gaps are filled:** when a round is played, the hidden part of a match becomes what players of that agent usually do. It is not a guess of the real number.
+
+**What it costs** (`npm run check:bots`, 218 player matches in 2026): how often bots use an ability is 7.8 points away from the real player, against 1.0 without hiding. The error of their places is 3% higher (log loss). A habit seen in at least half of the rounds is almost always kept (98% of 1,263, in a separate test on all matches).
+
+**Limits:** this makes it much harder to work back to a round, but hiding numbers is never perfect. It is our own reading of the licence, and the organisers have not reviewed it. `watch.json`, `surprises.json` and `pistol.json` still name single rounds, as short lists of examples to watch.
+
+The limit is `HIDE` in `src/bots.ts`. `pipeline/bot-files.test.ts` fails if a bot file shows a smaller number. Matches that a user adds stay exact, because they never leave the browser.
+
 ## Set it up
 1. Clone [the data repository](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter) outside this folder. Read its licence first.
 2. Copy `.env.example` to `.env` and set `STL_DATA_DIR` to that folder.

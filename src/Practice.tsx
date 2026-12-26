@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Ask } from './Ask';
 import { day, type MatchUp } from './Boo';
-import { Floor, LENGTH, TICK, type Bot, type BotTeam, type League, type Typical } from './bots.ts';
+import { Floor, HIDE, LENGTH, TICK, type Bot, type BotTeam, type League, type Typical } from './bots.ts';
 import { nice, type Card } from './cards.ts';
 import { CLOUD9_GC, type MapData, type WatchData } from './data.ts';
 import { abilityKind, KIND_WORDS } from './ability-kinds.ts';
@@ -108,8 +108,8 @@ export function BotsView({ published, own, onAdd, data, watch, match, active, vi
   return (
     <section id="bots" className="bots" aria-labelledby="bots-title">
       <h2 id="bots-title">Practice round</h2>
-      <p>Five bots play {data.teams[match.team]}. They use abilities where and as often as the real players did, and
-        start where they start. Bots never shoot and nobody wins: use it to find a plan worth playing for real.</p>
+      <p>Five bots play {data.teams[match.team]}. What each real player did most with abilities is kept; the
+        rest, and how they walk, is what players of that agent usually do. Bots never shoot and nobody wins: use it to find a plan worth playing for real.</p>
       <div className="modes" role="group" aria-label="The opponent's side">
         {(['defend', 'attack'] as const).map((s) => <button key={s}
           type="button"
@@ -805,8 +805,9 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         {who === 'bots' && <Matches name="Cloud9 GC" m={ourM} />}
         <p className="small">{theirs.map((b) => `${name(b.player)}, ${nice(b.agent)}: ${b.typical
           ? `not their own rounds, but ${b.rounds.toLocaleString('en')} by everyone`
-          : `${b.rounds} rounds`}`).join('. ')}. {thin.length > 0 && <b>Fewer than {FEW} rounds means a bot walks mostly
-          like any player of that agent.</b>} Bots do not react to your players or to each other.</p>
+          : `${b.rounds} rounds`}`).join('. ')}. {thin.length > 0 && <b>Fewer than {FEW} rounds means a bot is mostly like
+          any player of that agent.</b>} To protect the match data, a match only shows what a player did in at least {HIDE}{' '}
+          rounds, so one match alone says little. Bots do not react to your players or to each other.</p>
       </div>
     </div>
   );
