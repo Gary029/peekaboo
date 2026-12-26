@@ -34,6 +34,7 @@ import {
   type Style
 } from './round.ts';
 import { SoWhat } from './SoWhat.tsx';
+import { alsoThere } from './match-plan.ts';
 import { botsAnswer } from './so-what.ts';
 import { callouts } from './callouts.ts';
 import { canSpeak, hush, speak } from './voice.ts';
@@ -799,7 +800,10 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
           own={[...theirM.on, ...(who === 'bots' ? ourM.on : [])].some((m) => m.id.startsWith('own|'))} />
         {many && <div className="many" role="status">
           <h3>In {MANY} bot rounds</h3>
-          <SoWhat {...botsAnswer(many, sites.map((s) => placeName(s)), placeName, side, theirs.length)} />
+          <SoWhat {...botsAnswer(many, sites.map((s) => placeName(s)), placeName, side, theirs.length, (site) => {
+            const t = alsoThere(data, null, match.team, match.map, site);
+            return t && `From the match plan: ${t[0].toLowerCase()}${t.slice(1)}`;
+          })} />
           <p>{many.rounds
             ? `Someone would meet a bot in ${many.rounds} rounds, usually about ${Math.round(many.first)} s in, most often near ${placeName(
               many.where[0])}.`

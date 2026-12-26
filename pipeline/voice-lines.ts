@@ -12,7 +12,7 @@ import type { SpikeData } from './spike-types.ts';
 
 const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../public/results/${n}.json`), 'utf8'));
 
-export const QUESTIONS = ['who trades me', 'who do I trade', 'where do I smoke', 'what if it does not come', 'who has the operator', 'they rush B what do I do',
+export const QUESTIONS = ['who trades me', 'who do I trade', 'where do I smoke', 'what if it does not come', 'who has the operator', 'they rush A', 'they rush B', 'they rush C', 'what if the wall does not come', 'who goes in first', 'which site', 'who dies', 'what if they stack A', 'who trades me on attack',
   'what do I do on attack', 'what do I do on defence', 'who leads', 'who leads call one', 'what is the plan', 'where do they plant',
   'they planted C', 'how do they retake', 'what can they read about me', 'who trades me on defence', 'what should I do in the pistol', 'should I peek'];
 
@@ -57,7 +57,7 @@ export function voiceLines(): Map<string, string> {
   for (const key of Object.keys(live.moves)) {
     const [team, map] = key.split('|');
     if (team === CLOUD9_GC || map.includes('-before-')) continue;
-    const ours = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, ours, last);
+    const ours = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, ours, last, spike);
     for (const j of jobsFor(d, live, team, map, calls, ours)) say(`${j.name}, ${j.text}`);
     const orders = {
       team, map, calls, jobs: jobsFor(d, live, team, map, calls, ours), people: usual[key]?.people ?? [], sites: usual[key]?.sites

@@ -85,7 +85,14 @@ button {
   gap: 8px 12px;
 }
 
+@media (min-width: 900px) {
+  .versus {
+    flex-wrap: nowrap;
+  }
+}
+
 .versus > b {
+  white-space: nowrap;
   font-size: 20px;
   font-weight: 800;
 }
@@ -243,6 +250,67 @@ select, input, textarea {
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
+}
+
+/* A "Next" button is as wide as its words */
+.actions.next button {
+  flex: 0 1 auto;
+  width: auto;
+}
+
+/* The tools beside the main way: closed until somebody needs them */
+.tools > summary {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  list-style: none;
+}
+
+.tools > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tools[open] {
+  flex: 1 1 100%;
+  text-align: center;
+}
+
+.tools > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+/* The match we lost: before on the left, that day on the right */
+.our-loss ul {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+
+.our-loss li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr);
+  gap: 4px 16px;
+  padding: 10px 0;
+  border-top: 1px solid #ffffff1f;
+}
+
+.our-loss .then {
+  color: var(--pink);
+  font-weight: 800;
+}
+
+@media (max-width: 640px) {
+  .our-loss li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .our-loss li b {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Buttons you can feel: they sit on an edge and go down when pressed */
@@ -1585,21 +1653,26 @@ details summary {
     r: 0.8px;
   }
 
-  /* One row to swipe: the cut-off button shows there is more */
+  /* Two buttons in a row, all of them in view */
   .extra {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    padding-bottom: 6px;
-    scrollbar-width: thin;
-    min-width: 0;
   }
 
   .extra .tomap {
     padding-inline: 10px;
-    flex: none;
-    white-space: nowrap;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .tools[open], .tools > div .tomap {
+    grid-column: 1 / -1;
+  }
+
+  .tools > div {
+    display: grid;
+    gap: 8px;
   }
 
   .round {

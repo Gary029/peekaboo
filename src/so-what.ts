@@ -2,7 +2,8 @@
 import type { tryMany } from './round.ts';
 import { nice, type Habit } from './cards.ts';
 import type { MapData, UsualPerson, WatchRound } from './data.ts';
-import { howOften } from './usual.ts';
+import type { LastMatch } from './last-match.ts';
+import { howOften, worth } from './usual.ts';
 import type { SpendingData } from '../pipeline/spending.ts';
 
 export type Answer = { coach: string; player?: string };
@@ -10,8 +11,16 @@ const who = (d: MapData, p: string) => d.players[p] ?? p,
   sideName = (s: string) => (s === 'attack' ? 'attack' : 'defence'),
   pct = (n: number, of: number) => `${Math.round((100 * n) / of)}%`;
 
-export function peAnswer(d: MapData, ours: boolean, habits: Habit[], people: UsualPerson[]): Answer | null {
-  const h = [...habits].sort((a, b) => b.gap - a.gap)[0], p = [...people].sort((a, b) => b.gap - a.gap)[0];
+/** The habit and the player line to plan around first. What was missing in the last match weighs less, as in the match plan. */
+export const firstOf = (habits: Habit[], people: UsualPerson[], last: Record<string, LastMatch> = {}) => ({
+  h: [...habits].sort((a, b) => worth(b, last[b.id]) - worth(a, last[a.id]))[0] as Habit | undefined,
+  // A player line that was missing last time never comes first while another one is still there.
+  p: [...people].sort((a, b) => Number(b.last?.back ?? true) - Number(a.last?.back ?? true) || worth(b) - worth(a))[0] as UsualPerson | undefined
+});
+const GONE = ' It was missing in their last match, so check it early.';
+
+export function peAnswer(d: MapData, ours: boolean, habits: Habit[], people: UsualPerson[], last: Record<string, LastMatch> = {}): Answer | null {
+  const { h, p } = firstOf(habits, people, last);
   if (!h && !p) return null;
   const place = h && d.maps[h.map].places[h.place].name;
   if (ours) return {
@@ -23,7 +32,7 @@ export function peAnswer(d: MapData, ours: boolean, habits: Habit[], people: Usu
       h.rounds
     )} of rounds). Decide: keep it, disguise it or change it.` : `${who(
       d,
-      p.player
+      p!.player
     )} is our easiest player to read. Decide if we change that.`,
     player: 'If the card names you, prepare a second version before the match.'
   };
@@ -43,7 +52,8 @@ export function peAnswer(d: MapData, ours: boolean, habits: Habit[], people: Usu
       d,
       h.player
     )}'s ${nice(h.ability)} from ${place} on ${sideName(h.side)} (${pct(h.n, h.rounds)} of rounds, others ${Math.round(
-      100 * h.usual)}%).` : `No ability stands out. Plan around ${who(d, p.player)} first.`, player: person
+      100 * h.usual)}%).${last[h.id] && !last[h.id].back ? GONE : ''}` : `No ability stands out. Plan around ${who(d, p!.player)} first.`,
+    player: person && `${person}${p!.last && !p!.last.back ? GONE : ''}`
   };
 }
 
@@ -78,7 +88,8 @@ export function botsAnswer(
   sites: string[],
   place: (i: number) => string,
   side: string,
-  total: number
+  total: number,
+  /** Their known set-ups at a site, so the bots and the match plan do not tell two stories. */ known: (site: string) => string = () => ''
 ): Answer {
   const most = m.at.indexOf(Math.max(...m.at)),
     least = m.at.indexOf(Math.min(...m.at)),
@@ -89,7 +100,7 @@ export function botsAnswer(
       ? `Most of them were still between the sites at 20 seconds, so this does not show an empty site yet. Watch a few rounds and see where they go.`
       : flat ? `They spread evenly, so no site is clearly emptier. Choose by your own strengths.` : side === 'defend'
         ? `${sites[least]} had the fewest defenders at 20 seconds (${m.at[least].toFixed(1)} of ${total}) and ${sites[most]} the most (${m.at[most].toFixed(
-          1)}). Try this plan toward ${sites[least]} and see who you meet.`
+          1)}). The bots do not react to you, so test it with your team too. ${known(sites[least])}`.trim()
         : `Most of them were near ${sites[most]} at 20 seconds (${m.at[most].toFixed(1)} of ${total}). Check that your plan sees them there early.`,
     player: m.rounds && m.where
       ? `The first meeting is most often near ${place(m.where[0])}, about ${Math.round(m.first)} seconds in. Be ready there, with a teammate close.`

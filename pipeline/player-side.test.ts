@@ -58,12 +58,24 @@ test('Boo answers who trades, who smokes, and what they do on attack', () => {
       const a = hearPlayer(d, live, x, s, x.jobs.find((j) => j.name === name)!.player);
       return a.kind === 'answer' ? a.say : a.kind;
     };
-  assert.match(by('gia', 'who trades me?'), /^On attack, [^ ]+ trades you\.$/);
-  assert.match(by('gia', 'where do I smoke?'), /^Smoke the way in with Dark cover\..* you often stand at /);
-  assert.equal(by('leelee', 'where do I smoke'), 'gia has the smoke.');
-  assert.match(by('gia', 'what if it doesn\'t come'), /^If it does not come, /);
+  assert.match(by('marceline', 'who trades me?'), /[^ ]+ trades you\.$/);
+  assert.equal(by('gia', 'who trades me on defence'), 'You are alone at B Site, so stay alive and call for help.');
+  assert.match(by('gia', 'where do I smoke?'), /^Smoke A Site with Dark cover\..* you often stand at .* They can read that/);
+  assert.equal(by('leelee', 'where do I smoke'), 'gia can smoke.');
+  assert.match(by('gia', 'what if it doesn\'t come'), /^Say "no /);
   assert.match(by('gia', 'who has the operator'), /holds the Operator|Nobody stands out/);
-  assert.match(by('gia', 'they rush B, what do I do?'), /they attack/);
+  // Each site has its own answer, with the player's place and the teammates there.
+  assert.match(by('gia', 'they rush B, what do I do?'), /^You hold B Site\./);
+  assert.match(by('gia', 'they rush A'), /go to A Site and meet leelee and marceline/);
+  assert.match(by('gia', 'they rush C'), /go to C Site and meet /);
+  // Their wall, not our own smoke.
+  assert.match(by('gia', 'what if the wall doesn\'t come'), /^Say "no Toxic screen"/);
+  assert.match(by('gia', 'what if there is no alarmbot'), /^Say "no Alarmbot"/);
+  assert.match(by('gia', 'who goes in first'), /^First in: /);
+  assert.equal(by('gia', 'where do I put my trapwire'), 'sarie has Trapwire, not you. You play Omen.');
+  assert.match(by('sarie', 'where do I put my trips'), /Trapwire/);
+  assert.match(by('gia', 'what is marceline doing'), /^marceline: On attack/);
+  assert.match(by('gia', 'if leelee dies'), /trade at once/);
   assert.match(by('gia', 'where does melya stand?'), /melya/);
   assert.equal(by('gia', 'what do I do'), 'job');
   const job = x.jobs.find((j) => j.name === 'gia')!;
@@ -82,11 +94,11 @@ test('Boo answers the short questions a player really asks', () => {
   assert.match(of('who leads call two'), /^[^ ]+ leads call 2\.$/);
   assert.match(of('what\'s the plan'), /^Call 1 is /);
   assert.match(of('where do they plant'), /^They planted most at [ABC]: \d+ of \d+ rounds\.$/);
-  for (const s of ['they planted C', 'they planted C, what now?', 'what do they do after the plant']) assert.match(of(s), /^Expect |nothing|no clear/, s);
+  for (const s of ['they planted C', 'they planted C, what now?', 'what do they do after the plant']) assert.match(of(s), /^Meet first, then go in together\. /, s);
   assert.match(of('what does the viper do'), /Toxic screen/);
   assert.match(of('where does the alarmbot go'), /Alarmbot/);
   assert.equal(of('repeat'), 'job');
-  for (const s of ['where should I stand', 'should I peek', 'what about the pistol']) assert.match(of(s), /Ask your coach/, s);
+  for (const s of ['should I peek', 'what about the pistol']) assert.match(of(s), /Ask your coach/, s);
 });
 test('the coach\'s own words are used', () => {
   const j = o.jobs[0];

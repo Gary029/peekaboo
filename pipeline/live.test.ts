@@ -5,8 +5,10 @@ import test from 'node:test';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import { GROUP, hear } from '../src/listen.ts';
 import { fresh, likely, nowLikely, tell, type Now } from '../src/live-logic.ts';
-import { findHabits } from '../src/cards.ts';
-import { joinDo, joinLead, jobsFor, JOB_WORDS, lastTime, NO_CALL, ourFive, pickCalls, seenSoFar, splitDo, splitLead, WE } from '../src/match-plan.ts';
+import { findHabits, nice } from '../src/cards.ts';
+import { abilityKind } from '../src/ability-kinds.ts';
+import { siteIn } from '../src/sites.ts';
+import { joinDo, joinLead, jobsFor, JOB_WORDS, lastTime, NO_CALL, OURS, ourFive, pickCalls, seenSoFar, splitDo, splitLead, WE } from '../src/match-plan.ts';
 import { mapOrder, practicePlan, scrims } from '../src/practice-plan.ts';
 import { castOf, script } from '../src/training.ts';
 import { didBetter, type Answer } from '../src/answers.ts';
@@ -271,6 +273,37 @@ test('every job says an action, and somebody trades each leader', () => {
         && x.includes(`Trade ${j.name}.`)), `${l} / ${t}`);
     }
   }
+});
+test('changing who leads never gives a player an ability of another agent', () => {
+  const all = [...new Set(d.abilities.map((r) => r[5]))].filter((a) => abilityKind(a) !== 'other');
+  for (const [team, map] of pairs) {
+    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five);
+    for (const lead of five) {
+      const moved = calls.map((c) => ({ ...c, detail: joinDo(joinLead(lead, splitLead(five, splitDo(c.detail)[0])[1]), splitDo(c.detail)[1]) }));
+      for (const j of jobsFor(d, live, team, map, moved, five)) for (const a of all) if (new RegExp(`(?:use|Use|with|Keep) ${nice(a)}\\b`).test(j.text)) {
+        assert.ok(d.abilities.some((r) => r[0] === CLOUD9_GC && r[4] === j.agent && r[5].replace('nebula-dissipate', 'nebula') === a.replace('nebula-dissipate', 'nebula')), `${j.name} ${j.agent}: ${a}`);
+      }
+    }
+  }
+});
+test('a call on attack names a site, two calls name two sites, and everybody has a place on defence', () => {
+  for (const [team, map] of pairs) {
+    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five, {}, read('spike')), jobs = jobsFor(d, live, team, map, calls, five),
+      sites = d.maps[map].places.filter((p) => p.kind === 'site').map((p) => p.name),
+      to = calls.filter((c) => /^\S+.* leads\. (?:Expect it in most rounds\. )?(?:When you see it, do not wait\. )?(?:Go to|Take) /.test(c.detail)).map((c) => siteIn(splitDo(c.detail)[0]));
+    for (const c of calls) assert.match(splitLead(five, splitDo(c.detail)[0])[1], OURS, 'the page knows its own first version');
+    assert.ok(to.every((s) => s && sites.includes(s)));
+    assert.equal(new Set(to).size, Math.min(to.length, sites.length), `${team} ${map}: ${to}`);
+    for (const s of sites) assert.ok(jobs.some((j) => j.post === s), `${map} ${s} is empty`);
+  }
+});
+test('a coach who names players gives them that job, as written', () => {
+  const team = id('FlyQuest Red'), five = ourFive(d, live, 'haven'), [c] = pickCalls(d, usual, live, team, 'haven', five),
+    own = { ...c, detail: joinDo(joinLead(five[0], 'marceline opens B and gia smokes Heaven.'), 'wait') },
+    job = (n: string) => jobsFor(d, live, team, 'haven', [own], five).find((j) => j.name === n)!.text.split('\n')[0];
+  assert.match(job('gia'), /: gia smokes Heaven\.$/);
+  assert.match(job('marceline'), /: marceline opens B\.$/);
+  assert.match(job('leelee'), /at B Site/);
 });
 test('rewriting a call keeps its leader, and the leader keeps the job', () => {
   const team = id('FlyQuest Red'), five = ourFive(d, live, 'haven'), [c, ...more] = pickCalls(d, usual, live, team,

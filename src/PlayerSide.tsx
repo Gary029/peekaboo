@@ -36,7 +36,8 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
     tries = Array.isArray(all[key]) ? all[key].slice(0, TRIES) : [],
     good = tries.filter(Boolean).length,
     done = tries.length >= TRIES;
-  const talk = (text: string) => {
+  const talk = (text: string, mine = false) => {
+    if (!mine) setHeard(''); // a tap answers itself, so the last question does not stay under it
     setTold(text);
     last.current = text;
     say(text);
@@ -76,14 +77,17 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
   };
   const said = (text: string) => {
     if (isEcho(text, last.current)) return; // Boo heard itself
-    setHeard(text);
     const a = hearPlayer(data, live, orders, text, me, spike);
     if (a.kind === 'answer') {
-      talk(a.say);
+      talk(a.say, true);
+      setHeard(text);
       cheer();
     } else if (a.kind === 'job') tell(); else if (a.kind === 'good' || a.kind === 'bad') result(a.kind
       === 'good'); else if (a.kind === 'undo') undo(); else if (a.kind === 'score') talk(score(tries));
-    else talk('I did not understand that. Try "my job", "who trades me", "call one" or "it worked".');
+    else {
+      talk('I did not understand that. Try "my job", "who trades me", "call one" or "it worked".');
+      setHeard(text);
+    }
   };
   return <>
     <p>Boo tells you your job before a try and answers questions between tries. It does not tell you what the others
@@ -116,8 +120,9 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
         </>}
         {tries.length > 0 && <button type="button" onClick={undo}>Undo the last one</button>}
       </div>
-      <Mic on={on} hint="What if I see the Alarmbot?" onSaid={said} />
-      <div className="tokens" role="group" aria-label="Or tap">{orders.calls.map((c, i) => c.title.trim() &&
+      <Mic on={on} hint="They rush B, what do I do?" onSaid={said} />
+      <div className="tokens" role="group" aria-label="Or tap">{['Who goes in first?', 'Who trades me?', 'What if it does not come?'].map((q) =>
+        <button key={q} type="button" className="wide" onClick={() => said(q)}>{q}</button>)}{orders.calls.map((c, i) => c.title.trim() &&
         <button key={i} type="button" className="wide" onClick={() => said(`call ${i + 1}`)}>Call {i
           + 1}</button>)}{data.maps[orders.map].places.filter((p) => p.kind === 'site').map((p) => <button key={p.name}
         type="button"

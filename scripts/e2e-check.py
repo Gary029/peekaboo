@@ -100,6 +100,7 @@ def smoke(b):
             text = g.locator('main').inner_text()
             if g.problems or 'undefined' in text or 'NaN' in text: broken.append((t, m, g.problems[:1])); g.problems.clear()
     check('every opponent on every map works', not broken, broken, g)
+    if g.locator('.tools:not([open])').count(): g.locator('.tools > summary').click()  # the menu "More tools"
     g.get_by_role('button', name='Pistol rounds').click(); g.get_by_role('button', name='My page').click()
     g.go_back(); g.wait_for_timeout(300)
     check('browser back returns to the last screen', g.url.endswith('#pistol'), g.url, g)

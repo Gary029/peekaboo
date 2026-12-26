@@ -22,6 +22,7 @@ with sync_playwright() as p:
             assert not any(w in text for w in ('NaN', 'undefined', 'Infinity')), (t, m)
     page.reload(wait_until='networkidle')
 
+    if page.locator('.tools:not([open])').count(): page.locator('.tools > summary').click()  # the menu "More tools"
     page.get_by_role('button', name='When the spike goes down').click()
     spike = page.locator('#spike')
     assert spike.locator('.columns li').count() == 5 and fits()
@@ -46,6 +47,7 @@ with sync_playwright() as p:
     assert d.value.suggested_filename.endswith('.csv') and len(open(d.value.path(), encoding='utf-8-sig').read().splitlines()) > 1
     assert fits()
 
+    if page.locator('.tools:not([open])').count(): page.locator('.tools > summary').click()  # the menu "More tools"
     page.get_by_role('button', name='Play a practice round').click()
     bots = page.locator('#bots')
     log = bots.locator('.log')

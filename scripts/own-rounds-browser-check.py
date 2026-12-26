@@ -14,6 +14,7 @@ with sync_playwright() as p:
     broken = lambda: any(w in page.evaluate("document.querySelector('main').textContent") for w in ('NaN', 'undefined', 'Infinity'))
     page.goto('http://localhost:5180', wait_until='networkidle')
     before = page.locator('#pe').text_content()
+    if page.locator('.tools:not([open])').count(): page.locator('.tools > summary').click()  # the menu "More tools"
     page.get_by_role('button', name='Add your matches').first.click()
     load = lambda text: page.locator('#add input[type=file]').set_input_files({'name': 'rounds.csv', 'mimeType': 'text/csv', 'buffer': text.encode()})
     load(f'{head}\n2026-12-20,FlyQuest Rad,us,Haven,defence,1,x,cypher,5,Garage,')
@@ -33,6 +34,7 @@ with sync_playwright() as p:
     page.get_by_text('Added 24 rounds for Night Owls on Haven').wait_for()
     assert 'Not checked yet' in page.locator('.own-check').text_content() and 'Nothing to check' in page.locator('.own-check').text_content()
 
+    if page.locator('.tools:not([open])').count(): page.locator('.tools > summary').click()  # the menu "More tools"
     page.get_by_role('button', name='Play a practice round').click()
     versus = page.locator('.versus select')
     versus.nth(0).select_option(label='Night Owls'); versus.nth(1).select_option(label='Haven')
@@ -46,6 +48,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(500)
     assert 'Made Up' in page.locator('.summary').first.text_content() and '24 of 24' in page.locator('.summary').first.text_content()
     for name in ('Spot it', 'When the spike goes down'):
+        if name.startswith('When') and page.locator('.tools:not([open])').count(): page.locator('.tools > summary').click()
         page.get_by_role('button', name=name).click()
         assert not broken(), name
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
@@ -59,6 +62,7 @@ with sync_playwright() as p:
     assert 'Night Owls' not in versus.nth(0).text_content() and shown() == before
     mine.check()
     assert versus.nth(0).locator('option:checked').text_content() == 'Night Owls'
+    if page.locator('.tools:not([open])').count(): page.locator('.tools > summary').click()  # the menu "More tools"
     page.get_by_role('button', name='Add your matches').first.click()
     page.get_by_role('button', name='Remove my rounds').click()
     assert mine.count() == 0 and shown() == before and not broken()

@@ -38,7 +38,7 @@ export function LastTime({ data, last, map, name, rounds }: {
     ?? x.map[0].toUpperCase() + x.map.slice(1)} ${x.us}-${x.them}`).join(', ')}.</p>}
     {rounds < 60 && <p className="unsure">{rounds
       ? `We only have ${rounds} of their rounds here. Treat everything below as a first idea.`
-      : `We have none of their rounds here, so we do not know yet. Write your own calls, or choose another map.`}</p>}
+      : `We have none of their rounds here. The calls below are what players of their agents often do on this map, not what this team does.`}</p>}
   </div>;
 }
 
@@ -87,7 +87,7 @@ export function Jobs({ jobs, onChange, onReset }: {
   onReset: (player: string) => void
 }) {
   return <><h3 className="part">One job for each player</h3>
-    <p>One line for attack and one for defence, short enough to remember. "No call yet" means that nothing they do on that side is clear, so the line is what the agent is made for. The agent is the one they played most on this map, or on any map. Change any line.</p>
+    <p>One line for attack and one for defence, short enough to remember. The site on defence is where they used their abilities most in our past rounds. "No call yet" means that nothing they do on that side is clear. The agent is the one they played most on this map, or on any map. Change any line.</p>
     <ul className="jobs">{jobs.map((j) => <li key={j.player}><h4>{j.name}{j.agent && <span> {j.agent[0].toUpperCase()
       + j.agent.slice(1)}</span>}</h4>
       <textarea aria-label={`Job for ${j.name}`}

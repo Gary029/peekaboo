@@ -89,6 +89,7 @@ with sync_playwright() as p:
     assert lines() == everything
 
     # The spike is planted, beats and explodes once, and then the counts come back.
+    if page.locator('.tools:not([open])').count(): page.locator('.tools > summary').click()  # the menu "More tools"
     page.get_by_role('button', name='When the spike goes down').click()
     spike = page.locator('#spike')
     spike.locator('.map3d .wait').wait_for(state='hidden')

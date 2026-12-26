@@ -10,7 +10,7 @@ import { fresh, lettersFor, putAt, tell, type Now, type Told } from './live-logi
 import { Mascot } from './Mascot';
 import { ENOUGH_GOOD, script, TRIES } from './training.ts';
 import { Mic } from './Mic.tsx';
-import { heardResult, isEcho, type Orders } from './player-side.ts';
+import { hearPlayer, heardResult, isEcho, type Orders } from './player-side.ts';
 import { HowAi } from './HowAi.tsx';
 import { PlayerSide } from './PlayerSide.tsx';
 import { STAND_FOR, type SiteModel } from './site-model.ts';
@@ -77,7 +77,7 @@ export function LiveView(p: Props) {
   </section>;
 }
 
-function Follow({ data, live, usual, spike, check, model, modelCheck, match: { team, map }, on, cheer }: Props & {
+function Follow({ orders, data, live, usual, spike, check, model, modelCheck, match: { team, map }, on, cheer }: Props & {
   on: boolean;
   cheer: () => void
 }) {
@@ -128,6 +128,17 @@ function Follow({ data, live, usual, spike, check, model, modelCheck, match: { t
     const h = hear(data, map, current(), s);
     setHeard({ said: s, got: h.heard, guess: h.guess });
     keep(h.now);
+    // A question about the opponent, not about the round: the match plan and the counts answer it.
+    if (!h.heard.length && orders) {
+      const a = hearPlayer(data, live, orders, s, '', spike);
+      if (a.kind === 'answer') {
+        setHeard({ said: s, got: ['A question about them'] });
+        setTold({ say: a.say, facts: [], clear: false });
+        cheer();
+        if (loud.current) aloud(a.say);
+        return;
+      }
+    }
     if (h.ask) return reply(h.about ?? h.now);
     // The last answer was about something else, so it does not stay on top as if it fits.
     if (!h.heard.length) setTold({ ...told, say: MISSED, facts: [], clear: false });
@@ -364,7 +375,7 @@ const readTries = (): Record<string, boolean[]> => {
   } catch { return {}; }
 };
 
-function Training({ data, live, usual, match: { team, map }, on, cheer }: Props & { on: boolean; cheer: () => void }) {
+function Training({ orders, spike, data, live, usual, match: { team, map }, on, cheer }: Props & { on: boolean; cheer: () => void }) {
   const has = (s: 'attack' | 'defend') => (live.moves[`${team}|${map}|${s}`]?.length ?? 0)
       > 0, [side, setSide] = useState<'attack' | 'defend'>(has('defend') ? 'defend' : 'attack'),
     key = `${team}|${map}|${side}`;
@@ -408,11 +419,12 @@ function Training({ data, live, usual, match: { team, map }, on, cheer }: Props 
     return () => clearTimeout(id);
   }, [t]);
   const good = tries.filter(Boolean).length, done = tries.length >= TRIES;
-  const [heard, setHeard] = useState('');
+  const [heard, setHeard] = useState(''), [told, setTold] = useState('');
   const said = (text: string) => {
     if (isEcho(text, s.lines.map((l) => l.text).join(' '))) return; // Boo heard itself
     const w = text.toLowerCase(), r = heardResult(text);
     setHeard(text);
+    setTold('');
     if (t !== null) {
       if (/\b(stop|end)\b/.test(w)) {
         stop();
@@ -422,6 +434,11 @@ function Training({ data, live, usual, match: { team, map }, on, cheer }: Props 
     else if (!done && /\b(start|go|again|next|ready)\b/.test(w)) {
       setRan(false);
       setT(-5);
+    } else {
+      const a = orders ? hearPlayer(data, live, orders, text, '', spike) : null,
+        s = a?.kind === 'answer' ? a.say : 'I did not understand that. Say "start", "it worked" or "it did not work", or ask where they use an ability.';
+      setTold(s);
+      aloud(s);
     }
   };
   if (!has('attack') && !has('defend')) return <p>We have too few of their rounds on this map to copy them. Choose
@@ -473,6 +490,7 @@ function Training({ data, live, usual, match: { team, map }, on, cheer }: Props 
     </div>
     <Mic on={on} hint="Start, stop, it worked, it did not work" onSaid={said} />
     {heard && <p className="heard"><span>You: "{heard}"</span></p>}
+    {told && <p className="small" role="status">Boo: {told}</p>}
     {shown && !done && <><p className="small">Only for the teammates who copy them.</p>
       <ul className="facts">{s.site && <li><b>Go to {s.site}</b></li>}{s.lines.map((l, i) => <li key={i}
         className={t !== null && t >= l.t ? 'past' : ''}><b>0:{String(l.t).padStart(2, '0')}</b> {l.text}

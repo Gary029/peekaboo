@@ -1,14 +1,20 @@
 // Eka's match plan: what happened last time, at most three calls, and one short job for each side for each of our players.
 // Everything about the opponent is a count. What we do about it is our own suggestion, and the coach can change every word.
 import type { LiveData, Meeting, Move } from '../pipeline/live.ts';
+import type { SpikeData } from '../pipeline/spike-types.ts';
 import { typeOf, type AgentType } from './agent-types.ts';
 import { DEFENCE_ONLY, draft, findHabits, nice, ownSpawn, proof, type Card, type Habit } from './cards.ts';
 import { CLOUD9_GC, type MapData, type UsualData, type UsualPerson } from './data.ts';
 import { abilityKind, type AbilityKind } from './ability-kinds.ts';
 import { few, type LastMatch } from './last-match.ts';
+import { holders } from './operator.ts';
+import { factText, posts, siteFacts, siteIn, siteOfPlace, sitesFrom } from './sites.ts';
+import { isMany, manyDo, manyProof } from './thin.ts';
 import { usualCard, usualTitle, worth } from './usual.ts';
 
 export const CALLS = 3, DETAIL = 400, WE = 240;
+/** Our own first text stops here, so the coach can still add an answer to it. */
+const FIRST = 170;
 const IF_NOT = '\nIf not: ';
 /** One text on the server, two boxes on the page. */
 export const joinDo = (we: string, ifNot: string) => (ifNot.trim() ? `${we}${IF_NOT}${ifNot}` : we);
@@ -32,19 +38,17 @@ export function ourFive(d: MapData, live: LiveData, map: string): Ours[] {
   });
 }
 
-export const SMOKES = new Set(['dark-cover', 'sky-smoke', 'poison-cloud', 'toxic-screen', 'cove', 'nebula', 'ruse']),
-  EYES = new Set(['recon-bolt', 'haunt', 'spycam']);
+export const SMOKES = new Set(['dark-cover', 'sky-smoke', 'poison-cloud', 'toxic-screen', 'cove', 'nebula', 'ruse']);
 
 /** Who on our side leads the answer, from what their agent is made for. */
 export function leader(
   five: Ours[],
-  h: Pick<Habit, 'side' | 'ability'> | Pick<UsualPerson, 'side' | 'kind'>,
+  h: Pick<Habit, 'side'> | Pick<UsualPerson, 'side' | 'kind'>,
   busy: Set<string> = new Set()
 ): Ours | null {
-  const want: AgentType[] = 'ability' in h ? (h.side === 'attack' ? ['Sentinel', 'Controller'] : SMOKES.has(h.ability)
-      ? ['Controller', 'Initiator']
-      : EYES.has(h.ability) ? ['Initiator', 'Duelist'] : ['Duelist', 'Initiator'])
-    : h.kind === 'op' ? ['Controller', 'Initiator'] : ['Initiator', 'Duelist'];
+  // The one who leads our attack goes in first, so it is a duelist. An early Operator needs a smoke more than that.
+  const want: AgentType[] = h.side === 'attack' ? ['Sentinel', 'Controller']
+    : 'kind' in h && h.kind === 'op' ? ['Controller', 'Initiator'] : ['Duelist', 'Initiator'];
   // One player should not lead everything, so somebody free comes first.
   for (const free of [true, false]) for (const t of want) {
     const x = five.find((p) => p.type === t && (!free || !busy.has(p.player)));
@@ -80,15 +84,6 @@ function tool(d: MapData, map: string, who: Ours | null, kinds: AbilityKind[]): 
   return best ? nice(best.replace('nebula-dissipate', 'nebula')) : null; // the game shows both as Nebula
 }
 
-/** The sites, nearest to a place first. */
-const sitesFrom = (d: MapData, map: string, place: number) => {
-  const p = d.maps[map].places, far = (x: { col: number; row: number }) => Math.hypot(
-    x.col - p[place].col,
-    x.row - p[place].row
-  );
-  return p.filter((x) => x.kind === 'site').sort((a, b) => far(a) - far(b)).map((x) => x.name);
-};
-
 /** The next most common place for the same ability, so nobody is lost when the habit does not come. */
 function second(d: MapData, h: Habit): { place: string; n: number } | null {
   const row = d.abilities.find((r) => h.id.startsWith(r.slice(0, 6).join('|')) && r[0] === h.team && r[1] === h.map
@@ -106,69 +101,93 @@ export const MOST_ROUNDS = 0.7;
 export const EXPECT = 'Expect it in most rounds';
 export const inMost = (h: Pick<Habit, 'n' | 'rounds'>) => h.n / h.rounds >= MOST_ROUNDS;
 
-export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>): Card {
-  const who = leader(five, h, busy),
-    next = second(d, h),
-    c = draft(d, 'stop', h),
-    what = nice(h.ability),
-    where = d.maps[h.map].places[h.place].name;
-  // We know where a player stood, not where a smoke landed, so the advice names sites and not the smoked spot.
-  const order = sitesFrom(d, h.map, h.place), kind = abilityKind(h.ability), smoke = SMOKES.has(h.ability),
-    our = tool(d, h.map, who, h.side === 'attack' ? ['scout'] : ['scout', smoke ? 'flash' : 'burn']), most = inMost(h),
-    swap = `Change between ${order[0]} and ${order.at(-1)}, so they cannot read us.`;
-  const job = h.side === 'attack'
-    ? most
-      ? `${EXPECT}, so it does not tell us the site. Nobody moves for it. ${our
-        ? `Use ${our} to find out what comes next.`
-        : 'Wait for a second sign.'}`
-      : `Say it when you see it at ${where}. The nearest site is ${order[0]}. The others hold their places until there is a second sign there.`
-    : smoke
-      ? most
-        ? `${EXPECT}, so do not wait for it to end. Choose the site before the round. ${our
-          ? `Use ${our} first, then go in together.`
-          : 'Go in together.'} ${swap}`
-        : `When you see it, stay together. ${our ? `Use ${our} to look first, then go.` : 'Go when it ends.'} ${swap}`
-      : `${most ? `${EXPECT}. ` : ''}${c.detail.replace(/ Keep a second route ready.*$/, '')}${our && (kind
-        === 'trap' || h.ability === 'spycam')
-        ? ` Try ${our} first.`
-        : ''} If it costs too much time, go to ${order[1]}.`;
-  return {
-    ...c,
-    title: `${c.title} (they ${h.side})`.slice(0, 80),
-    detail: joinDo(
-      joinLead(who, job),
-      most
-        ? `say "no ${what}" at once, because this round is different.${next ? ` Look at ${next.place}.` : ''}`
-        : next
-          ? `look for the ${what} at ${next.place}, then play our normal plan.`
-          : `say "no ${what}" and play our normal plan.`
-    ).slice(0, DETAIL)
-  };
+/** What a call can lean on besides the habit: sites that other calls already go to, and the results after a plant. */
+export type Around = { live?: LiveData; spike?: SpikeData | null; used?: Set<string> };
+/** Sentences in order of weight, as many as fit in the box on the page. */
+const fit = (parts: (string | false | null | undefined)[]) => parts.reduce<string>((all, p) => (!p || all.length + p.length + 1 > FIRST
+  ? all : `${all}${all && ' '}${p}`), '');
+const nameOf = (d: MapData, p: string) => d.players[p] ?? p;
+
+/** Their other set-ups at a site when they defend, so a call does not send us into the next trap. */
+export function alsoThere(d: MapData, live: LiveData | null | undefined, team: string, map: string, site: string, not?: Habit): string {
+  const all = [...findHabits(d, team, map), ...live ? seenSoFar(d, live, team, map) : []].filter((x) => x.side === 'defend'
+    && !SMOKES.has(x.ability) && siteOfPlace(d, map, x.place) === site && !(x.player === not?.player && x.ability === not.ability))
+    .sort((a, b) => b.n / b.rounds - a.n / a.rounds);
+  const list = [...new Map(all.map((x) => [`${x.player}|${x.ability}`, x])).values()].slice(0, 2);
+  return list.length ? `Also expect ${list.map((x, i) => (i && x.player === list[0].player ? '' : `${nameOf(d, x.player)}'s `)
+    + nice(x.ability)).join(' and ')} there.` : '';
+}
+
+/** The site for a call on our attack. Two calls go to two sites, so they cannot read us. */
+function goTo(sites: string[], used: Set<string>): { site: string; first: boolean } {
+  const site = sites.find((s) => !used.has(s)) ?? sites[0];
+  used.add(site);
+  return { site, first: site === sites[0] };
+}
+const retakeNote = (spike: Around['spike'], team: string, map: string, site: string) => {
+  const f = siteFacts(spike, team, map, 'defend').find((x) => x.site === site);
+  return f && (f.strong ? 'After the plant, stay together: they often win it back there.' : 'Plant there: they rarely win it back.');
+};
+/** On defence: where to fight early, and where the retake is worth it. */
+const holdNote = (spike: Around['spike'], team: string, map: string) => {
+  const f = siteFacts(spike, team, map, 'attack'), strong = f.find((x) => x.strong), weak = f.find((x) => !x.strong);
+  return [weak && `If they plant at ${weak.site}, go for the retake: they often lose there.`,
+    strong && `Do not lose ${strong.site}: after a plant there they mostly win.`];
+};
+
+export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, { live, spike, used = new Set() }: Around = {}): Card {
+  const who = leader(five, h, busy), next = second(d, h), c = draft(d, 'stop', h), what = nice(h.ability),
+    where = d.maps[h.map].places[h.place].name, smoke = SMOKES.has(h.ability), most = inMost(h) && !isMany(h),
+    near = sitesFrom(d, h.map, h.place), home = siteOfPlace(d, h.map, h.place), sure = most && `${EXPECT}.`;
+  const card = (we: string, no: string): Card => ({
+    ...c, title: `${c.title} (they ${h.side})`.slice(0, 80), detail: joinDo(joinLead(who, we), no).slice(0, DETAIL)
+  });
+  if (h.side === 'attack') return card(
+    fit(most
+      ? [`${EXPECT}, so it does not tell us the site.`, 'Hold your sites until you see players.', ...holdNote(spike, h.team, h.map)]
+      : [`Say it when you see it at ${where}.`, `The nearest site is ${home}.`, 'The others hold until there is a second sign.',
+        ...holdNote(spike, h.team, h.map)]),
+    next ? `say "no ${what}". It may come from ${next.place}. Hold your sites.` : `say "no ${what}", hold your sites and wait for the first players.`
+  );
+  // We know where a player stood, not where a smoke landed. So the furthest site is a reason, and "the smoked site" is not.
+  const away = [...near].reverse(), trap = !smoke && !used.has(home);
+  if (trap) {
+    used.add(home);
+    return card(
+      fit([sure, `Take ${home} together.`, alsoThere(d, live, h.team, h.map, home, h),
+        ...c.detail.replace(/ Keep a second route ready.*$/, '').split(/(?<=\.) /),
+        `If it costs too much time, go to ${near.find((s) => s !== home)}.`, retakeNote(spike, h.team, h.map, home)]),
+      next ? `say "no ${what}" and look at ${next.place} before you go in.` : `say "no ${what}" and go in slowly: it can be anywhere.`
+    );
+  }
+  const { site, first } = goTo(away, used);
+  return card(
+    fit([sure || 'When you see it, do not wait.', `Go to ${site}.`, first ? `It is the furthest from ${where}, where they stand for it.`
+      : 'It is our second site, so they cannot read us.', alsoThere(d, live, h.team, h.map, site, h), retakeNote(spike, h.team, h.map, site)]),
+    next ? `say "no ${what}". They may stand at ${next.place}, so look there first.` : `say "no ${what}", scout ${site} first, then go.`
+  );
 }
 
 export function callForPerson(
-  d: MapData,
-  team: string,
-  map: string,
-  p: UsualPerson,
-  five: Ours[],
-  busy?: Set<string>
+  d: MapData, team: string, map: string, p: UsualPerson, five: Ours[], busy?: Set<string>, { live, spike, used = new Set() }: Around = {}
 ): Card {
-  const who = leader(five, p, busy), c = usualCard(d, team, map, p),
-    our = p.kind === 'first' ? null : tool(d, map, who, p.kind === 'op' ? ['smoke', 'flash', 'wall'] : ['scout', 'flash']),
-    job = our
-      ? p.kind === 'op'
-        ? `Ask early where ${d.players[p.player] ?? p.player} is. Use ${our} before we cross a long line of sight.`
-        : `Check ${p.what} first with ${our}, and do not walk in alone.`
-      : c.detail.replace(/ Keep a second route ready.*$/, '');
-  return {
-    ...c,
-    title: usualTitle(d, p).slice(0, 80),
-    detail: joinDo(
-      joinLead(who, job),
-      `say so early and play our normal plan.`
-    ).slice(0, DETAIL)
-  };
+  const who = leader(five, p, busy), c = usualCard(d, team, map, p), name = nameOf(d, p.player), places = d.maps[map].places;
+  // Where they start, or where they were seen most with the Operator.
+  const spot = p.kind === 'stand' ? places.findIndex((x) => x.name === p.what) : p.kind === 'op'
+    ? holders(d, `${team}|${map}|${p.side}`, d.bands.length, 1).filter((x) => x.player === p.player)
+      .flatMap((x) => x.bands).sort((a, b) => b.at - a.at)[0]?.place ?? -1 : -1;
+  const at = spot >= 0 ? places[spot].name : '', gone = p.last && !p.last.back && 'It was missing in their last match, so check first.';
+  let we: (string | false | null | undefined)[], no = 'say so early and play our normal plan.';
+  if (p.side === 'defend' && spot >= 0) {
+    const { site, first } = goTo([...sitesFrom(d, map, spot)].reverse(), used);
+    we = [`Go to ${site}.`, first ? `It is the furthest from ${at}, where ${name} ${p.kind === 'op' ? 'often holds it' : 'often starts'}.`
+      : `${name} is often at ${at}, so look there before you cross.`, p.kind === 'op' && 'Smoke or flash the long view first.', gone,
+      alsoThere(d, live, team, map, site), retakeNote(spike, team, map, site)];
+    no = `ask where ${name} is, and do not cross an open view alone.`;
+  } else we = [p.kind === 'op' && p.side === 'attack' ? `Do not look down the same long view twice. Say where ${name} is.`
+    : spot >= 0 ? `Look at ${at} early. The nearest site is ${siteOfPlace(d, map, spot)}.` : c.detail.replace(/ Keep a second route ready.*$/, ''),
+    gone, ...p.side === 'attack' ? holdNote(spike, team, map) : []];
+  return { ...c, title: usualTitle(d, p).slice(0, 80), detail: joinDo(joinLead(who, fit(we)), no).slice(0, DETAIL) };
 }
 
 /** Set-ups they used in at least half of their rounds, without the proof that a habit needs. Movement and damage abilities say too little. */
@@ -197,7 +216,7 @@ export function seenSoFar(d: MapData, live: LiveData, team: string, map: string)
     }))).sort((a, b) => b.n / b.rounds - a.n / a.rounds);
 }
 
-export const seenProof = (h: Habit) => `Seen in ${h.n} of ${h.rounds} rounds. Other teams may do the same, so it is not a proven habit of theirs.`;
+export const seenProof = (d: MapData, h: Habit) => isMany(h) ? manyProof(d, h) : `Seen in ${h.n} of ${h.rounds} rounds. Other teams may do the same, so it is not a proven habit of theirs.`;
 
 /** The habits most likely to matter in the next match, at most two for one player, and one for each side when we know one. */
 export function pickCalls(
@@ -207,9 +226,10 @@ export function pickCalls(
   team: string,
   map: string,
   five: Ours[],
-  last: Record<string, LastMatch> = {}
+  last: Record<string, LastMatch> = {},
+  spike: SpikeData | null = null
 ): Card[] {
-  const busy = new Set<string>(), habits = findHabits(d, team, map);
+  const busy = new Set<string>(), around: Around = { live, spike, used: new Set() }, habits = findHabits(d, team, map);
   type Pick = { player: string; side: string; worth: number; share: number; card: () => Card };
   const proven: Pick[] = [
     ...habits.map((h) => ({
@@ -217,14 +237,14 @@ export function pickCalls(
       side: h.side,
       worth: worth(h, last[h.id]),
       share: h.n / h.rounds,
-      card: () => callFor(d, h, five, busy)
+      card: () => callFor(d, h, five, busy, around)
     })),
     ...(usual[`${team}|${map}`]?.people ?? []).map((p) => ({
       player: p.player,
       side: p.side,
-      worth: worth(p),
+      worth: worth(p, p.last),
       share: p.n / p.rounds,
-      card: () => callForPerson(d, team, map, p, five, busy)
+      card: () => callForPerson(d, team, map, p, five, busy, around)
     }))
   ].sort((a, b) => b.worth - a.worth);
   // With few matches there are no proven habits. Then show what they did so far, and say that it is only that.
@@ -234,7 +254,7 @@ export function pickCalls(
     side: h.side,
     worth: 0,
     share: h.n / h.rounds,
-    card: () => callFor(d, h, five, busy)
+    card: () => callFor(d, h, five, busy, around)
   }));
   const chosen: Pick[] = [], has = (x: Pick) => chosen.filter((y) => y.player === x.player).length;
   for (const [list, max] of [[proven, 2], [proven, CALLS], [soFar, 1], [soFar, 2]] as const) for (const x of list) {
@@ -251,6 +271,10 @@ export function pickCalls(
       chosen.push(other);
     }
   }
+  // Still room: what players of their agents often do here. The page says that it is not about this team.
+  for (const h of manyDo(d, team, map)) if (chosen.length < CALLS && chosen.filter((x) => x.side === h.side).length < 2) chosen.push({
+    player: h.player, side: h.side, worth: 0, share: 0, card: () => callFor(d, h, five, busy, around)
+  });
   return chosen.map((x) => x.card());
 }
 
@@ -280,91 +304,115 @@ export type Job = {
   text: string;
   why: string;
   /** What others can read about them. Not part of the job, so the job stays short. */ tell: string;
-  /** The call they lead or back up, from 0. */ call: number | null
+  /** The call they lead, or the first one they play. From 0. */ call: number | null;
+  /** The site they hold on defence. */ post: string | null;
+  /** The calls where they go in first. From 0. */ first: number[]
 };
 
-/** The one thing to do in a call. "Expect it in most rounds" explains the call, so it is not part of the job. */
-const action = (text: string) => {
-  const all = text.split(/(?<=[.!?]) +/).filter(Boolean),
-    does = all.find((s) => /^(?:Use|Try|Check|Break|Choose) /.test(s) && !/^Choose the site/.test(s))
-      ?? all.find((s) => !s.startsWith(EXPECT) && !/^(?:When you see it|Change between|Nobody moves)/.test(s)) ?? all[0] ?? '';
-  return does && does[0].toLowerCase() + does.slice(1);
-};
-
-/** What a player does while somebody else leads: what their agent is made for, with an ability they really use here. */
-function help(d: MapData, map: string, p: Ours, lead: string, weAttack: boolean): string {
-  const our = (...k: AbilityKind[]) => tool(d, map, p, k);
-  const x = p.type === 'Initiator'
-    ? our('scout', 'flash')
-    : p.type === 'Controller' ? our('smoke', 'wall') : p.type === 'Sentinel' ? our('trap', 'scout') : null;
-  if (!x) return weAttack ? `go in right after ${lead}.` : `stay near ${lead}.`;
-  if (p.type === 'Initiator') return weAttack ? `use ${x} before ${lead} goes in.` : `use ${x} where ${lead} calls it.`;
-  if (p.type === 'Controller') return weAttack ? `smoke the way in with ${x}.` : `keep ${x} for the site they go to.`;
-  return weAttack ? `put ${x} behind us.` : `keep ${x} on the site ${lead} leaves.`;
-}
 const TRADES: (AgentType | null)[] = ['Duelist', 'Initiator', 'Sentinel', 'Controller', null];
 /** More than this for one side is too much to remember in a match. */
-export const JOB_WORDS = 24;
+export const JOB_WORDS = 28;
 export const SIDES = ['On attack', 'On defence'] as const;
 export const NO_CALL = 'no call yet';
-/** Nothing about the opponent is clear for this side. Then the job is what the agent is made for, with an ability they really use here. */
-function alone(d: MapData, map: string, p: Ours, weAttack: boolean, five: Ours[]): string {
-  const x = p.type === 'Initiator' ? tool(d, map, p, ['scout', 'flash'])
-    : p.type === 'Controller' ? tool(d, map, p, ['smoke', 'wall']) : p.type === 'Sentinel' ? tool(d, map, p, ['trap', 'scout']) : null;
-  const first = five.find((o) => o.type === 'Duelist');
-  if (p.type === 'Duelist' && first && first !== p && weAttack) return `go in right after ${first.name}. Trade ${first.name}.`;
-  if (p.type === 'Duelist') return weAttack ? 'go in first when we choose a site.' : 'take one early look, then fall back.';
-  if (!x) return weAttack ? 'go in with the group.' : 'hold your place and say what you see.';
-  if (p.type === 'Initiator') return weAttack ? `use ${x} before we go in.` : `use ${x} early and say what you see.`;
-  if (p.type === 'Controller') return weAttack ? `smoke the way in with ${x}.` : `keep ${x} for the site they go to.`;
-  return weAttack ? `put ${x} behind us.` : `put ${x} on the site you hold.`;
-}
 /** "melya: Toxic screen from Garage (they defend)" is about the Toxic screen. */
 const about = (title: string) => title.match(/^[^:]+: ([^:]+?) from /)?.[1];
 /** The line of a job for one side, or all of it when the coach wrote it another way. */
 export const jobFor = (text: string, side: (typeof SIDES)[number]) => text.split('\n').find((l) => l.startsWith(side)) ?? text;
+export const weAttack = (title: string) => !/\(they attack\)|on attack$/.test(title);
+/** How every first version of a call begins. Anything else is a coach's own text, and then their words are the job. */
+export const OURS = /^(?:Expect it in most rounds|When you see it, do not wait|Say it when you see it|(?:Go to|Take) [A-C] Site|Look at .+ early\. The nearest|Do not look down the same|Do not meet .+ alone at the start|Agree who checks|Ask early where)/;
+const words = (s: string) => s.split(' ').length;
+/** The part of a coach's text that names a player: "marceline opens B and gia smokes Heaven" has one for each. */
+function named(text: string, name: string, all: string[]): string | null {
+  const cut = new RegExp(`[.!?;\\n]+|,? and (?=(?:${all.join('|')})\\b)|, (?=(?:${all.join('|')})\\b)`);
+  return text.split(cut).map((x) => x?.trim()).find((x) => x && new RegExp(`\\b${name}\\b`, 'i').test(x)) ?? null;
+}
 
-/** Two short lines for each of our players: what they do when we attack and when we defend, and who trades whom. */
+type Role = { text: string; trade: string; kind: string };
+/** What one player does when all five of us go to a site. */
+function attackRole(d: MapData, map: string, p: Ours, entry: Ours, trade: Ours | undefined, site: string | null, breaks: string | null): Role {
+  const at = site ? ` at ${site}` : '', our = (...k: AbilityKind[]) => tool(d, map, p, k);
+  if (p === entry) return {
+    kind: 'first', trade: trade ? ` ${trade.name} trades you.` : '',
+    text: breaks ? `break the ${breaks}${at}, then go in.` : `go in first${at || ' when we choose a site'}.`
+  };
+  const back = p === trade ? ` Trade ${entry.name}.` : '', scout = p.type === 'Initiator' ? our('scout', 'flash') : null,
+    smoke = p.type === 'Controller' ? our('smoke', 'wall') : null, trap = p.type === 'Sentinel' ? our('trap', 'scout') : null;
+  return {
+    trade: back, kind: scout ? 'scout' : smoke ? 'smoke' : trap ? 'trap' : 'in',
+    text: scout ? `use ${scout}${at} before ${entry.name} goes in.` : smoke ? `smoke ${site ?? 'the way in'} with ${smoke}.`
+      : trap ? `watch our back with ${trap}${site ? ` on the way to ${site}` : ''}.` : `go in right behind ${entry.name}${at}.`
+  };
+}
+/** What one player does on the site they hold. */
+function defendRole(d: MapData, map: string, p: Ours, site: string, with_: Ours[]): string {
+  const our = (...k: AbilityKind[]) => tool(d, map, p, k), x = p.type === 'Sentinel' ? our('trap', 'scout')
+    : p.type === 'Controller' ? our('smoke', 'wall') : p.type === 'Initiator' ? our('scout', 'flash') : null;
+  const does = p.type === 'Sentinel' && x ? `hold ${site} with ${x}.` : `hold ${site}.${p.type === 'Duelist'
+    ? ' Take one early look, then fall back.' : !x ? '' : p.type === 'Controller' ? ` Keep ${x} until they choose a site.` : ` Use ${x} when they come.`}`;
+  const [a, b] = with_;
+  return `${does}${!b ? ' You are alone, so stay alive and call for help.' : p === a ? ` ${b.name} trades you.` : p === b ? ` Trade ${a.name}.`
+    : ` Stay near ${a.name}.`}`;
+}
+
+/** Two short lines for each of our players: what they do when we attack and when we defend, where, and who trades whom. */
 export function jobsFor(d: MapData, live: LiveData, team: string, map: string, calls: Card[], five: Ours[]): Job[] {
-  const real = calls.filter((c) => c.title.trim()), tells = findHabits(d, CLOUD9_GC, map).sort((a, b) => b.gap - a.gap);
-  const led = real.flatMap((c, i) => {
-    const [who, rest] = splitLead(five, splitDo(c.detail)[0]);
-    return who ? [{ i, who, rest, weAttack: !/\(they attack\)|on attack$/.test(c.title) }] : [];
-  });
-  const plans = SIDES.map((name, k) => {
-    // One player can lead two calls of one side. Then the first one is their job, and the second one is on the call.
-    const here = led.filter((x) => x.weAttack === !k), first = here.filter((x, i) => here.findIndex((y) => y.who === x.who) === i),
-      free = five.filter((p) => !here.some((x) => x.who === p)).sort((a, b) => TRADES.indexOf(a.type) - TRADES.indexOf(b.type)),
-      trader = new Map(first.map((x, i) => [x, free[i]]));
-    return { name, weAttack: !k, here: first, free, trader };
+  void live; void team;
+  const tells = findHabits(d, CLOUD9_GC, map).sort((a, b) => b.gap - a.gap), names = five.map((p) => p.name),
+    at = posts(d, map, five), order = [...five].sort((a, b) => TRADES.indexOf(a.type) - TRADES.indexOf(b.type));
+  const list = calls.flatMap((c, i) => {
+    if (!c.title.trim()) return [];
+    const [who, rest] = splitLead(five, splitDo(c.detail)[0]), attack = weAttack(c.title), own = !OURS.test(rest);
+    // Whoever is made for it goes in first. A leader who smokes or watches still leads, but from behind.
+    const entry = who && (who.type === 'Duelist' || !order.some((p) => p.type === 'Duelist')) ? who : order[0];
+    return [{ i, who, rest, attack, own, entry, trade: order.find((p) => p !== entry), site: attack ? siteIn(rest) : null,
+      what: about(c.title), breaks: attack && /^(?:Expect it in most rounds\. )?Take /.test(rest) ? about(c.title) ?? null : null }];
   });
   return five.map((p) => {
-    const tell = tells.find((h) => h.player === p.player), leads: number[] = [], helps: number[] = [];
-    const lines = plans.map(({ name, weAttack, here, free, trader }) => {
-      const mine = here.find((x) => x.who === p), backs = here.find((x) => trader.get(x) === p),
-        x = mine ?? backs ?? here[free.indexOf(p) % here.length];
-      if (!x) return `${name}, ${NO_CALL}: ${alone(d, map, p, weAttack, five)}`;
-      (mine ? leads : helps).push(x.i);
-      if (mine) {
-        const does = action(x.rest), what = about(real[x.i].title);
-        const smoke = weAttack && p.type === 'Controller' ? tool(d, map, p, ['smoke', 'wall']) : null, t = trader.get(x);
-        return `${name}, lead call ${x.i + 1}${what ? ` (${what})` : ''}: ${does}${smoke && !does.includes(smoke) ? ` Smoke the way in with ${smoke}.` : ''}${t
-          ? ` ${t.name} trades you.` : ''}`;
+    const tell = tells.find((h) => h.player === p.player), attack = list.filter((x) => x.attack), defend = list.filter((x) => !x.attack);
+    const own = (x: (typeof list)[number]) => {
+      const mine = x.own ? named(x.rest, p.name, names) : null;
+      if (mine) return `${mine}.`;
+      // The leader reads the coach's first sentence as it was written.
+      return x.own && x.who === p && x.rest.trim() ? x.rest.trim().match(/^.*?[.!?](?= |$)|^.+/s)![0].replace(/([^.!?])$/, '$1.') : null;
+    };
+    const head = (side: string, x: (typeof list)[number]) => `${side}, ${x.who === p ? 'lead ' : ''}call ${x.i + 1}${x.who === p && x.what
+      ? ` (${x.what})` : ''}: `;
+    const role = (x: (typeof list)[number]) => attackRole(d, map, p, x.entry, x.trade, x.site, x.breaks);
+    let a: string;
+    const [x, ...more] = attack;
+    if (!x) {
+      const r = attackRole(d, map, p, order[0], order[1], null, null);
+      a = `${SIDES[0]}, ${NO_CALL}: ${r.text}${r.trade}`;
+    } else {
+      const r = role(x);
+      a = `${head(SIDES[0], x)}${own(x) ?? `${r.text}${r.trade}`}`;
+      // The call they lead comes before the others, so it is never the one that does not fit.
+      for (const y of [...more].sort((m, n) => Number(n.who === p) - Number(m.who === p))) {
+        const s = role(y), text = own(y) ?? (s.kind === r.kind && (r.kind === 'first' ? !y.breaks : r.kind !== 'in' || y.entry === x.entry) ? `the same${y.site ? ` at ${y.site}` : ''}.` : s.text);
+        const line = ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: ${text}`;
+        if (words(a + line) <= JOB_WORDS) a += line;
       }
-      const does = help(d, map, p, x.who.name, weAttack);
-      return `${name}, call ${x.i + 1}: ${does}${backs ? ` Trade ${x.who.name}.` : ''}`;
-    });
+    }
+    const site = at[p.player], group = order.filter((o) => at[o.player] === site), y = defend.find((o) => o.who === p) ?? defend[0],
+      hold = defendRole(d, map, p, site, group), text = y && own(y);
+    const b = `${y ? head(SIDES[1], y) : `${SIDES[1]}, ${NO_CALL}: `}${text ?? hold}`;
     return {
-      player: p.player,
-      name: p.name,
-      agent: p.agent,
-      text: lines.join('\n'),
+      player: p.player, name: p.name, agent: p.agent, text: `${a}\n${b}`,
       why: tell ? proof(d, tell) : '',
       tell: tell ? `They can read your ${nice(tell.ability)} at ${d.maps[map].places[tell.place].name} on ${tell.side === 'attack'
         ? 'attack' : 'defence'}. Prepare a second spot.` : '',
-      call: leads[0] ?? helps[0] ?? null
+      call: list.find((o) => o.who === p)?.i ?? x?.i ?? y?.i ?? null,
+      post: (text && siteIn(text)) ?? site, first: list.filter((o) => o.attack && o.entry === p).map((o) => o.i)
     };
   });
+}
+
+/** The numbers behind the site in a call. They are looked up, never saved with the plan. */
+export function siteText(spike: SpikeData | null, team: string, map: string, c: Card): string {
+  const side = weAttack(c.title) ? 'defend' : 'attack', text = splitDo(c.detail)[0];
+  return siteFacts(spike, team, map, side).filter((f) => (side === 'attack' ? text.includes(f.site) : siteIn(text) === f.site))
+    .map((f) => factText(f, side)).join(' ');
 }
 
 export type Last = { here: Meeting[]; other: Meeting[]; did: Move[] };

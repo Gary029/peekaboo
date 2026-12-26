@@ -28,6 +28,7 @@ import {
   ourFive,
   pickCalls,
   seenProof,
+  siteText,
   seenSoFar,
   SMOKES,
   inMost,
@@ -38,6 +39,9 @@ import { Call, Jobs, LastTime } from './MatchPlan.tsx';
 import { PracticePlanView } from './PracticePlan.tsx';
 import { mapOrder, practicePlan } from './practice-plan.ts';
 import type { Orders } from './player-side.ts';
+import { siteIn } from './sites.ts';
+import { manyDo } from './thin.ts';
+import type { SpikeData } from '../pipeline/spike-types.ts';
 import { moveText } from './live-logic.ts';
 
 const NOTES = 600, HOURS = 'peekaboo.hours';
@@ -80,8 +84,14 @@ export function PlanView({
   onShow,
   onPacked,
   onTrain,
-  onOrders
+  onOrders,
+  onPages,
+  spike,
+  money
 }: {
+  spike: SpikeData | null;
+  money: string | null;
+  onPages: () => void;
   pistol: PistolData | null;
   live: LiveData;
   out: Set<string>;
@@ -114,7 +124,7 @@ export function PlanView({
       map,
       notes: '',
       cards: slots([
-        ...pickCalls(data, usual, live, team, map, ourFive(data, live, map), lookBack?.last),
+        ...pickCalls(data, usual, live, team, map, ourFive(data, live, map), lookBack?.last, spike),
         ...(ours ? [draft(data, 'hide', ours)] : [])
       ])
     };
@@ -143,7 +153,7 @@ export function PlanView({
   const theirs = useMemo(() => findHabits(data, team, map).sort((a, b) => b.gap - a.gap), [data, team, map]),
     ours = useMemo(() => findHabits(data, CLOUD9_GC, map).sort((a, b) => b.gap - a.gap), [data, map]);
   const soFar = useMemo(
-    () => seenSoFar(data, live, team, map).filter((h) => !theirs.some((x) => x.player === h.player && x.agent
+    () => [...seenSoFar(data, live, team, map), ...manyDo(data, team, map)].filter((h) => !theirs.some((x) => x.player === h.player && x.agent
       === h.agent && x.side === h.side && x.ability === h.ability && x.place === h.place)),
     [data, live, team, map, theirs]
   );
@@ -238,7 +248,7 @@ export function PlanView({
     const h = habitOf(c);
     if (h) {
       const last = lookBack?.last[h.id];
-      return h.id.startsWith('seen|') ? seenProof(h) : `${proof(data, h)}${last ? ` ${lastLine(last)}` : ''}`;
+      return /^(?:seen|many)\|/.test(h.id) ? seenProof(data, h) : `${proof(data, h)}${last ? ` ${lastLine(last)}` : ''}`;
     }
     const r = c.habit.startsWith('round|') && watch?.lists[`${team}|${map}`]?.find((x) => x.id === c.habit);
     if (r) return `Seen against ${r.foe}, round ${r.round}. This place: ${watchText(data, map, r).before}`;
@@ -250,7 +260,8 @@ export function PlanView({
   };
   const extra = (c: Card) => {
     const h = c.kind === 'stop' && habitOf(c);
-    return h ? [timing(live, h), SMOKES.has(h.ability) && 'The place is where they stood, not where the smoke landed.', againstUs(live, h)].filter(Boolean).join(' ') : '';
+    const facts = c.kind === 'stop' && c.title.trim() ? siteText(spike, team, map, c) : '';
+    return h ? [facts, timing(live, h), SMOKES.has(h.ability) && 'The place is where they stood, not where the smoke landed.', !h.id.startsWith('many|') && againstUs(live, h)].filter(Boolean).join(' ') : facts;
   };
   const auto = useMemo(() => jobsFor(data, live, team, map, calls, five), [data, live, team, map, plan.cards, five]);
   const jobs = auto.map((j) => {
@@ -258,7 +269,8 @@ export function PlanView({
     return { ...j, text: own ? own.detail : j.text, edited: !!own };
   });
   // Boo reads the same calls and jobs to our players, with the coach's own words.
-  const orders = JSON.stringify({ team, map, calls, jobs, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites });
+  const orders = JSON.stringify({ team, map, calls, jobs, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
+    pistol: pistol && data.maps[map] ? pistolLines(data, pistol, team, map) : [] });
   useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
   const setJob = (player: string, text: string | null) => {
     setSay('');
@@ -304,8 +316,10 @@ export function PlanView({
   const choose = (i: number, id: string) => {
     const h = [...theirs, ...soFar].find((x) => x.id === id),
       p = people.find((x) => id === `p${people.indexOf(x)}`),
-      busyNow = new Set<string>();
-    edit(i, h ? callFor(data, h, five, busyNow) : p ? callForPerson(data, team, map, p, five, busyNow) : blank('stop'));
+      busyNow = new Set<string>(),
+      // Another call may already go to a site, and two calls should not go to the same one.
+      used = new Set(calls.flatMap((c, k) => (k === i || !c.title.trim() ? [] : siteIn(splitDo(c.detail)[0]) ?? []))), around = { live, spike, used };
+    edit(i, h ? callFor(data, h, five, busyNow, around) : p ? callForPerson(data, team, map, p, five, busyNow, around) : blank('stop'));
   };
   const chosen = (c: Card) => (habitOf(c) ? c.habit : (() => {
     const u = findUsual(usual, c.habit),
@@ -342,7 +356,7 @@ export function PlanView({
                   value={x.id}>{label(x)}</option>)}</optgroup>}
               </select></label>}>
               {h && <button type="button" className="link" onClick={() => onShow(h)}>See it on the map</button>}
-              {h && answers && !h.id.startsWith('seen|') && <details>
+              {h && answers && !/^(?:seen|many)\|/.test(h.id) && <details>
                 <summary>What other teams did against it</summary>
                 <Answers data={data}
                   results={answers}
@@ -353,6 +367,7 @@ export function PlanView({
           })}
         </div>
         <Jobs jobs={jobs} onChange={setJob} onReset={(p) => setJob(p, null)} />
+        <div className="actions next"><button type="button" onClick={onPages}>Next: open a player's page</button></div>
         {(hide.title.trim() || ours.length > 0) && <fieldset className="card hide">
           <legend>Ours to change</legend>
           {ours.length > 0 && <label>What others can read about us<select value={habitOf(hide) ? hide.habit : ''}

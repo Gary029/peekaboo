@@ -25,7 +25,7 @@ with sync_playwright() as p:
             for choice in count:
                 versus.get_by_label('Opponent').select_option(value=choice['team'])
                 versus.get_by_label('Map').select_option(value=choice['map'])
-                assert page.locator('#pe .habits li').count() == choice['count'], choice
+                assert page.locator('#pe .habits:not(.first) li').count() == choice['count'], choice
         empty = next(x for x in count if not x['count'])
         versus.get_by_label('Opponent').select_option(value=empty['team'])
         versus.get_by_label('Map').select_option(value=empty['map'])
@@ -69,7 +69,7 @@ with sync_playwright() as p:
         versus.get_by_label('Opponent').select_option(label='FlyQuest Red')
         versus.get_by_label('Map').select_option(label='Split')
         page.locator('.roster').get_by_role('button', name='Know it').click()
-        habit = page.locator('#pe .habits li').filter(has=page.get_by_role('button', name='See it on the map')).first
+        habit = page.locator('#pe .habits:not(.first) li').filter(has=page.get_by_role('button', name='See it on the map')).first
         habit.get_by_role('button', name='See it on the map').click()
         assert page.locator('#map').get_by_label('Team').input_value() == versus.get_by_label('Opponent').input_value()
         assert page.locator('#map').get_by_label('Player').input_value() != '*'

@@ -39,7 +39,7 @@ export function myPage(d: MapData, usual: UsualData, o: Orders, player: string):
       done: 'Done when: you used the new place in 3 practice rounds, and your team knows it.'
     }
     : watch ? {
-        what: `Play call ${watch.call} until your job feels easy.`,
+        what: `Ask Boo "they rush ${job.post?.[0] ?? 'A'}" and "call ${watch.call}", then play both in a custom game.`,
         done: 'Done when: you did your job in 7 of 10 tries.'
       }
       : {

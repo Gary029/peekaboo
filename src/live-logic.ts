@@ -101,6 +101,8 @@ export function whose(name: string, map: string, sites: UsualLine[] = []): strin
 }
 /** At least this share of the planted rounds, or we say that it is open. */
 export const CLEAR = 0.65;
+/** After a plant: this far above other teams, or it is not a habit. */
+const PLANT_GAP = 0.1; // the same line as on the spike screen
 const pct = (v: number) => `${Math.round(100 * v)}%`,
   clock = (t: number) => `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 export const lettersFor = (d: MapData, map: string) => d.maps[map].places.filter((p) => p.kind
@@ -150,10 +152,12 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
     ?? top.player} used ${nice(top.ability)} after ${top.n} of ${top.rounds} plants${top.place
       ? `, most often at ${top.place}`
       : ''}.`);
+    // Something other teams do as often is a fact below, not the headline.
+    const clear = !!top && top.gap >= PLANT_GAP;
     return {
-      say: top ? `Expect ${d.players[top.player] ?? top.player}'s ${nice(top.ability)}${top.place
+      say: clear && top ? `Expect ${d.players[top.player] ?? top.player}'s ${nice(top.ability)}${top.place
         ? ` at ${top.place}`
-        : ''}.${extra}` : `I have no clear habit for ${name} after a plant.${extra}`, facts, clear: !!top
+        : ''}.${extra}` : `I have no clear habit for ${name} after a plant.${extra}`, facts, clear
     };
   }
   const at = now.place;
@@ -183,6 +187,8 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
     crowdText = crowd
       && `Their biggest group is ${key!.slice(1)} near ${key![0]}: ${crowd.site} in ${crowd.n.toLocaleString('en-GB')} of ${crowd.rounds.toLocaleString(
         'en-GB')} planted rounds like that at about ${clock(crowd.at)} (all teams).`;
+  const placed = Object.values(now.stand).reduce((a, b) => a + b, 0), none = letters.filter((l) => !now.stand[l]);
+  if (placed >= now.them && none.length) facts.push(`All ${now.them} are placed, and nobody is near ${none.join(' or ')} now. ${none.join(' and ')} still ${none.length > 1 ? 'have' : 'has'} a chance because teams often move before they plant.`);
   const next = (site: string | null) => moves.filter((m) => m.t[2] >= (now.t ?? 0) && m.t[1] > 5 && (site === null
     || letterAt(d, m, map) === site)).sort((a, b) => a.t[1] - b.t[1])[0];
   if (!/^0+$/.test(state) || crowd) facts.push(whose(name, d.maps[map].name, sites));

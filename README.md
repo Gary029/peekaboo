@@ -14,11 +14,15 @@ In VALORANT, two teams of five play short rounds. One team attacks and tries to 
 
 Elab0rate, who plays for a team named ":3", used the ability Shear from the place Mid Shops in **32 of 40** attacking rounds on the map Pearl. Players of other teams with the same agent did that in 53 of 155 rounds (34%).
 
-**Would we have seen it coming?** This one, yes: 23 of 28 rounds before the match of 31 May, and 9 of 12 in it. Not always: the same player's Razorvine at B Link fell from 17 of 30 to fewer than 5 of 8. For FlyQuest Red on Haven, 4 of 5 listed habits came back in their latest match. The app shows this for each opponent, and [the results page](docs/RESULTS.md) has the total.
+**Would we have seen it coming?** This one, yes: 23 of 28 rounds before the match of 31 May, and 9 of 12 in it. Not always: the same player's Razorvine at B Link fell from 17 of 30 to fewer than 5 of 8. The app shows this for each opponent, and [the results page](docs/RESULTS.md) has the total.
 
-The three scouts turn the habit into work:
+**A match Cloud9 GC lost:** 9:13 against FlyQuest Red on Haven, 20 July 2026. The day before, the earlier matches already showed 5 habits, and 4 came back in that match. The app opens on this match. Knowing a habit does not win a match, but it gives the team something to prepare.
 
-| Scout | Job | With this habit |
+![The lost match: what was known the day before, and what came back](docs/images/loss.jpg)
+
+The three scouts turn a habit into work:
+
+| Scout | Job | With a habit |
 | --- | --- | --- |
 | **Pe** | Know it | Finds the habit and compares it with other teams |
 | **Eka** | Practise it | Makes it Call 1 of the match plan: "if we see this, we do that", with a job for each player |
@@ -42,10 +46,10 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173, choose **:3** and **Pearl**, and follow the example above:
+Open http://localhost:5173 and follow the lost match:
 
-1. **Know it:** find "Elab0rate: Shear from Mid Shops" and press **See it on the map**.
-2. **Practise it:** the match plan is already filled in. Change any word.
+1. **Know it:** read what was known the day before, then press **See our answer for next time**.
+2. **Practise it:** the match plan is already filled in, with a place and a job for each player. Change any word, or change who leads.
 3. **Talk to Boo:** type `three at A, 30 seconds in`. This copy has no trained model, so Boo answers from the counts.
 
 Pearl was not in the map pool in December 2026. Haven was: the app opens on **FlyQuest Red** and **Haven**.

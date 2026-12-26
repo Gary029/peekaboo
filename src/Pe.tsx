@@ -19,6 +19,10 @@ import { LookBack } from './LookBack.tsx';
 import { lastLine } from './last-match.ts';
 import type { LookBackFile } from './look-back-logic.ts';
 import type { Check } from './Plan';
+import type { LiveData } from '../pipeline/live.ts';
+import { FirstLook } from './FirstLook.tsx';
+import { OurLoss, ourLoss } from './OurLoss.tsx';
+import { worth } from './usual.ts';
 import type { SpendingData } from '../pipeline/spending.ts';
 import { agentName, usualCard, usualId, usualProof, usualTitle } from './usual.ts';
 
@@ -48,8 +52,12 @@ export function PeView({
   match,
   onShow,
   onCard,
-  onMe
+  onMe,
+  onPlan,
+  live
 }: {
+  live: LiveData;
+  onPlan: () => void;
   onMe: () => void;
   standing: PlayerFile | null;
   lookBack?: LookBackFile | null;
@@ -69,12 +77,15 @@ export function PeView({
     team = ours ? CLOUD9_GC : match.team,
     name = data.teams[team],
     g = data.maps[map];
-  const habits = useMemo(() => findHabits(data, team, map).sort((a, b) => b.gap - a.gap), [data, team, map]),
+  const habits = useMemo(() => findHabits(data, team, map).sort((a, b) => worth(b, lookBack?.last[b.id]) - worth(a, lookBack?.last[a.id])), [data, team, map, lookBack]),
     u = usual[`${team}|${map}`],
-    people = u?.people ?? [],
+    // What was missing in the last match goes below what was still there.
+    people = [...u?.people ?? []].sort((a, b) => Number(b.last?.back ?? true) - Number(a.last?.back ?? true)),
     planted = u?.sites[0]?.rounds ?? 0;
   const label = ours ? 'Us' : 'They',
-    say = peAnswer(data, ours, habits, people),
+    say = peAnswer(data, ours, habits, people, lookBack?.last),
+    entry = lookBack?.entries[`${team}|${map}`],
+    loss = ours ? null : ourLoss(entry, live.meetings[team], map),
     money = ours ? null : spendingAnswer(spending, team, map, name);
   const person = (p: UsualPerson) => (
     <li key={usualId(team, map, p)} className={p.kind === 'op' ? 'with-toy' : undefined}>
@@ -114,15 +125,18 @@ export function PeView({
         ? `What an opponent would learn about Cloud9 GC on ${g.name}.`
         : `What ${name}'s players repeat on ${g.name}, and other teams do less.`} The clearest come first in each
         group.</p>
+      {loss && entry && <OurLoss entry={entry} game={loss} name={name} mapName={g.name} onPlan={onPlan} />}
       {say && <SoWhat {...say} />}
       {people.length + habits.length === 0 && <p className="none">No clear habit found for {name} on {g.name}. That can
         mean too few rounds, new players, or that they play like everyone else.</p>}
+      {!ours && people.length + habits.length === 0 && <FirstLook data={data} live={live} team={team} map={map} onShow={onShow} />}
       {people.length > 0 && <><h3 className="part">Players</h3><Few items={people.map(person)}
         one="player habit"
         many="player habits" /></>}
       {habits.length > 0 && <><h3 className="part">Abilities</h3><Few items={habits.map(ability)}
         one="ability habit"
         many="ability habits" /></>}
+      {!ours && <div className="actions next"><button type="button" className={loss ? undefined : 'main'} onClick={onPlan}>Next: make the match plan</button></div>}
       {standing && <Standouts data={data} file={standing} team={team} ours={ours} onMe={onMe} />}
       {styles && <Playstyle data={data}
         team={team}

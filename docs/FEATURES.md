@@ -7,11 +7,14 @@ The short version is in the [README](../README.md). How the numbers are made is 
 - **Pe** (know it) shows what an opponent's players usually do: who takes the first fight, where they start, who holds the Operator
   and where they use abilities, next to what other teams do. It also shows how the team spends. The same screen shows what Cloud9 GC gives away.
   Each habit also shows the player's last match, so an old habit is easy to spot.
-  *Would this have helped?* puts the opponent's latest match next to the habits Peekaboo would have listed the day before, misses included.
-- **Eka** (practise it) writes a match plan: what happened last time, at most three calls, and one job for each Cloud9 GC player. What the opponent does in at least 70% of rounds is planned for from the start; for the rest it is "if we see this, we do that". There is a call for each side when the data has one, and each job is two short lines, one for attack and one for defence, with an action and who trades whom. A side where nothing about the opponent is clear says "no call yet" and gives what the agent is made for. A practice plan starts with the map the coach chose, names the map the opponent plays most, and says what to practise and when to play a scrim. The coach can change every word and who leads each call.
+  *Would this have helped?* puts the opponent's latest match next to the habits Peekaboo would have listed the day before, misses included. When the latest match was one we lost, the screen opens with it: the score, what was known the day before, and what came back.
+  When there is no clear habit, a *first look* shows weaker signs, each group with its own label: seen so far, the same players on other maps, and what players of their agents often do.
+- **Eka** (practise it) writes a match plan: what happened last time, at most three calls, and one job for each Cloud9 GC player. What the opponent does in at least 70% of rounds is planned for from the start; for the rest it is "if we see this, we do that". There is a call for each side when the data has one, and each call on attack names a site. Each job is two short lines, one for attack and one for defence, with an action, a place and who trades whom. After-plant and retake results are used only with at least 10 plants and a gap of 20 points. A side where nothing about the opponent is clear says "no call yet" and gives what the agent is made for. A practice plan starts with the map the coach chose, names the map the opponent plays most, and says what to practise and when to play a scrim. The coach can change every word and who leads each call.
 - **Boo** (spot it) lists opponent rounds where a player broke their own pattern: a rare place, a rare time or a rare gun.
 
 ## The other tools
+
+My page, Talk to Boo and the map are always in view. Pistol rounds, the spike, the practice round and your own matches are under *More tools*.
 
 A map view, in 2D or 3D with measured ground height, shows where abilities and the Operator are used. The Operator view also lists who holds it, on which agent, how often in each part of the round, and where they were first seen. Filter it by side, player, agent, ability, patch or the exact five agents.
 
@@ -31,7 +34,7 @@ A map view, in 2D or 3D with measured ground height, shows where abilities and t
 Choose the matches they learn from, change a bot's agent or play style, choose a site they lean to, repeat the same round by its number, and turn on a voice that reads the calls. The voice plays recordings made with Kokoro, an open voice model. It rounds chances to 5%; the page shows the exact number. A call in a coach's own words uses the voice of the device.
 Bots do not shoot and nobody wins. Numbers under 5 in a match are hidden to protect the match data, so a bot from one match alone is mostly like any player of that agent.
 
-**Ask Boo about the plan:** a player can ask "who trades me?", "where do I smoke?", "what if it does not come?", "who has the operator?", "what do I do on defence?", "where do they plant?" or "they rush B, what do I do?". The answers come from the match plan and the counts.
+**Ask Boo about the plan:** a player can ask "who trades me?", "where do I smoke?", "what if it does not come?", "who has the operator?", "what do I do on defence?", "where do they plant?", "who goes in first?", "what if they stack A?" or "they rush B, what do I do?". A rush answer depends on the site and on where the plan has that player. The answers come from the match plan and the counts.
 
 **My page:** a Cloud9 GC player picks their name and sees their job, who to watch, what opponents can read about them and one thing to practise.
 

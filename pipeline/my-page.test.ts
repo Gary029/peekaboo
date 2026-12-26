@@ -35,7 +35,7 @@ test('every player gets one job, at most two own habits and one thing to practis
       assert.equal(!!x.watch, o.calls.length > 0);
       if (x.watch) {
         assert.equal(x.watch.title, o.calls[x.watch.call - 1].title);
-        assert.match(x.job.text, new RegExp(`call ${x.watch.call}\\b`));
+        assert.match(x.job.text, new RegExp(`call ${x.watch.call}\\b`, 'i'));
         assert.ok(x.watch.proof.endsWith(o.calls[x.watch.call - 1].habit));
       }
     }

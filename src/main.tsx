@@ -13,6 +13,7 @@ import { MyPageView } from './MyPage';
 import { MapView } from './MapView';
 import { Mascot, type Kind } from './Mascot';
 import { PeView } from './Pe';
+import { firstOf, spendingAnswer } from './so-what.ts';
 import { PlanView, type Check } from './Plan';
 import type { SpendingData } from '../pipeline/spending.ts';
 import { SpikeView } from './Spike';
@@ -36,6 +37,8 @@ const get = (name: string) => fetch(`${import.meta.env.BASE_URL}results/${name}.
   : Promise.reject(new Error(`${r.status}`))));
 const STORE = 'peekaboo.rounds';
 const SCREENS = ['pe', 'plan', 'boo', 'live', 'pistol', 'spike', 'bots', 'map', 'me', 'add'] as const;
+/** Useful, but not part of the way from a habit to a practised answer. */
+const MORE: string[] = ['pistol', 'spike', 'bots', 'add'];
 /** Maps in the data that were out of the pool on 25 December 2026 (patch 13.08 and later). Change this with each new act. */
 const OUT = new Set(['split', 'pearl']);
 type Screen = (typeof SCREENS)[number];
@@ -212,13 +215,13 @@ function Game({
   }, []);
   // Pe calls out the opponent's clearest habit, more often when it comes back more often.
   const loud = useMemo(() => {
-    const h = [...findHabits(data, match.team, match.map)].sort((a, b) => b.gap - a.gap)[0],
-      p = usual[`${match.team}|${match.map}`]?.people[0];
+    const { h, p } = firstOf(findHabits(data, match.team, match.map), usual[`${match.team}|${match.map}`]?.people ?? [], lookBack?.last);
     return h && (!p || h.gap >= p.gap) ? { share: h.n / h.rounds, says: data.maps[match.map].places[h.place].name } : p
       ? { share: p.n / p.rounds, says: p.kind === 'stand' ? p.what : data.players[p.player] ?? '' }
       : null;
-  }, [data, usual, match]);
+  }, [data, usual, match, lookBack]);
   const value = { boo, pe: loud ? Math.round(100 * loud.share) : 20, eka };
+  const played = (m: string) => data.rounds[`${match.team}|${m}|attack`]?.[0] || data.rounds[`${match.team}|${m}|defend`]?.[0];
   const teams = Object.entries(data.teams).filter(([id]) => id !== CLOUD9_GC).sort((a, b) => a[1].localeCompare(b[1])),
     maps = Object.entries(data.maps).filter(([m]) => !m.includes('-before-'));
   return <>
@@ -229,7 +232,7 @@ function Game({
         value={id}>{n}</option>)}</select></label>
       <label><span>Map</span><select value={match.map}
         onChange={(e) => choose({ ...match, map: e.target.value })}>{maps.map(([m, v]) => <option key={m}
-        value={m}>{v.name}</option>)}</select></label>
+        value={m}>{v.name}{played(m) ? '' : ' (no rounds yet)'}</option>)}</select></label>
     </div>
     {OUT.has(match.map) && <p className="small pool">{data.maps[match.map].name} was not in the competitive map pool in
       December 2026. Its habits are still useful if it comes back.</p>}
@@ -266,6 +269,13 @@ function Game({
         aria-current={screen === 'live' ? 'page' : undefined}
         onClick={() => go('live')}>Talk to Boo
       </button>
+      <button type="button"
+        className="tomap"
+        aria-current={screen === 'map' ? 'page' : undefined}
+        onClick={openMap}>Open the map
+      </button>
+      <details className="tools" open={MORE.includes(screen) || undefined}><summary className="tomap">More tools</summary>
+        <div>
       {pistol && <button type="button"
         className="tomap"
         aria-current={screen === 'pistol' ? 'page' : undefined}
@@ -281,14 +291,10 @@ function Game({
       </button>
       <button type="button"
         className="tomap"
-        aria-current={screen === 'map' ? 'page' : undefined}
-        onClick={openMap}>Open the map
-      </button>
-      <button type="button"
-        className="tomap"
         aria-current={screen === 'add' ? 'page' : undefined}
         onClick={() => go('add')}>Add your matches
       </button>
+        </div></details>
     </div>
     <div className="stage" ref={stage}>
       <div hidden={screen !== 'me'}><MyPageView data={data}
@@ -312,6 +318,8 @@ function Game({
         onPractise={put}
         onScore={setBoo} /></div>
       <div hidden={screen !== 'pe'}><PeView onMe={() => jump('me')}
+        onPlan={() => jump('plan')}
+        live={live}
         standing={standing}
         styles={styles}
         stylesCheck={stylesCheck}
@@ -326,6 +334,9 @@ function Game({
         onShow={show}
         onCard={put} /></div>
       <div hidden={screen !== 'plan'}><PlanView onOrders={setOrders}
+        onPages={() => jump('me')}
+        spike={spike}
+        money={spendingAnswer(spending, match.team, match.map, data.teams[match.team])}
         live={live}
         out={OUT}
         onTrain={() => {

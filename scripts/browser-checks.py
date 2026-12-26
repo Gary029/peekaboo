@@ -1,4 +1,5 @@
-"""Runs every browser check, three at a time, on its own copy of the app. Usage: python scripts/browser-checks.py [width, normally 1280]"""
+"""Runs every browser check, five at a time, on its own copy of the app.
+Usage: python scripts/browser-checks.py [width, normally 1280] [part of a name ...]"""
 import pathlib
 import socket
 import subprocess
@@ -6,8 +7,13 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+sys.stdout.reconfigure(encoding='utf-8', errors='replace')
 ROOT, PORT = pathlib.Path(__file__).resolve().parent.parent, 5180
 WIDTH = sys.argv[1] if len(sys.argv) > 1 else '1280'
+
+
+ONLY = sys.argv[2:]
+SLOW = ('my-page', 'live', 'voice', 'slices', 'own-rounds')  # these start first, so that nothing waits for them at the end
 
 
 def is_open():
@@ -37,8 +43,9 @@ try:
         time.sleep(0.5)
     else:
         sys.exit('The app did not start.')
-    with ThreadPoolExecutor(3) as pool:
-        results = list(pool.map(run, sorted((ROOT / 'scripts').glob('*-browser-check.py'))))
+    with ThreadPoolExecutor(5) as pool:
+        found = [f for f in sorted((ROOT / 'scripts').glob('*-browser-check.py')) if not ONLY or any(n in f.name for n in ONLY)]
+        results = list(pool.map(run, sorted(found, key=lambda f: not f.name.startswith(SLOW))))
 finally:
     app.terminate()
     app.wait()
