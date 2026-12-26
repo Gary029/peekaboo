@@ -1,5 +1,6 @@
 // A coach's own rounds from a spreadsheet, turned into the same counts as the match data. Nothing leaves the browser.
 import { STEP, STEPS, toLog, type BotMatch, type BotTeam, type Use, type Walk } from './bots.ts';
+import { AGENTS } from './agent-types.ts';
 import type { MapData } from './data.ts';
 
 export const COLUMNS = [
@@ -128,6 +129,10 @@ export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTea
       game = [team, map, r.date, id(r.against), player].join('|'),
       key = [team, map, side, r.date, id(r.against), r.round, player].join('|');
     names.set(id(r.player), player);
+    // An agent we do not know may be new, but one letter off is a typing mistake.
+    const meant = !AGENTS.includes(agent) && AGENTS.find((a) => distance(a, agent) <= (a.length > 4 ? 2 : 1)
+      || [...a].sort().join() === [...agent].sort().join());
+    if (meant) throw new RowError(`${at}the agent "${r.agent}" is close to "${meant}". Check the spelling.`);
     if ((agentOf.get(game) ?? agent)
       !== agent) throw new RowError(`${at}${r.player} has two agents in one match. If these are two matches on one day, write "${r.against} 2" as the other team in the second one.`);
     agentOf.set(game, agent);

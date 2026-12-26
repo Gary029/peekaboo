@@ -13,7 +13,7 @@ The short version is in the [README](../README.md). How the numbers are made is 
 
 ## The other tools
 
-A map view, in 2D or 3D with measured ground height, shows where abilities and the Operator are used. Filter it by side, player, agent, ability, patch or the exact five agents.
+A map view, in 2D or 3D with measured ground height, shows where abilities and the Operator are used. The Operator view also lists who holds it, on which agent, how often in each part of the round, and where they were first seen. Filter it by side, player, agent, ability, patch or the exact five agents.
 
 **Talk to Boo:** say what you see ("two abilities near A, 30 seconds in") and Boo answers aloud with what usually followed in past rounds, or says that it is still open. *Watch a match* mode is for watching the opponent's other matches or a recording. Riot's event rules do not allow devices like this in the match area. *Training* mode reads a script of the opponent's round to the teammates who copy them, ten tries, with each ability about as often as in real rounds. Our own players have their side too: they choose their name, hear their job from the match plan, ask questions ("what if I see the Alarmbot?") and say after each try if they did it. 
 

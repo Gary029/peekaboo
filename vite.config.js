@@ -12,8 +12,8 @@ const localEvidence = (mode) => ({
       ?? '../stl-hackathon-2026-grid-starter', '../derived')), 'evidence.json');
     server.middlewares.use('/evidence.json', (_, res) => {
       if (!existsSync(file)) {
-        res.statusCode = 404;
-        res.end();
+        res.setHeader('content-type', 'application/json');
+        res.end('null');
         return;
       }
       res.setHeader('content-type', 'application/json');
@@ -22,8 +22,10 @@ const localEvidence = (mode) => ({
   },
 });
 // Relative paths, so the site also works from a GitHub Pages sub-folder.
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, command }) => ({
   base: './',
+  // The page asks for the trained model only when it can be there.
+  define: { 'import.meta.env.VITE_HAS_MODEL': JSON.stringify(command === 'serve' || process.env.MODEL === 'on') },
   server: { proxy: { '/api/ask': 'http://127.0.0.1:8787' } },
   plugins: [react(), localEvidence(mode)]
 }));

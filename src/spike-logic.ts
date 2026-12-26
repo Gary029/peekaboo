@@ -8,11 +8,11 @@ export type Goal = 'retake' | 'hold';
 export const ENOUGH = 15;
 export type Step = { diff: number; label: string; wins: number; rounds: number };
 const WORDS: Record<number, string> = {
-  [-2]: '2 or more fewer',
+  [-2]: '2+ fewer',
   [-1]: '1 fewer',
   0: 'Even',
   1: '1 more',
-  2: '2 or more more'
+  2: '2+ more'
 };
 
 /** Rounds won by the defenders (retake) or attackers (hold), by how many more players they had when the spike went down. */

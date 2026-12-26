@@ -11,6 +11,7 @@ Peekaboo is a VALORANT scouting app: a React and three.js website (`src/`), scri
 | Test one file | `node --test pipeline/site-model.test.ts` |
 | Test the server | In `server/`: `npm install`, `npm run check`, `npm test`. Needs the [local database](server/README.md). Without it, run `node --test test/rounds.test.ts` |
 | Check the screens | `python scripts/browser-checks.py`, then again with `375` for a phone. Needs Python with Playwright |
+| Test the whole app like a user | `python scripts/e2e-check.py all <folder>`: 182 checks in about a minute. Needs the app on 5180 and the plan server on 8787 with a test database, never the real one |
 | Look for match data | `npm run check:data` |
 
 One browser check alone: start `npm run dev -- --port 5180`, then `python scripts/live-browser-check.py 1280` (and `375`). Make sure port 5180 serves your copy, not another one.

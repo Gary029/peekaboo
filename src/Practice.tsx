@@ -794,7 +794,8 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
             onReset={() => setPicks({})} />
         </>}
 
-        <Ask spec={spec}
+        <Ask active={active}
+          spec={spec}
           own={[...theirM.on, ...(who === 'bots' ? ourM.on : [])].some((m) => m.id.startsWith('own|'))} />
         {many && <div className="many" role="status">
           <h3>In {MANY} bot rounds</h3>

@@ -87,8 +87,8 @@ export function BooView({ data, watch, surprises, gearCheck, match, onShow, onPr
   return (
     <section id="boo" className="boo-view" aria-labelledby="boo-title">
       <h2 id="boo-title">Spot it</h2>
-      <p>Pe knows the usual plan. These are the rounds where one player broke it. Unusual does not mean good: watch the
-        round, then decide. Each player has at most three here, so you see more than one of them.</p>
+      <p>Boo spots the rounds where one player broke their usual plan. Unusual does not mean good: watch the round, then
+        decide. Each player has at most three here, so you see more than one of them.</p>
       <div className="modes" role="group" aria-label="Surprise type">{groups.map((g) => <button key={g}
         type="button"
         className={active === g ? 'selected' : ''}

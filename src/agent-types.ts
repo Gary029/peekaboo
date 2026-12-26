@@ -8,6 +8,7 @@ const OF: Record<AgentType, string> = {
   Sentinel: 'chamber cypher deadlock killjoy sage veto vyse',
 };
 const byAgent = new Map(TYPES.flatMap((t) => OF[t].split(' ').map((a) => [a, t] as const)));
+export const AGENTS = [...byAgent.keys()];
 /** Null for an agent this list does not know yet. */
 export const typeOf = (agent: string): AgentType | null => byAgent.get(agent) ?? null;
 

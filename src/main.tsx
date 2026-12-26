@@ -46,7 +46,7 @@ const SCOUTS: { kind: Kind; name: string; verb: string; text: string; to: Screen
 ];
 const asked = (): Screen => {
   const h = location.hash.slice(1) as Screen;
-  return new URLSearchParams(location.search).has('plan') ? 'plan' : SCREENS.includes(h) ? h : 'pe';
+  return SCREENS.includes(h) ? h : new URLSearchParams(location.search).has('plan') ? 'plan' : 'pe';
 };
 
 /** Everything about one match-up. All screens stay loaded, so nothing typed is lost when you switch. */
@@ -176,7 +176,8 @@ function Game({
   const go = (to: Screen) => {
     setScreen(to);
     setChose(true);
-    history.replaceState(null, '', `${location.pathname}${location.search}#${to}`);
+    // A new screen is a new step, so the browser's back button returns to the last one.
+    if (to !== screen) history.pushState(null, '', `${location.pathname}${location.search}#${to}`);
     const kind = SCOUTS.find((s) => s.to === to)?.kind;
     if (kind) setCheer((c) => ({ ...c, [kind]: c[kind] + 1 }));
   };
@@ -206,8 +207,8 @@ function Game({
   };
   useEffect(() => {
     const on = () => setScreen(asked());
-    addEventListener('hashchange', on);
-    return () => removeEventListener('hashchange', on);
+    addEventListener('popstate', on);
+    return () => removeEventListener('popstate', on);
   }, []);
   // Pe calls out the opponent's clearest habit, more often when it comes back more often.
   const loud = useMemo(() => {
@@ -425,7 +426,7 @@ function App() {
   const [spike, setSpike] = useState<SpikeData | null>(null), [standing, setStanding] = useState<PlayerFile | null>(null);
   useEffect(() => {
     // The trained model is not in the public repository, so it can be missing. Boo then uses the counts.
-    fetch(`${import.meta.env.BASE_URL}model/site.json`).then((r) => (r.ok ? r.json() : null)).then(setModel, () => {});
+    if (import.meta.env.VITE_HAS_MODEL) fetch(`${import.meta.env.BASE_URL}model/site.json`).then((r) => (r.ok ? r.json() : null)).then(setModel, () => {});
     get('site-model-check').then(setModelCheck, () => {});
     get('live-check').then(setLiveCheck, () => {});
     get('pistol').then(setPistol, () => {});
@@ -475,7 +476,9 @@ function App() {
           answers={answers}
           answersCheck={answersCheck} />
         : <p className="wait">{error
-          ? `The results could not be loaded (${error}). On your own computer, run npm run export:map, export:watch and export:usual first.`
+          ? `The results could not be loaded. Check your connection and reload the page.${import.meta.env.DEV
+            ? ` (${error}: run npm run export:map, export:watch and export:usual first.)`
+            : ''}`
           : 'Loading results…'}</p>}
       <footer className="legal">
         <p>

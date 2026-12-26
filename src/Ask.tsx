@@ -6,15 +6,17 @@ const URL = `${import.meta.env.BASE_URL}api/ask`,
   IDEAS = ['What happened in this round?', 'Who will we usually meet first?', 'What could we try against this?'];
 
 /** Questions about the round on screen. Hidden when the server has no chat. `own` rounds never leave the browser, so the chat stops for them. */
-export function Ask({ spec, own }: { spec: Spec; own: boolean }) {
+export function Ask({ active, spec, own }: { active: boolean; spec: Spec; own: boolean }) {
   const [on, setOn] = useState(false), [text, setText] = useState(''), [busy, setBusy] = useState(false), [said, setSaid] = useState<{
     q: string;
     a: string;
     round: number
   }[]>([]), [wrong, setWrong] = useState('');
   useEffect(
-    () => { fetch(URL).then((r) => (r.ok ? r.json() : null)).then((s) => setOn(!!s?.on), () => setOn(false)); },
-    []
+    () => {
+      if (active) fetch(URL).then((r) => (r.ok ? r.json() : null)).then((s) => setOn(!!s?.on), () => setOn(false));
+    },
+    [active]
   );
   if (!on) return null;
   const ask = async (q: string) => {

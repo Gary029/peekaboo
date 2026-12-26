@@ -22,7 +22,8 @@ const STORE = 'peekaboo.plans';
 export function list(): Saved[] {
   try {
     const v = JSON.parse(localStorage.getItem(STORE) ?? '[]');
-    return Array.isArray(v) ? v : [];
+    // Damaged entries are left out, so one of them cannot stop the page.
+    return Array.isArray(v) ? v.filter((p) => typeof p?.id === 'string' && Array.isArray(p.cards)) : [];
   } catch { return []; }
 }
 
@@ -103,6 +104,7 @@ export async function open(id: string): Promise<Saved> {
     return { ...only(r), id: r.id, version: r.version, key: here?.key };
   } catch (e) {
     if (here && e instanceof PlanError && e.status === 0) return here;
+    if (e instanceof PlanError && e.status === 404) throw new PlanError(404, 'Plan not found. Check the link');
     throw e;
   }
 }

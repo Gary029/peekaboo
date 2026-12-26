@@ -2,6 +2,7 @@
 import { TYPES, typeOf, type AgentType } from './agent-types.ts';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { day, type MatchUp, type Spot } from './Boo';
+import { holders } from './operator.ts';
 import { SoWhat } from './SoWhat.tsx';
 import { Map3D, ViewSwitch, type View } from './Map3D';
 import { findHabits, nice } from './cards.ts';
@@ -222,6 +223,29 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
   const who = player ? data.players[player] ?? player : agent ? nice(agent) : data.teams[team];
   const what = mode === 'abilities' ? nice(ability) || 'no ability' : `an Operator, ${data.bands[band]}`;
 
+  // The player of the clearest ability habit often never holds the Operator. Then it starts with the whole team.
+  const show = (m: Mode) => {
+    if (m === 'operator' && !published.operator.some((r) => r[3] !== ALL && match(r))) {
+      setPlayer('');
+      setAgent('');
+      setTypeOnly('');
+    }
+    setMode(m);
+  };
+  const held = useMemo(
+    () => mode === 'operator' ? holders(filtered ? counts : published, base, data.bands.length, data.minRounds) : [],
+    [mode, filtered, counts, published, base, data]
+  );
+
+  // The coach's line names the player with the Operator, when one player clearly holds it.
+  const [lead] = held, early = lead?.bands[0];
+  const leader = lead && !player && early.n / lead.rounds >= 0.2
+    ? `${data.players[lead.player] ?? lead.player} is the one to plan for: ${early.n} of ${lead.rounds} rounds on ${nice(
+      lead.agent)} with an Operator in the first 20 seconds${early.at >= 3
+      ? `, most at ${g.places[early.place].name}`
+      : ''}.`
+    : '';
+
   const move = (e: KeyboardEvent<SVGSVGElement>) => {
     const step: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
@@ -294,7 +318,7 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
 
       <div className="modes" role="group" aria-label="What to show">
         {(['abilities', 'operator'] as const).map((m) => (
-          <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{m === 'abilities'
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => show(m)}>{m === 'abilities'
             ? 'Abilities'
             : 'Operator'}</button>
         ))}
@@ -384,10 +408,25 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
         {!filtered && span && <span className="dates"> {day(span.from)} to {day(span.to)}, {patches}.</span>}
       </p>
 
-      {enough && ready && !(filtered && current?.error) && top.length > 0 && <SoWhat coach={`${top[0][1][0] / rounds
+      {mode === 'operator' && ready && !(filtered && current?.error) && (held.length ? <div className="scroll">
+        <table className="spending holders">
+          <caption>Who holds the Operator on {sideName}, and where they were first seen</caption>
+          <thead><tr><th scope="col">Player</th>{data.bands.map((b) => <th key={b} scope="col">{b}</th>)}</tr></thead>
+          <tbody>{held.map((h) => <tr key={`${h.player}|${h.agent}`}>
+            <th scope="row"><button type="button" className="link" onClick={() => {
+              setPlayer(h.player);
+              setAgent(h.agent);
+            }}>{data.players[h.player] ?? h.player}</button> <span>{nice(h.agent)}, {h.rounds} rounds</span></th>
+            {h.bands.map((b, i) => <td key={i}>{b.n
+              ? <><b>{pct(b.n, h.rounds)}</b> <span>{b.n} rounds{b.at >= 3 && `, most at ${g.places[b.place].name} (${b.at})`}</span></>
+              : <span>Never</span>}</td>)}
+          </tr>)}</tbody>
+        </table></div> : <p className="small">Nobody held an Operator in 3 or more rounds here.</p>)}
+
+      {enough && ready && !(filtered && current?.error) && top.length > 0 && <SoWhat coach={`${leader || (top[0][1][0] / rounds
       >= 0.3
         ? `${g.places[top[0][0]].name} is the place to plan for: ${top[0][1][0]} of ${rounds} rounds.`
-        : `No single place stands out. The most common is ${g.places[top[0][0]].name}, in only ${top[0][1][0]} of ${rounds} rounds.`} ${team
+        : `No single place stands out. The most common is ${g.places[top[0][0]].name}, in only ${top[0][1][0]} of ${rounds} rounds.`)} ${team
       === CLOUD9_GC ? 'An opponent can see this too.' : 'Check it before you commit.'}`} />}
 
       <div className="mapwrap">
