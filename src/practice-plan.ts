@@ -85,13 +85,13 @@ const scrim = (map: string, again: boolean): Block[] => [
   },
 ];
 
-/** Hours of one hour each: prepare a map, then play it, then the next map. */
+/** Hours of one hour each: prepare the map that is open, then play it, then the maps they played most. */
 export function practicePlan(hours: number, maps: MapOrder[], map: string, calls: number): {
   hour: number;
   blocks: Block[]
 }[] {
-  const names = (maps.some((m) => !m.out) ? maps.filter((m) => !m.out) : maps).slice(0, 3).map((m) => m.name),
-    here = maps.find((m) => m.map === map)?.name;
+  const open = maps.find((m) => m.map === map), pool = maps.filter((m) => m !== open && (!m.out || maps.every((x) => x.out))),
+    names = [...(open ? [open] : []), ...pool].slice(0, 3).map((m) => m.name), here = open?.name;
   // The number of calls is only known for the map that is open.
   const steps: Block[][] = names.flatMap((n) => [prep(n, n === here ? calls : 0), scrim(n, false)]);
   for (let i = 0; names.length && steps.length < hours; i++) steps.push(scrim(names[i % names.length], true));

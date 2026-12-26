@@ -1,6 +1,7 @@
 // Part of training: one player hears their job and says if it worked.
 import { useEffect, useRef, useState } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
+import type { SpikeData } from '../pipeline/spike-types.ts';
 import { nice } from './cards.ts';
 import type { MapData } from './data.ts';
 import { Mic } from './Mic.tsx';
@@ -17,11 +18,12 @@ const read = (k: string): Record<string, boolean[]> => {
 const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* only this visit */ } };
 
 /** Training for one of our players: hear your job, ask a question, and say after each try if you did it. */
-export function PlayerSide({ data, live, orders, on, cheer, say, me, onMe }: {
+export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe }: {
   me: string;
   onMe: (player: string) => void;
   data: MapData;
   live: LiveData;
+  spike: SpikeData | null;
   orders: Orders;
   on: boolean;
   cheer: () => void;
@@ -75,7 +77,7 @@ export function PlayerSide({ data, live, orders, on, cheer, say, me, onMe }: {
   const said = (text: string) => {
     if (isEcho(text, last.current)) return; // Boo heard itself
     setHeard(text);
-    const a = hearPlayer(data, live, orders, text, me);
+    const a = hearPlayer(data, live, orders, text, me, spike);
     if (a.kind === 'answer') {
       talk(a.say);
       cheer();

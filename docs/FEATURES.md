@@ -8,7 +8,7 @@ The short version is in the [README](../README.md). How the numbers are made is 
   and where they use abilities, next to what other teams do. It also shows how the team spends. The same screen shows what Cloud9 GC gives away.
   Each habit also shows the player's last match, so an old habit is easy to spot.
   *Would this have helped?* puts the opponent's latest match next to the habits Peekaboo would have listed the day before, misses included.
-- **Eka** (practise it) writes a match plan: what happened last time, at most three calls, and one job for each Cloud9 GC player. What the opponent does in at least 70% of rounds is planned for from the start; for the rest it is "if we see this, we do that". There is a call for each side when the data has one, and each job says an action and who trades whom. A practice plan says which map to start with, what to practise and when to play a scrim. The coach can change every word and who leads each call.
+- **Eka** (practise it) writes a match plan: what happened last time, at most three calls, and one job for each Cloud9 GC player. What the opponent does in at least 70% of rounds is planned for from the start; for the rest it is "if we see this, we do that". There is a call for each side when the data has one, and each job is two short lines, one for attack and one for defence, with an action and who trades whom. A practice plan starts with the map the coach chose, names the map the opponent plays most, and says what to practise and when to play a scrim. The coach can change every word and who leads each call.
 - **Boo** (spot it) lists opponent rounds where a player broke their own pattern: a rare place, a rare time or a rare gun.
 
 ## The other tools
@@ -17,7 +17,7 @@ A map view, in 2D or 3D with measured ground height, shows where abilities and t
 
 **Talk to Boo:** say what you see ("two abilities near A, 30 seconds in") and Boo answers aloud with what usually followed in past rounds, or says that it is still open. *Watch a match* mode is for watching the opponent's other matches or a recording. Riot's event rules do not allow devices like this in the match area. *Training* mode reads a script of the opponent's round to the teammates who copy them, ten tries, with each ability about as often as in real rounds. Our own players have their side too: they choose their name, hear their job from the match plan, ask questions ("what if I see the Alarmbot?") and say after each try if they did it. 
 
-**How Boo works out the odds:** they come from a small machine-learning model (logistic regression, 14 KB, in the browser). Boo says which signs it leaned on and shows the plain counts beside it. The data licence keeps the trained file out of this repository: `npm run train:site` makes it from the match data, and without it Boo uses the counts.
+**How Boo works out the odds:** they come from a small machine-learning model (logistic regression, 14 KB, in the browser). Boo says which signs it leaned on and shows the plain counts beside it. The data licence keeps the trained file out of this repository: `npm run train:site` makes it from the match data, and without it Boo uses the counts. The odds come from all teams and are the same for every opponent, and the page says so. It shows where this opponent planted beside them. Mixing in the opponent's own rounds did not make Boo right more often ([test](METHOD.md)).
 
 **Playstyle:** a short label for each player and team, such as "First fighter" or "Operator team", next to others on the same agent, map and side. Agents also show their type (Duelist, Initiator, Controller, Sentinel), with the team's usual mix and a type filter on the map.
 
@@ -31,7 +31,7 @@ A map view, in 2D or 3D with measured ground height, shows where abilities and t
 Choose the matches they learn from, change a bot's agent or play style, choose a site they lean to, repeat the same round by its number, and turn on a voice that reads the calls. The voice plays recordings made with Kokoro, an open voice model. It rounds chances to 5%; the page shows the exact number. A call in a coach's own words uses the voice of the device.
 Bots do not shoot and nobody wins. Numbers under 5 in a match are hidden to protect the match data, so a bot from one match alone is mostly like any player of that agent.
 
-**Ask Boo about the plan:** a player can ask "who trades me?", "where do I smoke?", "what if it does not come?", "who has the operator?" or "they rush B, what do I do?". The answers come from the match plan and the counts.
+**Ask Boo about the plan:** a player can ask "who trades me?", "where do I smoke?", "what if it does not come?", "who has the operator?", "what do I do on defence?", "where do they plant?" or "they rush B, what do I do?". The answers come from the match plan and the counts.
 
 **My page:** a Cloud9 GC player picks their name and sees their job, who to watch, what opponents can read about them and one thing to practise.
 

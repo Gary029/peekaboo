@@ -1,5 +1,5 @@
 // Turns what a coach says into the state of the round. Simple rules in this browser: nothing is guessed, and the page shows what was understood.
-import type { MapData } from './data.ts';
+import { CLOUD9_GC, type MapData } from './data.ts';
 import { fresh, lettersFor, putAt, type Now } from './live-logic.ts';
 import { STAND_FOR } from './site-model.ts';
 
@@ -7,11 +7,22 @@ const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 
   TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 /** Spoken words that sound like the letters of the sites. */
 const SOUND: Record<string, string> = { a: 'a|ay|eh', b: 'b|be|bee', c: 'c|see|sea' };
-const THINGS = 'abilit(?:y|ies)|util(?:ity|ities)?|smokes?|flash(?:es)?|walls?|traps?|drones?|darts?|mollys?|mollies|turrets?|alarm ?bots?|recons?|stuns?|cameras?|cages?|haunts?|prowlers?|screens?|clouds?|grenades?|nades?';
+const THINGS = 'abilit(?:y|ies)|util(?:ity|ities)?|smokes?|flash(?:es)?|walls?|traps?|drones?|darts?|mollys?|mollies|turrets?|alarm ?bots?|recons?|stuns?|cameras?|cages?|haunts?|prowlers?|screens?|clouds?|grenades?|nades?|ults?|ultimates?|casts?';
+/** The site a word stands for. "a", "be" and "see" are also small words, so on their own they must end the thought. */
+const END = '(?= *$| ;| (?:now|site|with|and|(?:main|long|short|lobby|link)(?! (?:time|break|while|way))|we|they|what|so|but|at|again|already|fast|\\d))',
+  site = (l: string) => {
+    const k = l.toLowerCase(), words = (SOUND[k] ?? k).split('|').filter((w) => w !== k || k === 'a');
+    return `(?:${k === 'a' ? '' : `${k}\\b|`}(?:${words.join('|') || k})${END})`;
+  };
+/** What people do with an ability, as a verb: "they smoked A". */
+const USED = '(?:smok|flash|wall|stunn|molli|dart|dron|scann|recon|nad|ult)(?:ed|ing|es)';
+/** "They rush B" gives no number. A rush is a group, so this many are counted, and the page says so. */
+const GROUP = 3;
 /** A round lasts 100 seconds before the plant. */
 const LENGTH = 100;
 const plain = (s: string) => {
-  let t = ` ${s.toLowerCase().replace(/[’']re\b/g, ' are').replace(/[’']s\b/g, '').replace(
+  let t = ` ${s.toLowerCase().replace(/[’']re\b/g, ' are').replace(/[’']ve\b/g, ' have').replace(/[’']m\b/g, ' am')
+    .replace(/n[’']t\b/g, ' not').replace(/\b(have|has|did|is|are|do|does)nt\b/g, '$1 not').replace(/[’']s\b/g, '').replace(
     /[.,!?;]/g,
     ' '
   ).replace(/-/g, ' ')} `;
@@ -26,7 +37,12 @@ const plain = (s: string) => {
 };
 
 /** `heard` is shown to the coach. `ask` is true when they want an answer now. */
-export type Heard = { now: Now; heard: string[]; ask: boolean };
+export type Heard = {
+  now: Now;
+  heard: string[];
+  ask: boolean;
+  /** A question about a moment that is not there yet, such as "after the plant". Only the answer uses it. */ about?: Now
+};
 
 export function hear(d: MapData, map: string, before: Now, said: string): Heard {
   let t = plain(said),
@@ -62,6 +78,23 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
       theirs = t.match(/\b(?:they (?:just )?lost|we (?:just )?(?:got|killed)) ([1-4])\b/);
     if (ours) less('us', +ours[1]);
     if (theirs) less('them', +theirs[1]);
+    // "They have four left", "three left on their side".
+    const side = '(?: on (?:their|our) side)?(?! (?:on|at|near|in|to)\\b)',
+      still = (who: string) => t.match(new RegExp(`\\b${who} (?:only |still )?(?:have |are |got )?(?:only |still )?([1-5]) (?:players? )?(?:left|alive)\\b${side}`)),
+      them = still('they') ?? t.match(/\b([1-5]) (?:of them (?:are |is )?)(?:left|alive)\b(?! (?:on|at|near|in|to)\b)/)
+        ?? t.match(/\b([1-5]) (?:left|alive) on their side\b/),
+      us = still('we') ?? t.match(/\b([1-5]) of us (?:are |is )?(?:left|alive)\b/) ?? t.match(/\b([1-5]) (?:left|alive) on our side\b/);
+    if (them) now.them = +them[1];
+    if (us) now.us = +us[1];
+    // "We lost gia", "I am dead", "melya is down".
+    if (!ours && !theirs) for (const [team, five] of Object.entries(d.lineup)) for (const p of five) {
+      const name = (d.players[p] ?? p).toLowerCase();
+      if (new RegExp(`\\b(?:lost|killed|got) ${name}\\b|\\b${name} (?:is |has |got )?(?:dead|down|died|killed)\\b`).test(t)) {
+        less(team === CLOUD9_GC ? 'us' : 'them', 1);
+        t = t.replace(name, ' ');
+      }
+    }
+    if (/\bi (?:am|just|have)? ?(?:dead|died)\b/.test(t)) less('us', 1);
   }
   const lost = { ours: Math.max(0, before.us - now.us), theirs: Math.max(0, before.them - now.them) };
   if (now.us !== before.us || now.them !== before.them || alive) heard.push(`${now.us} of us, ${now.them} of them`);
@@ -77,6 +110,33 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     t = t.replace(left[0], ' ');
   }
 
+  // The names of abilities, and abilities as verbs: "viper's toxic screen on A", "they smoked A".
+  const abilities = [...new Set(d.abilities.map((a) => a[5].replaceAll('-', ' ').replaceAll("'s", '')))].sort((a, b) => b.length - a.length);
+  t = t.replace(new RegExp(`\\b(?:${abilities.join('|')}|fade eye)\\b`, 'g'), 'cast')
+    .replace(new RegExp(`\\b${USED}\\b(?: (?:off|out|up))?(?: (?:on|at|near))? `, 'g'), 'a smoke on ');
+
+  // The spike. "Not planted" is not a plant, and "where do they plant?" is a question.
+  const spots = letters.map((l) => [l, site(l)] as const),
+    where = '(?: (?:it|the|spike|bomb|is|down|on|at|in|near|by|to))*',
+    spikeAt = () => spots.find(([l, s]) => new RegExp(`\\b(?:plant(?:ed|ing|s)?|spike|bomb|stuck)${where} ${s}`).test(t)
+      || new RegExp(l === 'A' ? '^ a plant' : `\\b${l.toLowerCase()} plant`).test(t))?.[0] ?? null,
+    noPlant = /\b(?:no|not|never)(?: (?:yet|been|it|the|spike|bomb|a|have))* plant|\b(?:spike|bomb)(?: is)? not\b/.test(t),
+    later = /\b(?:after|when|once|if)\b[^;]*\bplant|\bretake/.test(t),
+    asks = later || /\b(?:where|which|what site|what)\b.*\bplant/.test(t),
+    planted = !noPlant && !asks && (/\bplant(?:ed|ing|s)?\b/.test(t) || /\bstuck (?:it|the spike|the bomb)\b/.test(t)
+      || (/\b(?:spike|bomb)\b/.test(t) && /\bdown\b/.test(t)));
+  if (noPlant) {
+    now.plant = null;
+    heard.push('No plant yet');
+    return { now, heard, ask: true };
+  }
+  if (later) return { now, heard: [...heard, 'Asking about after the plant'], ask: true, about: { ...now, plant: spikeAt() ?? '?' } };
+  const downAt = planted ? spikeAt() : null, planter = planted && /\bwe (?:have |just )*plant/.test(t) ? 'defend'
+    : planted && /\bthey (?:have |just )*plant/.test(t) ? 'attack' : now.side;
+  if (planter !== now.side) {
+    now.side = planter;
+    heard.push(planter === 'attack' ? 'They attack' : 'They defend');
+  }
   // Where they stand gets old fast, so it is dropped when the clock moved on.
   if (now.t !== null && now.stoodAt !== null && now.t - now.stoodAt > STAND_FOR) {
     now.stand = {};
@@ -106,6 +166,20 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     const fake = t.match(new RegExp(`\\bfaked? (?:at |on )?(${any})(?! (?:\\w+ )?(?:${THINGS})\\b)\\b.*?\\b(?:went|go|going|now|rotated|moved)(?: to| at)? (${any})\\b`));
     if (fake && fake[1] !== fake[2]) t = t.replace(fake[0], ` nobody at ${fake[1]} ; ${now.stand[of(fake[1])]
     || Math.min(3, now.them)} at ${fake[2]} `);
+    if (!/^ (?:are|is|do|will|should|where|what|which)\b/.test(t) && !/\b(?:we|us|our|i)\b/.test(t) && !planted) {
+      const [n, all] = ['(?:all [1-5]|all|every(?:one|body)|a couple|[1-5])', letters.map(site).join('|')],
+        go = '(?:rush|hitt?|push|execut|exec|tak|rotat|swing|splitt?|explod|committ?|head|mov|go|runn?|flood|com)(?:e|es|s|ing|ed)?|went|fast',
+        most = () => String(Math.min(GROUP, now.them)), count = (x: string | undefined) => {
+          if (!x) heard.push(`No number, so I count ${most()}`);
+          return x ?? most();
+        };
+      t = t.replace(new RegExp(`\\bfak(?:e|es|ing) (?:at |on )?(${all})`), 'nobody at $1')
+        .replace(new RegExp(`(?:\\b(${n}) (?:of them |players? )?(?:are |is )?)?\\b(?:${go})(?: (?:fast|now|back|straight|over|out|up|in))*(?: (?:to|on|onto|into|at|the|towards?))* (${all})`),
+          (_, x, l) => ` ${count(x)} at ${l}`)
+        .replace(new RegExp(`(?:^ a|\\b([bc])) (?:rush|split|hit|exec(?:ute)?|push|take|fast)\\b(?! (?:on|at|to))`),
+          (_, l) => ` ${count(undefined)} at ${l ?? 'a'}`)
+        .replace(new RegExp(`\\b(${n})(?: (?:are|is))? (${all})(?: site)? $`), '$1 at $2 ');
+    }
     const spots = [
       ...names.map((x) => ({
         letter: letters.find((y) => x.p.name.startsWith(`${y} `)) ?? null,
@@ -154,7 +228,7 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
   }
   // "a" is also a small word, so on its own it needs "near", "on", "at" or "to" before it, and no thing after it.
   if (place === null) for (const l of letters) {
-    const m = t.match(new RegExp(`\\b(?:near|on|at|to|towards?|into|in|going|down|planted|around|rushing) (?:${SOUND[l.toLowerCase()]
+    const m = t.match(new RegExp(`\\b(?:near|on|at|to|towards?|into|in|going|down|around|rushing) (?:${SOUND[l.toLowerCase()]
     ?? l.toLowerCase()})(?! (?:\\w+ )?(?:${THINGS})\\b)\\b`));
     if (m) {
       letter = l;
@@ -162,13 +236,10 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
       break;
     }
   }
-  if (/\b(spike|bomb)( is| s)?( down| planted)|\bplanted\b|\bthey plant/.test(t) || (/\b(spike|bomb)\b/.test(t)
-    && /\b(down|planted)\b/.test(plain(said)))) {
-    now.plant = letter ?? now.plant ?? letters[0];
-    if (letter) heard.push(`Spike down at ${letter}`); else {
-      now.plant = before.plant ?? '?';
-      heard.push('Spike down');
-    }
+  if (planted) {
+    const at = downAt ?? letter;
+    now.plant = at ?? before.plant ?? '?';
+    heard.push(at ? `Spike down at ${at}` : 'Spike down');
     return { now, heard, ask: true };
   }
   // "We lost one at A": the place of a kill is a sign too. "Garage" is between sites, so it is not counted.
@@ -194,6 +265,8 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
       /[’']/g,
       ''
     ))) heard.push('You said "no", so I did not count it');
+    else if (things.length && now.side === 'attack' && /\b(?:our|my|we(?! (?:see|saw|hear|heard|spotted|think|have seen)\b))\b/.test(t)) heard.push(
+      'I count only their abilities, not ours');
     else if (things.length && letter && now.side === 'attack') {
       const more = /\b(another|more|also|again)\b/.test(t),
         n = things.reduce((s, m) => s + (m[1] && /^\d+$/.test(m[1]) ? +m[1] : m[1] === 'a couple of' ? 2 : 1), 0),
@@ -217,6 +290,7 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     now.place = null;
     now.site = null;
   }
-  const ask = /\b(what|where|which|who|next|likely|expect|should)\b/.test(t);
+  if (!heard.length && /\b(?:nothing|quiet|slow|no info)\b/.test(t)) heard.push('Nothing new');
+  const ask = /\b(what|where|which|who|how|next|likely|expect|should)\b/.test(t);
   return { now, heard, ask: ask || heard.length > 0 };
 }

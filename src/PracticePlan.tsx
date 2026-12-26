@@ -10,7 +10,8 @@ export function PracticePlanView({ hours, onHours, maps, map, calls, onTrain, on
   onTrain: (map: string) => void;
   onPlan: (map: string) => void
 }) {
-  const plan = practicePlan(hours, maps, map, calls), games = scrims(plan), first = maps.find((m) => !m.out) ?? maps[0];
+  const plan = practicePlan(hours, maps, map, calls), games = scrims(plan), most = maps.find((m) => !m.out) ?? maps[0],
+    first = maps.find((m) => m.map === map) ?? most;
   return <div className="practice"><h3 className="part">Practice plan</h3>
     <label className="hours">Practice hours before the match<select value={hours}
       onChange={(e) => onHours(Number(e.target.value))}>{HOURS.map((h) => <option key={h} value={h}>{h} {h === 1
@@ -22,12 +23,12 @@ export function PracticePlanView({ hours, onHours, maps, map, calls, onTrain, on
         : 'There is no time for a scrim, so practise the calls well.'} They played these maps
         most: {maps.filter((m) => !m.out).map((m) => `${m.name} (${m.games} ${m.games === 1 ? 'game' : 'games'})`).join(
           ', ') || maps.map((m) => m.name).join(', ')}.</p>
-      {first.map !== map && <p>The calls above are for {maps.find((m) => m.map === map)?.name ?? 'another map'}. <button
+      {most.map !== first.map && <p>This plan starts with the map you chose. They played {most.name} more. <button
         type="button"
         className="link"
-        onClick={() => onPlan(first.map)}>Open the match plan for {first.name}</button></p>}
+        onClick={() => onPlan(most.map)}>Open the match plan for {most.name}</button></p>}
       {maps.some((m) => m.map === map && m.out) && <p className="small">{maps.find((m) => m.map === map)!.name} was not
-        in the map pool in December 2026, so it is not in this plan.</p>}
+        in the map pool in December 2026. Check that it can still come up.</p>}
       <ol className="hoursplan">{plan.map((h) => <li key={h.hour}><h4>Hour {h.hour}</h4>
         <ul>{h.blocks.map((b, i) => <li key={i} className={b.kind}><span className="min">{b.minutes} min</span>
           <div><b>{b.what}</b><p>{b.how}</p><p className="done">Done when: {b.done}</p>{b.kind === 'run' && h.hour === 1

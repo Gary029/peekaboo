@@ -60,6 +60,13 @@ export function HowAi({ model, crowd, check, chat }: {
                 crowd.right)}, in rounds with a plant.`}</dd>
           </div>}</>}
       <div>
+        <dt>Why the odds are the same for every opponent</dt>
+        <dd>They come from all teams together. We tested adding each opponent's own rounds, and Boo was not right more
+          often: one team has too few rounds. So Boo shows where this opponent planted beside the odds, and tells you
+          which of their abilities to watch for.
+        </dd>
+      </div>
+      <div>
         <dt>What it cannot know</dt>
         <dd>It does not see the game or read minds. It knows only what you say, and a team can fake.{model
           && ' The test has only rounds with a plant, and a match that is already in our data is not a fair test.'}</dd>

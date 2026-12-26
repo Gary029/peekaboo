@@ -258,7 +258,7 @@ export function PlanView({
     return { ...j, text: own ? own.detail : j.text, edited: !!own };
   });
   // Boo reads the same calls and jobs to our players, with the coach's own words.
-  const orders = JSON.stringify({ team, map, calls, jobs, proofs: calls.map(evidence), people });
+  const orders = JSON.stringify({ team, map, calls, jobs, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites });
   useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
   const setJob = (player: string, text: string | null) => {
     setSay('');
@@ -471,7 +471,7 @@ export function PlanView({
       )}.</p>
         {sheet === 'players' && jobs.map((j) => <section key={j.player}><h2>{j.name}{j.agent
           ? `, ${j.agent[0].toUpperCase()}${j.agent.slice(1)}`
-          : ''}</h2><p>{j.text}</p></section>)}
+          : ''}</h2><p className="pre">{j.text}</p>{j.tell && <p className="proofline">{j.tell}</p>}</section>)}
         {sheet === 'drill' && <>{schedule.map((h) => <section key={h.hour}><h2>Hour {h.hour}</h2>{h.blocks.map((b, i) =>
           <p key={i}>☐ <b>{b.minutes} min: {b.what}.</b> {b.how} Done when: {b.done}</p>)}</section>)}
           {drill.title.trim() && <section><h2>Extra drill: {drill.title}</h2><p>{drill.detail}</p></section>}

@@ -1,4 +1,4 @@
-// Eka's match plan: what happened last time, at most three calls, and one job for each of our players.
+// Eka's match plan: what happened last time, at most three calls, and one short job for each side for each of our players.
 // Everything about the opponent is a count. What we do about it is our own suggestion, and the coach can change every word.
 import type { LiveData, Meeting, Move } from '../pipeline/live.ts';
 import { typeOf, type AgentType } from './agent-types.ts';
@@ -279,22 +279,16 @@ export type Job = {
   agent: string | null;
   text: string;
   why: string;
+  /** What others can read about them. Not part of the job, so the job stays short. */ tell: string;
   /** The call they lead or back up, from 0. */ call: number | null
 };
 
-/** The first sentences of a call, as many as fit in one job. */
-const short = (text: string, max = 150) => {
-  let out = '';
-  for (const s of text.split(/(?<=[.!?]) +/)) {
-    if (out && out.length + s.length > max) break;
-    out += `${out ? ' ' : ''}${s}`;
-  }
-  return out;
-};
-
-const smokeWay = (d: MapData, map: string, p: Ours, when = '') => {
-  const x = tool(d, map, p, ['smoke', 'wall']);
-  return x ? `Smoke the way in with ${x}${when}.` : '';
+/** The one thing to do in a call. "Expect it in most rounds" explains the call, so it is not part of the job. */
+const action = (text: string) => {
+  const all = text.split(/(?<=[.!?]) +/).filter(Boolean),
+    does = all.find((s) => /^(?:Use|Try|Check|Break|Choose) /.test(s) && !/^Choose the site/.test(s))
+      ?? all.find((s) => !s.startsWith(EXPECT) && !/^(?:When you see it|Change between|Nobody moves)/.test(s)) ?? all[0] ?? '';
+  return does && does[0].toLowerCase() + does.slice(1);
 };
 
 /** What a player does while somebody else leads: what their agent is made for, with an ability they really use here. */
@@ -303,63 +297,61 @@ function help(d: MapData, map: string, p: Ours, lead: string, weAttack: boolean)
   const x = p.type === 'Initiator'
     ? our('scout', 'flash')
     : p.type === 'Controller' ? our('smoke', 'wall') : p.type === 'Sentinel' ? our('trap', 'scout') : null;
-  if (!x) return weAttack ? `Go in right after ${lead}.` : 'Fight only together.';
-  if (p.type === 'Initiator') return weAttack ? `Use ${x} before ${lead} goes in.` : `Use ${x} where ${lead} calls it.`;
-  if (p.type === 'Controller') return weAttack
-    ? smokeWay(d, map, p, ` when ${lead} says go`)
-    : `Keep ${x} for the site they really go to.`;
-  return weAttack ? `Put ${x} behind us, so nobody surprises us.` : `Keep ${x} on the site ${lead} leaves.`;
+  if (!x) return weAttack ? `go in right after ${lead}.` : `stay near ${lead}.`;
+  if (p.type === 'Initiator') return weAttack ? `use ${x} before ${lead} goes in.` : `use ${x} where ${lead} calls it.`;
+  if (p.type === 'Controller') return weAttack ? `smoke the way in with ${x}.` : `keep ${x} for the site they go to.`;
+  return weAttack ? `put ${x} behind us.` : `keep ${x} on the site ${lead} leaves.`;
 }
 const TRADES: (AgentType | null)[] = ['Duelist', 'Initiator', 'Sentinel', 'Controller', null];
+/** More than this for one side is too much to remember in a match. */
+export const JOB_WORDS = 24;
+export const SIDES = ['On attack', 'On defence'] as const;
+export const NO_CALL = 'no call, so play our normal plan.';
+/** "melya: Toxic screen from Garage (they defend)" is about the Toxic screen. */
+const about = (title: string) => title.match(/^[^:]+: ([^:]+?) from /)?.[1];
+/** The line of a job for one side, or all of it when the coach wrote it another way. */
+export const jobFor = (text: string, side: (typeof SIDES)[number]) => text.split('\n').find((l) => l.startsWith(side)) ?? text;
 
-/** One short job for each of our players: what they do in the call they lead or back up, who trades whom, and what others can read about them. */
+/** Two short lines for each of our players: what they do when we attack and when we defend, and who trades whom. */
 export function jobsFor(d: MapData, live: LiveData, team: string, map: string, calls: Card[], five: Ours[]): Job[] {
   const real = calls.filter((c) => c.title.trim()), tells = findHabits(d, CLOUD9_GC, map).sort((a, b) => b.gap - a.gap);
   const led = real.flatMap((c, i) => {
     const [who, rest] = splitLead(five, splitDo(c.detail)[0]);
     return who ? [{ i, who, rest, weAttack: !/\(they attack\)|on attack$/.test(c.title) }] : [];
   });
-  const free = five.filter((p) => !led.some((x) => x.who === p)).sort((a, b) => TRADES.indexOf(a.type)
-    - TRADES.indexOf(b.type));
-  // Players without a call of their own trade first. Then the leader of another call does it.
-  const trader = new Map<number, Ours>();
-  led.forEach((x, k) => {
-    const t = free[k] ?? five.filter((p) => p !== x.who).sort((a, b) => TRADES.indexOf(a.type) - TRADES.indexOf(b.type))[0];
-    if (t) trader.set(x.i, t);
+  const plans = SIDES.map((name, k) => {
+    // One player can lead two calls of one side. Then the first one is their job, and the second one is on the call.
+    const here = led.filter((x) => x.weAttack === !k), first = here.filter((x, i) => here.findIndex((y) => y.who === x.who) === i),
+      free = five.filter((p) => !here.some((x) => x.who === p)).sort((a, b) => TRADES.indexOf(a.type) - TRADES.indexOf(b.type)),
+      trader = new Map(first.map((x, i) => [x, free[i]]));
+    return { name, weAttack: !k, here: first, free, trader };
   });
   return five.map((p) => {
-    const mine = led.filter((x) => x.who === p), tell = tells.find((h) => h.player === p.player), parts: string[] = [];
-    let call: number | null = mine[0]?.i ?? null;
-    if (mine.length) mine.forEach((x) => parts.push(
-      `Lead call ${x.i + 1}: ${real[x.i].title}.`,
-      short(x.rest, mine.length > 1 ? 70 : 150),
-      ...(x.weAttack && p.type === 'Controller' ? [smokeWay(d, map, p)] : []),
-      `${trader.get(x.i)!.name} trades you.`
-    )); else if (led.length) {
-      const k = free.indexOf(p), x = led.find((y) => trader.get(y.i) === p) ?? led[k % led.length], trades = trader.get(x.i)
-        === p;
-      call = x.i;
-      parts.push(
-        `Back up ${x.who.name} on call ${x.i + 1}.`,
-        trades && !x.weAttack && p.type === 'Duelist' ? '' : help(d, map, p, x.who.name, x.weAttack),
-        ...(trades ? [`Stay close and trade ${x.who.name}.`] : [])
-      );
-    } else if (real.length) parts.push('Know the calls and say what you see.');
-    // Somebody can trade for a second call too.
-    const said = parts.join(' ');
-    for (const x of led) if (trader.get(x.i) === p && !said.includes(`trade ${x.who.name}`)) parts.push(
-      `Trade ${x.who.name} on call ${x.i + 1}.`);
-    if (tell) parts.push(`They can read your ${nice(tell.ability)} at ${d.maps[map].places[tell.place].name} on ${tell.side
-    === 'attack' ? 'attack' : 'defence'}. Prepare a second spot.`);
-    if (!parts.length) parts.push(
-      'We have no clear habit to warn you about. Play your normal game and tell us what you see early.');
+    const tell = tells.find((h) => h.player === p.player), leads: number[] = [], helps: number[] = [];
+    const lines = plans.map(({ name, weAttack, here, free, trader }) => {
+      const mine = here.find((x) => x.who === p), backs = here.find((x) => trader.get(x) === p),
+        x = mine ?? backs ?? here[free.indexOf(p) % here.length];
+      if (!x) return `${name}: ${NO_CALL}`;
+      (mine ? leads : helps).push(x.i);
+      if (mine) {
+        const does = action(x.rest), what = about(real[x.i].title);
+        const smoke = weAttack && p.type === 'Controller' ? tool(d, map, p, ['smoke', 'wall']) : null, t = trader.get(x);
+        return `${name}, lead call ${x.i + 1}${what ? ` (${what})` : ''}: ${does}${smoke && !does.includes(smoke) ? ` Smoke the way in with ${smoke}.` : ''}${t
+          ? ` ${t.name} trades you.` : ''}`;
+      }
+      const does = help(d, map, p, x.who.name, weAttack);
+      return `${name}, call ${x.i + 1}: ${does}${backs ? ` Trade ${x.who.name}.` : ''}`;
+    });
     return {
       player: p.player,
       name: p.name,
       agent: p.agent,
-      text: parts.filter(Boolean).join(' '),
+      text: real.length ? lines.join('\n')
+        : 'We have no clear habit to warn you about. Play your normal game and tell us what you see early.',
       why: tell ? proof(d, tell) : '',
-      call
+      tell: tell ? `They can read your ${nice(tell.ability)} at ${d.maps[map].places[tell.place].name} on ${tell.side === 'attack'
+        ? 'attack' : 'defence'}. Prepare a second spot.` : '',
+      call: leads[0] ?? helps[0] ?? null
     };
   });
 }

@@ -87,7 +87,7 @@ export function Jobs({ jobs, onChange, onReset }: {
   onReset: (player: string) => void
 }) {
   return <><h3 className="part">One job for each player</h3>
-    <p>Short enough to remember. The agent is the one they played most on this map, or on any map. Change any line.</p>
+    <p>One line for attack and one for defence, short enough to remember. The agent is the one they played most on this map, or on any map. Change any line.</p>
     <ul className="jobs">{jobs.map((j) => <li key={j.player}><h4>{j.name}{j.agent && <span> {j.agent[0].toUpperCase()
       + j.agent.slice(1)}</span>}</h4>
       <textarea aria-label={`Job for ${j.name}`}
@@ -95,6 +95,7 @@ export function Jobs({ jobs, onChange, onReset }: {
         maxLength={400}
         value={j.text}
         onChange={(e) => onChange(j.player, e.target.value)} />
+      {j.tell && <p className="small">{j.tell}</p>}
       {j.edited && <button type="button" className="link" onClick={() => onReset(j.player)}>Use the first
         version</button>}</li>)}</ul>
   </>;

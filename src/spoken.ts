@@ -52,8 +52,16 @@ const RULES: [RegExp, (m: string[]) => string[]][] = [
   [/^(.+) would meet (.+) near (.+)\.?$/, (m) => [`${m[1]} would meet`, `${m[2]}.`, `${m[3].replace(/\.$/, '')}.`]],
   [/^You did your job in (\d+) of (\d+)\.$/, (m) => [`${word(m[1])} out of ${word(m[2])}.`]],
   [/^(\d+) of 10 done\.$/, (m) => [`${word(m[1])} done.`]],
-  [/^([^ ]+), ((?:Lead call|Back up|Know the calls|They can read|We have no clear) .+)$/, (m) => [`${m[1]}.`, ...spoken(m[2])]],
-  [/^Lead call (\d): (.+)\.$/, (m) => [`You lead call ${word(m[1])}.`, `${title(m[2])}.`]],
+  [/^([^ ]+), ((?:On attack|On defence|We have no clear).+)$/, (m) => [`${m[1]}.`, ...spoken(m[2])]],
+  [/^On (attack|defence): no call, so play our normal plan\.$/, (m) => [`On ${m[1]}, no call.`, 'Play our normal plan.']],
+  [/^On (attack|defence), (lead )?call (\d)(?: \(([^)]+)\))?: (.)(.*)$/, (m) => [
+    `On ${m[1]}, ${m[2] ? 'you lead ' : ''}call ${word(m[3])}.`, ...(m[4] ? [`${m[4]}.`] : []), m[5].toUpperCase() + m[6]]],
+  [/^On (attack|defence), (\S+ trades you|trade \S+)\.$/, (m) => [`On ${m[1]}.`, `${m[2][0] === 't' && m[2].startsWith('trade ')
+    ? `T${m[2].slice(1)}` : m[2]}.`]],
+  [/^(\S+) leads call (\d)\.$/, (m) => [`${m[1]} leads call ${word(m[2])}.`]],
+  [/^Call (\d) is (.+)\.$/, (m) => [`Call ${word(m[1])}.`, `${title(m[2])}.`]],
+  [/^They planted most at (\w): (\d+) of (\d+) rounds\.$/, (m) => [`They plant most at ${m[1]}.`,
+    about((100 * Number(m[2])) / Number(m[3]))]],
   [/^(If we see|We expect) (.+): ([^:]+?)(?: \([^)]+\))? leads\.$/, (m) => [`${m[1]} ${title(m[2])}.`, `${m[3]} leads.`]],
   // A call in a practice round: "melya, Toxic screen, Garage"
   [/^([^ ,]+(?: [^ ,]+)?), ([^,]+), ([^,]+?)\.?$/, (m) => saidMove(m[1], m[2], m[3])],
@@ -62,7 +70,7 @@ const RULES: [RegExp, (m: string[]) => string[]][] = [
 
 /** The pieces the voice says, in order. Text without a rule is said as it is written. */
 export function spoken(text: string): string[] {
-  return readable(text).split(/(?<=[.!?]) +/).filter(Boolean).flatMap((s) => {
+  return readable(text).split(/(?<=[.!?])\s+/).filter(Boolean).flatMap((s) => {
     for (const [r, say] of RULES) {
       const m = s.match(r);
       if (m) return say(m);

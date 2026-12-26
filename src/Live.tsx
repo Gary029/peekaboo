@@ -48,6 +48,7 @@ type Props = {
   mode: LiveMode;
   onMode: (m: LiveMode) => void
 };
+const MISSED = 'I did not catch that. Please say it another way.';
 const aloud = (text: string, loud = true) => { if (canSpeak()) speak([{ text: readable(text), loud, who: 'boo' }]); };
 
 /** Boo listens. Two modes: follow a match, or train against their rounds. */
@@ -76,11 +77,12 @@ export function LiveView(p: Props) {
   </section>;
 }
 
-function Follow({ data, live, spike, check, model, modelCheck, match: { team, map }, on, cheer }: Props & {
+function Follow({ data, live, usual, spike, check, model, modelCheck, match: { team, map }, on, cheer }: Props & {
   on: boolean;
   cheer: () => void
 }) {
-  const letters = lettersFor(data, map), src = { data, live, spike, team, map, model }, start = fresh('attack');
+  const letters = lettersFor(data, map), src = { data, live, spike, team, map, model, sites: usual[`${team}|${map}`]?.sites },
+    start = fresh('attack');
   const [now, setNow] = useState<Now>(start), [told, setTold] = useState<Told>(() => tell(
     src,
     start
@@ -125,10 +127,14 @@ function Follow({ data, live, spike, check, model, modelCheck, match: { team, ma
     const h = hear(data, map, current(), s);
     setHeard({ said: s, got: h.heard });
     keep(h.now);
-    if (h.ask) return reply(h.now);
+    if (h.ask) return reply(h.about ?? h.now);
     // The last answer was about something else, so it does not stay on top as if it fits.
-    if (!h.heard.length) setTold({ ...told, say: 'I did not catch that. Please say it another way.', facts: [], clear: false });
-    if (!ai) return;
+    if (!h.heard.length) setTold({ ...told, say: MISSED, facts: [], clear: false });
+    if (!ai) {
+      // A stream is full of other words, so there Boo stays quiet.
+      if (loud.current && ears !== 'tab') aloud(MISSED);
+      return;
+    }
     const mine = ++turn.current;
     setThinking(true);
     try {
@@ -331,6 +337,7 @@ function TrainingFor(p: Props & { on: boolean; cheer: () => void }) {
       onMe={p.onMe}
       data={p.data}
       live={p.live}
+      spike={p.spike}
       orders={orders}
       on={p.on}
       cheer={p.cheer}

@@ -58,7 +58,7 @@ test('Boo answers who trades, who smokes, and what they do on attack', () => {
       const a = hearPlayer(d, live, x, s, x.jobs.find((j) => j.name === name)!.player);
       return a.kind === 'answer' ? a.say : a.kind;
     };
-  assert.match(by('gia', 'who trades me?'), /^[^ ]+ trades you\.$/);
+  assert.match(by('gia', 'who trades me?'), /^On attack, [^ ]+ trades you\.$/);
   assert.match(by('gia', 'where do I smoke?'), /^Smoke the way in with Dark cover\..* you often stand at /);
   assert.equal(by('leelee', 'where do I smoke'), 'gia has the smoke.');
   assert.match(by('gia', 'what if it doesn\'t come'), /^If it does not come, /);
@@ -66,6 +66,27 @@ test('Boo answers who trades, who smokes, and what they do on attack', () => {
   assert.match(by('gia', 'they rush B, what do I do?'), /they attack/);
   assert.match(by('gia', 'where does melya stand?'), /melya/);
   assert.equal(by('gia', 'what do I do'), 'job');
+  const job = x.jobs.find((j) => j.name === 'gia')!;
+  assert.equal(by('gia', 'what do I do on defence?'), job.text.split('\n')[1]);
+  assert.equal(by('gia', 'what do I do on attack'), job.text.split('\n')[0]);
+  assert.equal(by('gia', 'what can they read about me'), job.tell);
+});
+test('Boo answers the short questions a player really asks', () => {
+  const u = read('usual')[`${o.team}|haven`], x = { ...o, people: u.people, sites: u.sites }, me = o.jobs[0].player,
+    of = (s: string) => {
+      const a = hearPlayer(d, live, x, s, me, read('spike'));
+      return a.kind === 'answer' ? a.say : a.kind;
+    };
+  assert.match(of('who\'s got the op'), /Operator/);
+  assert.match(of('whos leading'), /leads call 1\./);
+  assert.match(of('who leads call two'), /^[^ ]+ leads call 2\.$/);
+  assert.match(of('what\'s the plan'), /^Call 1 is /);
+  assert.match(of('where do they plant'), /^They planted most at [ABC]: \d+ of \d+ rounds\.$/);
+  for (const s of ['they planted C', 'they planted C, what now?', 'what do they do after the plant']) assert.match(of(s), /^Expect |nothing|no clear/, s);
+  assert.match(of('what does the viper do'), /Toxic screen/);
+  assert.match(of('where does the alarmbot go'), /Alarmbot/);
+  assert.equal(of('repeat'), 'job');
+  for (const s of ['where should I stand', 'should I peek', 'what about the pistol']) assert.match(of(s), /Ask your coach/, s);
 });
 test('the coach\'s own words are used', () => {
   const j = o.jobs[0];

@@ -3,7 +3,7 @@ import type { Signs } from '../pipeline/live.ts';
 import type { LiveData, Move } from '../pipeline/live.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';
 import { nice } from './cards.ts';
-import type { MapData } from './data.ts';
+import type { MapData, UsualLine } from './data.ts';
 import { guess, reasonText, standing, standKey, type SiteModel } from './site-model.ts';
 import { afterPlant } from './spike-logic.ts';
 
@@ -81,6 +81,7 @@ export function putAt(now: Now, letter: string, n: number): Now {
   return { ...now, stand, stoodAt: now.t };
 }
 
+export const FEW = 15;
 export type Told = { say: string; facts: string[]; clear: boolean };
 type Sources = {
   data: MapData;
@@ -88,8 +89,16 @@ type Sources = {
   spike: SpikeData | null;
   team: string;
   map: string;
-  model?: SiteModel | null
+  model?: SiteModel | null;
+  /** The sites this opponent planted at. */ sites?: UsualLine[]
 };
+/** The odds are the same for every opponent, and the page must say so. Mixing in an opponent's own rounds did not make them better (`npm run check:team`). */
+export function whose(name: string, map: string, sites: UsualLine[] = []): string {
+  const all = sites.reduce((n, s) => n + s.n, 0);
+  return `These odds are from all teams, not only ${name}. ${all >= FEW
+    ? `${name} on ${map} planted at ${sites.map((s) => `${s.what[0]} ${s.n}`).join(', ')} times.`
+    : `We have too few plants by ${name} on ${map} to compare.`}`;
+}
 /** At least this share of the planted rounds, or we say that it is open. */
 export const CLEAR = 0.65;
 const pct = (v: number) => `${Math.round(100 * v)}%`,
@@ -102,8 +111,7 @@ const letterAt = (d: MapData, m: Move, map: string) => {
 };
 export const moveText = (d: MapData, map: string, m: Move) => `${d.players[m.player]
 ?? m.player}'s ${nice(m.ability)} at ${d.maps[map].places[m.place].name}`;
-const FEW = 15,
-  often = (m: Move) => `${m.n} of ${m.rounds} rounds${m.rounds < FEW ? ' (few rounds)' : ''}`,
+const often = (m: Move) => `${m.n} of ${m.rounds} rounds${m.rounds < FEW ? ' (few rounds)' : ''}`,
   when = (m: Move) => (m.t[2] <= 0 ? 'before the round starts' : `usually by ${clock(m.t[2])}`);
 
 /** The table for this second. When nobody said the time, the most careful one is used. */
@@ -121,7 +129,7 @@ export function nowLikely(
 }
 
 /** The answer to "what is likely now?". Every number is a count of past rounds; when they do not agree, it says so. */
-export function tell({ data: d, live, spike, team, map, model }: Sources, now: Now): Told {
+export function tell({ data: d, live, spike, team, map, model, sites }: Sources, now: Now): Told {
   const name = d.teams[team],
     letters = lettersFor(d, map),
     moves = live.moves[`${team}|${map}|${now.side}`] ?? [],
@@ -177,6 +185,7 @@ export function tell({ data: d, live, spike, team, map, model }: Sources, now: N
         'en-GB')} planted rounds like that at about ${clock(crowd.at)} (all teams).`;
   const next = (site: string | null) => moves.filter((m) => m.t[2] >= (now.t ?? 0) && m.t[1] > 5 && (site === null
     || letterAt(d, m, map) === site)).sort((a, b) => a.t[1] - b.t[1])[0];
+  if (!/^0+$/.test(state) || crowd) facts.push(whose(name, d.maps[map].name, sites));
   if (own && own.rounds
     >= FEW) facts.push(`${name} themselves: ${own.site} in ${own.n} of ${own.rounds} planted rounds like this.`);
   // With positions, the model and the counts are averaged, so the answer cannot fall far below the count shown under it.
@@ -229,7 +238,7 @@ export function tell({ data: d, live, spike, team, map, model }: Sources, now: N
     };
   }
   if (/^0+$/.test(state) || !all) {
-    const m = next(null);
+    const m = next(now.site) ?? next(null);
     if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${clock(m.t[0])} and ${clock(m.t[2])}.`);
     return {
       say: `${/^0+$/.test(state) ? 'No sign yet.' : 'Too few rounds like this to say.'}${m

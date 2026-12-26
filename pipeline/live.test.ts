@@ -6,7 +6,7 @@ import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import { hear } from '../src/listen.ts';
 import { fresh, likely, nowLikely, tell, type Now } from '../src/live-logic.ts';
 import { findHabits } from '../src/cards.ts';
-import { joinDo, joinLead, jobsFor, lastTime, ourFive, pickCalls, seenSoFar, splitDo, splitLead, WE } from '../src/match-plan.ts';
+import { joinDo, joinLead, jobsFor, JOB_WORDS, lastTime, NO_CALL, ourFive, pickCalls, seenSoFar, splitDo, splitLead, WE } from '../src/match-plan.ts';
 import { mapOrder, practicePlan, scrims } from '../src/practice-plan.ts';
 import { castOf, script } from '../src/training.ts';
 import { didBetter, type Answer } from '../src/answers.ts';
@@ -144,6 +144,41 @@ test('Boo understands how a coach talks', () => {
   assert.deepEqual(say(['no smoke near A']).near, {}, 'no means no');
   assert.equal(hear(d, 'haven', fresh('defend'), 'what do they have at B').now.site, 'B');
 });
+test('Boo hears a plant however a coach says it, and never a plant that did not happen', () => {
+  for (const s of ['they planted C, 3v4', 'planted C', 'they\'ve planted at C', 'spike\'s down C', 'C plant', 'bomb down see',
+    'they stuck it on C', 'they planted at C long', 'no smoke, they planted C']) assert.equal(say([s]).plant, 'C', s);
+  const both = say(['they planted C, 3v4']);
+  assert.deepEqual([both.us, both.them], [3, 4]);
+  for (const s of ['not planted', 'no plant yet', 'they haven\'t planted', 'they didnt plant', 'where do they plant',
+    'the spike is at B']) assert.equal(say([s]).plant, null, s);
+  assert.equal(say(['they planted C', 'not planted']).plant, null, 'a mistake can be taken back');
+  assert.equal(say(['we planted B']).side, 'defend', 'when we plant, they defend');
+  const after = hear(d, 'haven', fresh('attack'), 'what do they do after the plant');
+  assert.deepEqual([after.now.plant, after.about?.plant], [null, '?'], 'a question changes nothing');
+});
+test('Boo hears a rush, abilities as verbs, and who is left', () => {
+  for (const s of ['they rush B', 'they\'re rushing B', 'fast B', 'they rotate to B', 'B split', 'three B', 'three rush B']) assert.deepEqual(
+    say([s]).stand, { B: 3 }, s);
+  assert.deepEqual(say(['they\'re all going A']).stand, { A: 5 });
+  assert.deepEqual(say(['they take A main']).stand, { A: 3 });
+  assert.ok(hear(d, 'haven', fresh('attack'), 'they rush B').heard.includes('No number, so I count 3'), 'the page says what was filled in');
+  for (const s of ['we rush B', 'take a look', 'they take a long time', 'they go a bit slower', 'are they going A']) assert.deepEqual(
+    say([s]).stand, {}, s);
+  for (const s of ['they smoked A', 'viper toxic screen on A', 'they flashed A']) assert.equal(say([s]).near.A, 1, s);
+  for (const s of ['we smoked A', 'our smoke on A']) assert.deepEqual(say([s]).near, {}, s);
+  assert.equal(say(['they have four left']).them, 4);
+  assert.equal(say(['three left on their side']).them, 3);
+  assert.equal(say(['we lost gia']).us, 4);
+  assert.equal(say(['I\'m dead']).us, 4);
+});
+test('the page says that the odds are from all teams, for every opponent', () => {
+  for (const [team, map] of pairs) {
+    const a = tell({ data: d, live, spike, team, map, sites: usual[`${team}|${map}`]?.sites }, { ...fresh('attack'), t: 25, near: { A: 2 } });
+    if (/%/.test(a.say)) assert.ok(a.facts.some((f) => f.startsWith('These odds are from all teams')), `${team} ${map}`);
+  }
+  const c = read('team-odds-check');
+  assert.ok(c.gain[0] <= 0 && c.matches > 100, 'if their own rounds do help one day, Boo should use them');
+});
 test('every answer is honest and readable for every opponent, map and state', () => {
   for (const [team, map] of pairs) for (const side of ['attack', 'defend'] as const) for (const more of [
     {},
@@ -205,8 +240,21 @@ test('every job says an action, and somebody trades each leader', () => {
   for (const [team, map] of pairs) {
     const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five),
       jobs = jobsFor(d, live, team, map, calls, five);
-    if (calls.length) for (const j of jobs) assert.match(j.text, / trades you\.|[Tt]rade |Use |Keep |Put |Smoke |Go in |Fight /, j.text);
-    for (const j of jobs) assert.ok(j.text.length <= 400, `${j.text.length}`);
+    if (!calls.length) continue;
+    for (const j of jobs) {
+      const [attack, defence, ...more] = j.text.split('\n');
+      assert.ok(attack.startsWith('On attack') && defence.startsWith('On defence') && !more.length, j.text);
+      for (const l of [attack, defence]) {
+        assert.ok(l.split(' ').length <= JOB_WORDS, l);
+        assert.ok(l.endsWith(NO_CALL) || /^On \w+, (lead )?call \d(?: \([^)]+\))?: \S+ /.test(l), l);
+      }
+    }
+    // Each leader hears who trades them, and that player hears it too.
+    for (const j of jobs) for (const l of j.text.split('\n')) {
+      const t = l.match(/(\S+) trades you\.$/)?.[1];
+      if (t) assert.ok(jobs.find((x) => x.name === t)!.text.split('\n').some((x) => x.slice(0, 9) === l.slice(0, 9)
+        && x.includes(`Trade ${j.name}.`)), `${l} / ${t}`);
+    }
   }
 });
 test('rewriting a call keeps its leader, and the leader keeps the job', () => {
@@ -242,7 +290,7 @@ test('an answer that did worse is not offered', () => {
   assert.equal(didBetter(a(4, 6)), false);
   assert.equal(didBetter(a(5, 5)), false);
 });
-test('the practice plan fills the hours, starts with a map in the pool, and plays scrims after preparing', () => {
+test('the practice plan fills the hours, starts with the chosen map, and plays scrims after preparing', () => {
   const out = new Set(['split', 'pearl']);
   for (const t of teams) {
     const maps = mapOrder(d, live, t, out);
@@ -255,6 +303,10 @@ test('the practice plan fills the hours, starts with a map in the pool, and play
     if (maps.some((m) => !m.out)) assert.ok(!maps[0].out);
   }
   assert.deepEqual(practicePlan(2, [], '', 0), []);
+  for (const t of teams) {
+    const maps = mapOrder(d, live, t, out);
+    for (const m of maps) assert.equal(practicePlan(2, maps, m.map, 3)[0].blocks[0].what, `Watch ${m.name}`, 'the chosen map comes first');
+  }
 });
 test('training rounds repeat for the same number and use each move about as often as they did', () => {
   const t = id('FlyQuest Red'),
