@@ -1,3 +1,4 @@
+// Turns a round into choices that can be counted.
 import type { Point, Round } from './types.ts';
 
 /** One thing a team chose to do in a round, as a category that can be counted. */

@@ -1,3 +1,4 @@
+// Screen: the map of abilities and the Operator, with its filters.
 import { TYPES, typeOf, type AgentType } from './agent-types.ts';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { day, type MatchUp, type Spot } from './Boo';

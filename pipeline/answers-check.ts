@@ -1,3 +1,4 @@
+// Do the best past answers to a habit keep working in later matches? Usage: npm run check:answers
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { forMap, mapVersion } from './map-counts.ts';

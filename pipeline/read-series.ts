@@ -1,3 +1,4 @@
+// Reads one GRID match file, line by line, into rounds.
 import { createReadStream, existsSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { createZstdDecompress } from 'node:zlib';

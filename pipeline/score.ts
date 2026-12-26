@@ -1,3 +1,4 @@
+// The surprise score: how expected a choice was, from earlier matches.
 type Table = Map<string, { n: number; choices: Map<string, number> }>;
 const bump = (t: Table, key: string, choice: string) => {
   let row = t.get(key); if (!row) t.set(key, (row = { n: 0, choices: new Map() }));

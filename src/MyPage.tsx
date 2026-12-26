@@ -1,3 +1,4 @@
+// Screen: My page, for one of our players.
 import { typeOf } from './agent-types.ts';
 import { Bars } from './Bars.tsx';
 import { nice, proof, type Habit } from './cards.ts';

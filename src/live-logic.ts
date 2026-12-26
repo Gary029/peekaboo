@@ -1,3 +1,4 @@
+// Boo's answer during a round: the state, the odds and the words.
 import type { Signs } from '../pipeline/live.ts';
 import type { LiveData, Move } from '../pipeline/live.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';

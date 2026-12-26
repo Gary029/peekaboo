@@ -24,7 +24,7 @@ The check compares site shares, average plant time, attack wins and defending wi
 
 The export is 114,197 bytes. It contains 1,865 player-ability-site rows, zeros included, three of which meet the habit rule. All rows are stored in the short `sparseAbilities` table; `unpackAbilities` restores them. A site where the player was alive but never used an ability is stored as a zero for every ability the screen can show, so sites can be added up on both sides of the comparison. Junie's review found that these zeros were missing. Export again if the screen's minimums change.
 
-This run has 16,512 eligible current-map rounds and 10,776 valid plants. That is far below the earlier rough expectation of roughly 40,000 plants: this run is limited to the four current map versions and valid sessions, and it drops invalid plants. It also finds three post-plant habits, not the earlier rough expectation of 865; these are different, narrower rules and no like-for-like earlier calculation was available to reconcile the estimates. Neither estimate is used to set a threshold.
+This run has 16,512 eligible current-map rounds and 10,776 valid plants. It is limited to the four current map versions and valid sessions, and it drops invalid plants. Three after-plant habits passed the rule.
 
 Across the current-map data, five plants completed after 104 seconds and 632 after the recorded round end. No plant had a negative time, two plant events, an unknown plant count, a missing position, an unknown end or an out-of-grid position. There were 3,981 ability uses after the end and 143 valid plants without a complete roster. No feed was missing. These diagnostic counts cover the full eligible map data, not just the selected teams.
 

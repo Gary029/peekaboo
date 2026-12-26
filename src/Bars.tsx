@@ -1,3 +1,4 @@
+// Two small bars: this player against others.
 const pct = (v: number) => Math.round(100 * v);
 /** How often one player does something, above how often others do it. */
 export const Bars = ({ us, them = 'Others', share, usual }: { us: string; them?: string; share: number; usual: number }) => (

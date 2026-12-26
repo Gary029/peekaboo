@@ -1,3 +1,4 @@
+// Part of Boo: unusual times and unusual guns.
 import { kindOf } from './gun-kinds.ts';
 import { Toy } from './Toy.tsx';
 import type { OperatorCase, Sample, Surprise, SurprisesData } from '../pipeline/surprise-types.ts';

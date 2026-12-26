@@ -1,3 +1,4 @@
+// Reads text aloud with the voice in the browser.
 import type { Said } from './callouts.ts';
 
 export const canSpeak = () => typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';

@@ -1,3 +1,4 @@
+// Runs every step that rebuilds the results, in order, and stops at the first error. Usage: npm run add:data
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';

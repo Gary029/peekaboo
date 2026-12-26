@@ -1,3 +1,4 @@
+// Start of the app: loads the results, the choice of opponent and map, and the screens.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BooView, type GearCheck, type MatchUp, type Spot } from './Boo';

@@ -1,3 +1,4 @@
+// Reads guns, gear value and ability times from the private gear extracts.
 import { existsSync } from 'node:fs';
 import { readLines } from './read-series.ts';
 import type { Point } from './types.ts';

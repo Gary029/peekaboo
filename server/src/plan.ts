@@ -1,3 +1,4 @@
+// Checks that a saved plan has the right shape.
 export type Card = { kind: 'stop' | 'hide' | 'rehearse' | 'job'; title: string; detail: string; habit: string };
 export type PlanInput = { title: string; opponent: string; map: string; notes: string; cards: Card[] };
 export class BadInput extends Error {}

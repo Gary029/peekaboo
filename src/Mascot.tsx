@@ -1,3 +1,4 @@
+// Shows Pe, Eka or Boo, drawn by mochi.js.
 import { useEffect, useRef } from 'react';
 import './three-global';
 import './mochi.js';

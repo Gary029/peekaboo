@@ -1,3 +1,4 @@
+// Shapes of the spike results.
 import type { Grid } from './map-counts.ts';
 import type { Round } from './types.ts';
 

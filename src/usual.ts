@@ -1,3 +1,4 @@
+// Rules for the "usually" lines in Pe.
 import type { Card } from './cards.ts';
 import type { MapData, UsualData, UsualPerson } from './data.ts';
 

@@ -1,3 +1,4 @@
+// Part of Pe: playstyle labels.
 import { mixText, typeAnswer, typeOf, TYPES, type TypeMix } from './agent-types.ts';
 import { nice } from './cards.ts';
 import { Toy } from './Toy.tsx';

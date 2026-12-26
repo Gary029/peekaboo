@@ -1,3 +1,4 @@
+// Loads map counts for one patch or line-up when they are needed.
 import type { Slice, SliceFile } from '../pipeline/slices.ts';
 
 const comparePatch = (a: string, b: string) => {

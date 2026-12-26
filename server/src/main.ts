@@ -1,3 +1,4 @@
+// Starts the server.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';

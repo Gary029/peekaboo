@@ -1,3 +1,4 @@
+// Loads the private extracts behind "What other teams did against it".
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA_DIR, DERIVED_DIR, readCsv } from './paths.ts';

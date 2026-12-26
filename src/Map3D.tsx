@@ -1,3 +1,4 @@
+// The 3D map, for the map view and the practice round.
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import * as THREE from 'three';
 import type { AbilityKind } from './ability-kinds.ts';

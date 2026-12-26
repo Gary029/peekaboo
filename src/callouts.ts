@@ -1,3 +1,4 @@
+// The lines a voice reads during a practice round.
 import type { Line } from './round.ts';
 export type Said = { text: string; loud: boolean; who: 'foe' | 'us' | 'boo' | 'meet' };
 

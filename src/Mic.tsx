@@ -1,3 +1,4 @@
+// The microphone button and text box for Boo in training.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { canListen, listen, whereHeard } from './voice-in.ts';
 

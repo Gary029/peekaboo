@@ -1,3 +1,4 @@
+// Part of Pe: "Would this have helped?" on a past match.
 import { nice } from './cards.ts';
 import { verdict, type LookBackFile, type Verdict } from './look-back-logic.ts';
 

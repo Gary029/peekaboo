@@ -1,3 +1,4 @@
+// Part of Boo: "How does Boo know this?".
 import type { LiveCheck, ModelCheck } from './Live.tsx';
 import { CLEAR } from './live-logic.ts';
 

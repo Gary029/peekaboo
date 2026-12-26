@@ -1,3 +1,4 @@
+// Part of Eka: what other teams did against a habit.
 import { answerText, answerToTry, eligibleAnswers, findAnswers, type AnswersData } from './answers.ts';
 import type { Habit } from './cards.ts';
 import type { MapData } from './data.ts';

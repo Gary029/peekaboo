@@ -1,3 +1,4 @@
+// Screen: the practice round with bots.
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Ask } from './Ask';
 import { day, type MatchUp } from './Boo';

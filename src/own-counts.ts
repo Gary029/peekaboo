@@ -1,3 +1,4 @@
+// Adds a coach's own rounds to the published counts.
 import type { BotTeam } from './bots.ts';
 import type { MapData, Row, Tally } from './data.ts';
 

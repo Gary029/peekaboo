@@ -1,3 +1,4 @@
+// Keeps labels on the map from covering each other.
 export type LabelBox = { left: number; right: number; top: number; bottom: number };
 
 /** Keep earlier labels when their screen-space boxes overlap. */

@@ -1,3 +1,4 @@
+// Map counts for one patch or one line-up. Pure functions.
 import { addRound, emptyCounts, forMap, lineups, MAPS, publishableMap, summarise, type Counts, type Grid, type Uses } from './map-counts.ts';
 import type { Round } from './types.ts';
 

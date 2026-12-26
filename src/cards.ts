@@ -1,3 +1,4 @@
+// The rule for a habit, and the cards made from it.
 import { CLOUD9_GC, type MapData, type Row } from './data.ts';
 
 /** Agrees with the server: a call about the opponent, a habit of ours to change, an extra drill, and a job for one of our players. */

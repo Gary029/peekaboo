@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .env*
+!.env.example
 
 # Sky's The Limit 2026 hackathon data: licensed, must not be committed
 stl-hackathon-2026-grid-starter/

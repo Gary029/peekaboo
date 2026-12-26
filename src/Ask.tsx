@@ -1,3 +1,4 @@
+// Part of the practice round: questions to the AI chat.
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Spec } from './round.ts';
 

@@ -1,3 +1,4 @@
+// Words for Boo's unusual times and guns.
 import type { SurprisesData } from '../pipeline/surprise-types.ts';
 
 export const surprisePercent = (chance: number) => chance > 0 && chance < 0.01 ? 'under 1%' : `${Math.round(chance * 100)}%`;

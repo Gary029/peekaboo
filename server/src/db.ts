@@ -1,3 +1,4 @@
+// The connection to PostgreSQL, and its tables.
 import { readdirSync, readFileSync } from 'node:fs';
 import pg from 'pg';
 

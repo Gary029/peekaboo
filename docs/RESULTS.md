@@ -1,0 +1,39 @@
+# Does it hold up? All test results
+
+Each test learns from earlier matches and is checked on later ones. The numbers are in `public/results/*-check.json`, except the two marked "printed only": those scripts print their result and do not save it.
+
+| Question | Result |
+| --- | --- |
+| Can we tell where a player will use an ability? | 7.9% lower error (log loss) than the league average, on 44,364 plays (printed only) |
+| Do ability habits come back? | 1,223 habits: 67% of rounds before, 57% in the next match, 30% for other teams |
+| Do players keep taking the first fight? | Barely. 207 habits: 47% of rounds before, 31% in the next match, 26% for others on the same agent |
+| Is Boo's small model better than counting? | Yes, on all four maps. In 349 later matches it named a site in 40% of moments and was right 79% of the time. Counting alone: 24% and 73%. Only rounds with a plant are in this test, and every ability and kill was known |
+| Does it help to tell Boo where they stand? | Yes. With only their biggest group told ("three at A"), Boo named a site in 54% of the same moments and was right 79% of the time; with all attackers told, 50% and 81%. Told five seconds late: 53% and 77%. Ten seconds late it helped no more than nothing, so Boo forgets positions after five seconds. Without the trained model, counting the group alone gives 45% and 76% |
+| Do the plain counts hold up? | Asked at 15, 25, 35 and 45 seconds in later matches: when they named a site and the spike went down, it was that site 74% of the time (3,272 answers). Always saying the most common site: 56%. In 39% of those answers there was no plant |
+| Do they start in the same place? | 1,789 habits: 41% before, 29% next, 17% for others |
+| Does the same player hold the Operator? | 530 habits: 32% before, 22% next, 4% for others |
+| Do rare plays come back? | At least once in the player's next match in 27% of 2,611 cases (printed only) |
+| Do unusual times and guns come back? | At least once in the player's next match: 36% of 1,416 times, 21% of 494 guns |
+| Do playstyle labels come back? | 84 player labels: 80% still leaned the same way in later matches, 35% were strong enough for the same label (about 9% by chance). Only 8 team labels, too few to test well |
+| Do pistol habits come back? | 1,807 tests: seen in 77% of pistol rounds before, 40% in the next one, 24% for other teams. The last pistol plant site told us nothing (42%, others 42%) |
+| Do plant sites come back? | Partly: 0.71 correlation between earlier and later matches, on 19 team and map pairs. Plant time (0.01), attack wins (0.23) and retake wins (-0.15) do not |
+| Do after-plant abilities come back? | Not known. No habit had enough later rounds to test, and the screen says so |
+| Do the best past answers to a habit keep working? | No. 67 answers: 23 points more wins earlier, 1 point fewer later (between 5 fewer and 3 more). So the app does not call them advice |
+
+## Why Boo can name a site during a round, but not before it
+
+Before a round starts, a team's past plants said little about where it goes next, so the app shows them as background only. During a round there are signs, such as abilities and players near a site. Those signs do point to a site, and that is what Boo reads.
+
+## Limits
+
+- Only Lotus, Haven, Split and Pearl. The two Lotus layouts are counted apart, and Pearl before patch 11.08 is left out.
+- Unusual does not mean good, and we have not shown that any of this wins rounds.
+- An earlier version of the surprise score had already been checked on 2026 matches, so that year was not fully unseen.
+- No Cloud9 coach or player has tested it yet.
+
+## Notes on some checks
+
+- **Guns** are what a player had, not what was in their hands. Pistol rounds are left out, and old Lotus and old Pearl are not used.
+- **Unusual times** never include uses before the round starts. 704 timing habits were seen in 78% of rounds before, 66% in the next match and 44% for other teams.
+- **Timing with and without the Operator** is left out: only 2 cases had enough rounds.
+- **Past answers** use 10,802 rounds in which both teams had full gear, with whole matches kept apart. An answer needs 10 rounds with it and 10 without.

@@ -1,3 +1,4 @@
+// Shapes of Boo's unusual times and guns.
 export type Band = 'before start' | '0-15 s' | '15-30 s' | '30-60 s' | 'later';
 export type Sample = { n: number; total: number };
 export type Surprise = {

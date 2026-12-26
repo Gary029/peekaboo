@@ -1,3 +1,4 @@
+// Chart: do habits come back in the next match?
 import type { Check } from './Plan';
 
 /** Do habits come back? Each bubble is a group of habits: how often before, against how often in the next match. */

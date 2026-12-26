@@ -1,3 +1,4 @@
+// Rules and words for "What other teams did against it".
 import type { Habit } from './cards.ts';
 import { nice } from './cards.ts';
 import type { MapInfo } from './data.ts';

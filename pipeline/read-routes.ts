@@ -1,3 +1,4 @@
+// Reads where players walked from the private route extracts.
 import { readLines } from './read-series.ts';
 
 /** Where each player stood in one round: `[seconds, x, y, seconds, x, y, ...]` by player. Times are after the buy phase. */

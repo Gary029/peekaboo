@@ -1,3 +1,4 @@
+// The web server: saved plans, and the addresses for MCP, chat and the website.
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type pg from 'pg';

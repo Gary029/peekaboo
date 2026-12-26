@@ -1,3 +1,4 @@
+// Shapes of the result files, and small helpers to read them.
 import type { TypeMix } from './agent-types.ts';
 export type Place = { name: string; kind: string; col: number; row: number };
 export type MapInfo = { name: string; label: string; cell: number; cols: number; rows: number; outline: number[]; places: Place[]; near: number[]; next: number[] };

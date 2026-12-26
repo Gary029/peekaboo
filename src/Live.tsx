@@ -1,3 +1,4 @@
+// Screen: talk to Boo, while watching a match or in training.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';

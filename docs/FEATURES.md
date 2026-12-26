@@ -1,0 +1,36 @@
+# Everything Peekaboo does
+
+The short version is in the [README](../README.md). How the numbers are made is in [METHOD.md](METHOD.md).
+
+## The three scouts
+
+- **Pe** (know it) shows what an opponent's players usually do: who takes the first fight, where they start, who holds the Operator
+  and where they use abilities, next to what other teams do. It also shows how the team spends. The same screen shows what Cloud9 GC gives away.
+- **Eka** (practise it) writes a match plan: what happened last time, at most three "if we see this, we do that" calls, and one job for each Cloud9 GC player. A practice plan says which map to start with, what to practise and when to play a scrim. The coach can change every word.
+- **Boo** (spot it) lists opponent rounds where a player broke their own pattern: a rare place, a rare time or a rare gun.
+
+## The other tools
+
+A map view, in 2D or 3D with measured ground height, shows where abilities and the Operator are used. Filter it by side, player, agent, ability, patch or the exact five agents.
+
+**Talk to Boo:** say what you see ("two abilities near A, 30 seconds in") and Boo answers aloud with what usually followed in past rounds, or says that it is still open. *Live match* mode is for watching the opponent's other matches or a recording. Riot's event rules do not allow devices like this in the match area. *Training* mode reads a script of the opponent's round to the teammates who copy them, ten tries, with each ability about as often as in real rounds. Our own players have their side too: they choose their name, hear their job from the match plan, ask questions ("what if I see the Alarmbot?") and say after each try if they did it. 
+
+**How Boo works out the odds:** they come from a small machine-learning model (logistic regression, 14 KB, in the browser). Boo says which signs it leaned on and shows the plain counts beside it. The data licence keeps the trained file out of this repository: `npm run train:site` makes it from the match data, and without it Boo uses the counts.
+
+**Playstyle:** a short label for each player and team, such as "First fighter" or "Operator team", next to others on the same agent, map and side. Agents also show their type (Duelist, Initiator, Controller, Sentinel), with the team's usual mix and a type filter on the map.
+
+**Pistol rounds:** what each player repeats in rounds 1 and 13, what the team does after a lost pistol, and how often saving or buying won the next two rounds. A habit can become an extra drill.
+
+**When the spike goes down:** what teams won with more, even or fewer players alive, where and when this opponent plants, and which abilities they use after it.
+
+**To take away:** a coach page, player jobs, a practice sheet, text for Discord, and a list of rounds to watch as CSV. VALORANT cannot load any of these as bots or settings, so people follow them by hand.
+
+**Practice round:** bots built from the opponent's real players walk the map against a plan you draw, or against Cloud9 GC's own bots.
+Choose the matches they learn from, change a bot's agent or play style, choose a site they lean to, repeat the same round by its number, and turn on a voice that reads the calls.
+Bots do not shoot and nobody wins.
+
+**My page:** a Cloud9 GC player picks their name and sees their job, who to watch, what opponents can read about them and one thing to practise.
+
+**Add your matches:** load a CSV file with notes from scrims. They count for the bots, ability habits, Eka's calls and the map, and stay in your browser. Peekaboo then checks itself on them: did Boo name the right site, and did the habits come back? A new team becomes a new opponent. New match files: `npm run add:data` (`-- --dry-run` shows the steps).
+
+**For AI tools:** the server has a read-only MCP address with teams, rare plays, practice rounds, what happens after the plant and what usually follows a sign, for Claude or for WebStorm's AI tools. See [server/README.md](../server/README.md).

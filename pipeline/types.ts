@@ -1,3 +1,4 @@
+// Shapes of a round and what happens in it.
 export type Point = { x: number; y: number };
 export type Cast = Point & { t: number; team: string; player: string; agent: string; ability: string };
 export type Kill = { t: number; killer: string | null; killerTeam: string | null; victim: string; victimTeam: string; at: Point | null; from: Point | null };

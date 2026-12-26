@@ -1,3 +1,4 @@
+// Part of Eka: our last games, the calls and the jobs.
 import type { ReactNode } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
 import { splitDo, joinDo, type Job, type Last } from './match-plan.ts';

@@ -1,3 +1,4 @@
+// Part of Eka: which map first, what to practise and for how long.
 import { HOURS, practicePlan, scrims, type MapOrder } from './practice-plan.ts';
 
 export function PracticePlanView({ hours, onHours, maps, map, calls, onTrain, onPlan }: { hours: number; onHours: (h: number) => void; maps: MapOrder[]; map: string; calls: number; onTrain: (map: string) => void; onPlan: (map: string) => void }) {

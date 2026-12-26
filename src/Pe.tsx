@@ -1,3 +1,4 @@
+// Screen: Know it, what an opponent usually does and what we give away.
 import { useMemo, useState, type ReactNode } from 'react';
 import { advice } from './advice.ts';
 import type { MatchUp } from './Boo';

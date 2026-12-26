@@ -1,3 +1,4 @@
+// One small 3D figure next to some text.
 import { useEffect, useRef } from 'react';
 import { hideToy, playToy, showToy, type ToyKind } from './toys.ts';
 

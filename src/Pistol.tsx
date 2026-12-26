@@ -1,3 +1,4 @@
+// Screen: pistol rounds.
 import { useState } from 'react';
 import type { PistolData } from '../pipeline/pistol.ts';
 import type { MatchUp } from './Boo';

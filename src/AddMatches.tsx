@@ -1,3 +1,4 @@
+// Screen: add your own matches, and see how often Peekaboo was right in them.
 import { useMemo, useState } from 'react';
 import { Bars } from './Bars';
 import { nice } from './cards.ts';

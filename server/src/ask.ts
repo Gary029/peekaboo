@@ -1,3 +1,4 @@
+// The optional AI chat about a round. Off unless it is switched on with a key.
 import Anthropic from '@anthropic-ai/sdk';
 import { BadInput } from './plan.ts';
 import type { Rounds } from './rounds.ts';

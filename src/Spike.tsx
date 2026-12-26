@@ -1,3 +1,4 @@
+// Screen: when the spike goes down.
 import { useEffect, useMemo, useState } from 'react';
 import type { MatchUp } from './Boo';
 import { nice, type Card } from './cards.ts';

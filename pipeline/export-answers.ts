@@ -1,3 +1,4 @@
+// Writes public/results/answers.json: what other teams did against a habit. Usage: npm run export:answers
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findHabits } from '../src/cards.ts';

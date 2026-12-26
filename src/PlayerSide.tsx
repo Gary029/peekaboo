@@ -1,3 +1,4 @@
+// Part of training: one player hears their job and says if it worked.
 import { useEffect, useRef, useState } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
 import { nice } from './cards.ts';

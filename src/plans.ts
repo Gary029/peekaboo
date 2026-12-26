@@ -1,3 +1,4 @@
+// Saves plans in the browser, and on the server if there is one.
 import type { Card } from './cards.ts';
 
 export type Plan = { title: string; opponent: string; map: string; notes: string; cards: Card[] };

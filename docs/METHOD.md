@@ -9,16 +9,13 @@ Before a match, coaches look through old rounds to find where an opponent puts t
 3. **Compare with others.** "He uses it here in 60% of rounds" means little if every team does. A habit must be common for the player and clearly less common for other teams on the same agent, map and side. It needs at least 15 rounds and 2 matches, and small samples are pulled towards the usual rate.
 4. **Give each scout one job.** Pe shows what they usually do and how the team spends. Eka turns it into a match plan: the last meeting, at most three calls and one job for each player, then a practice plan. Boo shows the rounds where a player broke their own pattern: a rare place, a rare time or a rare gun.
 5. **Show the evidence.** Every number says how many rounds and matches it comes from. Below 15 rounds the app says "not enough data".
-
 6. **Say what to do with it.** Each screen starts with one line for the coach and one for the players. They are built from the counts on that screen.
 7. **After the plant.** 10,776 plants show how often teams won with more, even or fewer players alive, and what this opponent uses once the spike is down. See [SPIKE.md](SPIKE.md).
-
 8. **Name the playstyle.** A player's share of first fights, Operator rounds and abilities is compared with other teams on the same agent, map and side. A label needs 60 rounds in 4 matches. A team's early abilities are compared agent by agent, so its picks alone do not make it look different.
-
 9. **Read the pistol rounds.** A pistol habit is an ability used at the same place in at least 60% of a player's pistol rounds (three or more) and at least 25 points more often than others on the same agent, map and side. The two rounds after a lost pistol are split by gear: more than 8,000 credits for the team is called a buy.
 
 ## How it was tested
-Each check learns from earlier matches and is counted on later ones. The results are in the [README](../README.md#does-it-hold-up), including the weak ones. What did not pass changed the app:
+Each check learns from earlier matches and is counted on later ones. The results are in the [results](RESULTS.md), including the weak ones. What did not pass changed the app:
 - Attack site and speed did not repeat, so past plants are marked "for background only".
 - A player's own past walks did not describe their next match better than a typical player of the agent, so the practice bots walk like a mix of both. Their abilities are the player's own.
 - First fights looked like a strong habit until we compared players on the same agent. Then 207 habits were left, and they went from 47% to 31% in the next match (others 26%). Most of the old ones only said that somebody plays a fast agent.

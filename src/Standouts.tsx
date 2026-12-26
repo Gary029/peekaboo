@@ -1,3 +1,4 @@
+// Part of Pe: who stands out.
 import type { MapData } from './data.ts';
 import { comesBack, standouts, type PlayerFile } from './player-logic.ts';
 import { Toy } from './Toy.tsx';

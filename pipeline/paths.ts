@@ -1,3 +1,4 @@
+// Where the match data and the private extracts are.
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 

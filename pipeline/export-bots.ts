@@ -1,5 +1,5 @@
 // Writes the practice bots: one small file per team, map and side in public/results/bots/.
-// Counts per player and match only. No routes and no rounds, so nobody can rebuild the match files from them.
+// Counts per player and match. No full routes and no round numbers, but one match is a small sample, so many counts are 1.
 // Usage: npm run export:bots
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

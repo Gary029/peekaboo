@@ -1,3 +1,4 @@
+// Screen: Spot it, the rounds where a player broke their own pattern.
 import { useEffect, useRef, useState } from 'react';
 import { nice, type Card } from './cards.ts';
 import { type MapData, type WatchData, type WatchRound } from './data.ts';

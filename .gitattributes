@@ -1,0 +1,7 @@
+* text=auto eol=lf
+# Made by scripts, so GitHub folds them in diffs and leaves them out of the language bar.
+public/results/** linguist-generated
+docs/one-page/** linguist-documentation
+package-lock.json linguist-generated
+server/package-lock.json linguist-generated
+*.glb binary

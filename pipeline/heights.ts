@@ -1,3 +1,4 @@
+// Ground height for the 3D map. Pure functions.
 import type { Grid } from './map-counts.ts';
 
 /** Ground height of every floor square in metres above the lowest one: the middle value of where players stood.

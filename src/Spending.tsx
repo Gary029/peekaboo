@@ -1,3 +1,4 @@
+// Part of Pe: how much gear a team has.
 import { SoWhat } from './SoWhat.tsx';
 import { BANDS, MIN_SPENDING_ROUNDS, type SpendingData } from '../pipeline/spending.ts';
 
