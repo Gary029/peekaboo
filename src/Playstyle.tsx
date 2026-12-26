@@ -21,6 +21,7 @@ function agentsOf(d: MapData, team: string, map: string, player: string): string
 /** What kind of team and players these are, before the single habits. */
 export function Playstyle({ data, team, map, file, check, types, ours }: { data: MapData; team: string; map: string; file: StyleFile; check: StyleCheck | null; types: TypeMix | undefined; ours: boolean }) {
   const name = data.teams[team], five = data.lineup[team] ?? [], of = (list: Parameters<typeof labelsOf>[0], labels: Label[]) => labelsOf(list, labels), mix = types?.mixes[0], say = types && !ours ? typeAnswer(types, name) : null;
+  const players = five.map((p) => { const agents = agentsOf(data, team, map, p); return { id: p, name: data.players[p] ?? p, agents, type: agents[0] ? typeOf(agents[0]) : null, found: of(file.players[p], PLAYER_LABELS) }; }), clear = players.filter((p) => p.found?.length), rest = players.filter((p) => !p.found?.length);
   if (!file.teams[team]) return null; // a team from the coach's own notes
   return <>
     <h3 className="part">Playstyle</h3>
@@ -29,9 +30,9 @@ export function Playstyle({ data, team, map, file, check, types, ours }: { data:
         {mix && <ul className="crew">{TYPES.map((t, i) => mix[0][i] > 0 && <li key={t}><Toy kind={t} /><b>{mix[0][i]} {t}{mix[0][i] > 1 ? 's' : ''}</b><span>{CREW[t]}</span></li>)}</ul>}
         {mix && types && <p>Usual mix on {data.maps[map].name}: <b>{mixText(mix[0])}</b> <span className="small">({mix[1]} of {types.matches} {types.matches === 1 ? 'match' : 'matches'})</span></p>}
         {say && <p>{say}</p>}</li>
-      {five.map((p) => { const agents = agentsOf(data, team, map, p), type = agents[0] && typeOf(agents[0]); return (
-        <li key={p}>{type && <Toy kind={type} />}<h4>{data.players[p] ?? p}</h4>{agents[0] && <p className="small">{type && <b className={`type ${type}`}>{type}</b>} {agents.slice(0, 2).map(nice).join(', ')} on {data.maps[map].name}</p>}<Tags found={of(file.players[p], PLAYER_LABELS)} ours={ours} /></li>); })}
+      {clear.map((p) => <li key={p.id}>{p.type && <Toy kind={p.type} />}<h4>{p.name}</h4>{p.agents[0] && <p className="small">{p.type && <b className={`type ${p.type}`}>{p.type}</b>} {p.agents.slice(0, 2).map(nice).join(', ')} on {data.maps[map].name}</p>}<Tags found={p.found} ours={ours} /></li>)}
     </ul>
-    <p className="small">Bonk, Peep, Puff and Dome are our own characters, one for each agent type. They are not VALORANT agents. Labels are from all four maps, next to others on the same agent, map and side. Operator use is next to all players.{check && check.players.labels > 0 && ` This is a tendency, not a promise. We tested ${check.players.labels} player labels on later matches: ${pct(check.players.sameSide)} still leaned the same way, but only ${pct(check.players.sameLabel)} were strong enough for the same label again (by chance: about ${pct(check.players.anyone)}). Team labels were too few to test well.`}</p>
+    {rest.length > 0 && <p className="plain-players">{clear.length ? 'Close to the average: ' : 'All players are close to the average: '}{rest.map((p, i) => <span key={p.id}>{i > 0 && ', '}<b>{p.name}</b>{p.agents[0] ? ` (${nice(p.agents[0])})` : ''}</span>)}.</p>}
+    <details className="more"><summary>How we found these labels</summary><p className="small">Bonk, Peep, Puff and Dome are our own characters, one for each agent type. They are not VALORANT agents. Labels are from all four maps, next to others on the same agent, map and side. Operator use is next to all players.{check && check.players.labels > 0 && ` This is a tendency, not a promise. We tested ${check.players.labels} player labels on later matches: ${pct(check.players.sameSide)} still leaned the same way, but only ${pct(check.players.sameLabel)} were strong enough for the same label again (by chance: about ${pct(check.players.anyone)}). Team labels were too few to test well.`}</p></details>
   </>;
 }

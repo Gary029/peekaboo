@@ -94,7 +94,7 @@ export function PlanView({ pistol, live, out, data, watch, usual, surprises, che
   const auto = useMemo(() => jobsFor(data, live, team, map, calls, five), [data, live, team, map, plan.cards, five]);
   const jobs = auto.map((j) => { const own = plan.cards.find((c) => c.kind === 'job' && c.habit === `job|${j.player}`); return { ...j, text: own ? own.detail : j.text, edited: !!own }; });
   // Boo reads the same calls and jobs to our players, with the coach's own words.
-  const orders = JSON.stringify({ team, map, calls, jobs }); useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
+  const orders = JSON.stringify({ team, map, calls, jobs, proofs: calls.map(evidence) }); useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
   const setJob = (player: string, text: string | null) => { setSay(''); setPlan((p) => { const rest = p.cards.filter((c) => c.habit !== `job|${player}`); return { ...p, cards: text === null ? rest : [...rest, { kind: 'job', title: `Job for ${data.players[player] ?? player}`, detail: text, habit: `job|${player}` }] }; }); };
   const last = useMemo(() => lastTime(live, team, map), [live, team, map]), order = useMemo(() => mapOrder(data, live, team, out), [data, live, team, out]);
   const known = (['attack', 'defend'] as const).reduce((n, s) => n + (data.rounds[`${team}|${map}|${s}`]?.[0] ?? 0), 0);

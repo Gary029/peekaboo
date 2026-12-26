@@ -55,3 +55,8 @@ test('Boo reads messy speech with a tool, keeps the counts from our code, and re
   for (const bad of [{ ...body, text: '' }, { ...body, team: 'x' }, { ...body, now: { side: 'up' } }, { ...body, now: { ...now, near: { A: 99 } } }]) await assert.rejects(a2.live(bad, 'x')); assert.equal(asked.length, 2);
   replies.push(end('They will win 90%.')); const none = await a2.live(body, 'x'); assert.match(none.say, /did not catch/); await assert.rejects(a2.live(body, 'x'), /today/);
 });
+
+test('the server uses told positions and checks them', () => {
+  const now = { side: 'attack', near: {}, us: 5, them: 5, t: 25, stand: { B: 3 } }, r = rounds.likelyNow('FlyQuest Red', 'pearl', now); assert.ok(r.facts.some((f) => f.includes('3 near B')), r.facts.join(' | ')); assert.equal(r.now.stoodAt, 25);
+  for (const stand of [{ Z: 1 }, { B: 9 }]) assert.throws(() => rounds.likelyNow('FlyQuest Red', 'pearl', { ...now, stand }));
+});

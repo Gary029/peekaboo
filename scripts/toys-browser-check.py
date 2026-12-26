@@ -32,6 +32,7 @@ with sync_playwright() as p:
     page.goto('http://localhost:5180/#pe', wait_until='networkidle')
     page.locator('.versus select').nth(0).select_option(team)
     page.locator('.versus select').nth(1).select_option(game_map)
+    page.evaluate("document.querySelectorAll('#pe details').forEach((d) => { d.open = true; })")
     know = look('#pe', '.toy', 6, 'know')
     assert page.locator('#pe .crew li').count() >= 1
     page.evaluate("location.hash = 'boo'")

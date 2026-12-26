@@ -1,6 +1,7 @@
 // Turns what a coach says into the state of the round. Simple rules in this browser: nothing is guessed, and the page shows what was understood.
 import type { MapData } from './data.ts';
-import { fresh, lettersFor, type Now } from './live-logic.ts';
+import { fresh, lettersFor, putAt, type Now } from './live-logic.ts';
+import { STAND_FOR } from './site-model.ts';
 
 const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 /** Spoken words that sound like the letters of the sites. */
@@ -15,7 +16,7 @@ const plain = (s: string) => { let t = ` ${s.toLowerCase().replace(/[’']re\b/g
 /** `heard` is shown to the coach. `ask` is true when they want an answer now. */
 export type Heard = { now: Now; heard: string[]; ask: boolean };
 export function hear(d: MapData, map: string, before: Now, said: string): Heard {
-  let t = plain(said), now: Now = { ...before, near: { ...before.near }, seen: [...before.seen], ours: { ...before.ours }, theirs: { ...before.theirs } }; const heard: string[] = [], letters = lettersFor(d, map), places = d.maps[map].places;
+  let t = plain(said), now: Now = { ...before, near: { ...before.near }, seen: [...before.seen], ours: { ...before.ours }, theirs: { ...before.theirs }, stand: { ...before.stand } }; const heard: string[] = [], letters = lettersFor(d, map), places = d.maps[map].places;
   if (/\b(new|next) round\b|\breset\b|\bstart over\b/.test(t)) { now = fresh(now.side); heard.push('New round'); }
   const side = /\b(they|them|opponents?|enem(?:y|ies)) (are |re )?(now )?attack|\bwe (are |re )?(now )?defend|\bwe(?: are|re) on defen[cs]e/.test(t) ? 'attack' : /\b(they|them|opponents?|enem(?:y|ies)) (are |re )?(now )?defend|\bwe (are |re )?(now )?attack|\bwe(?: are|re) on attack/.test(t) ? 'defend' : /\b(switch|swap|change) sides?\b/.test(t) ? (now.side === 'attack' ? 'defend' : 'attack') : null;
   if (side) { if (side !== now.side) now = fresh(side); heard.push(side === 'attack' ? 'They attack' : 'They defend'); }
@@ -30,15 +31,30 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
   const left = t.match(/\b(?:([01]):([0-5]\d)|(\d{1,3}) (?:seconds?|secs?))( left| to go| remaining)?/) ?? t.match(/\b(1) minutes?(?: (\d{1,2}))?()( left)?/);
   if (left) { const v = left[1] ? 60 * +left[1] + Number(left[2] ?? 0) : +left[3], s = left[4] ? LENGTH - v : v; if (s >= 0 && s <= LENGTH) { now.t = s; heard.push(`${s} seconds in`); } t = t.replace(left[0], ' '); }
 
-  // Places first ("A main", "garage"), then a site letter on its own ("near A", "on bee").
+  // Where they stand gets old fast, so it is dropped when the clock moved on.
+  if (now.t !== null && now.stoodAt !== null && now.t - now.stoodAt > STAND_FOR) { now.stand = {}; now.stoodAt = null; }
   const names = places.map((p, i) => ({ i, p, name: p.name.toLowerCase().replace(/ \(.*\)/, '') })).filter((x) => x.p.kind !== 'spawn').sort((a, b) => b.name.length - a.name.length);
-  let place: number | null = null, letter: string | null = null;
+  let place: number | null = null, letter: string | null = null, group: string | null = null;
+  // "Three at A", "two players near B main", "nobody on C": where the attackers stand. Our own players are not counted.
+  if (now.side === 'attack' && !/\bnot\b|n[’']t\b|\b(?:dont|didnt|isnt|arent)\b/.test(t)) {
+    const near = '(?:near|on|at|to|towards?|into|in|inside|outside|around|rushing|pushing|holding|going)', who = '(?: (?:of them|players?|people|guys|enem(?:y|ies)|opponents?|attackers?|more))?', doing = '(?: (?:are|is|left|going|coming|running|rushing|standing|waiting|moving|all))*';
+    const spots = [...names.map((x) => ({ letter: letters.find((y) => x.p.name.startsWith(`${y} `)) ?? null, name: x.p.name, at: `(?:${near} )?(?:the )?${SOUND[x.name[0]] && x.name[1] === ' ' ? `(?:${SOUND[x.name[0]]})${x.name.slice(1)}` : x.name}` })), ...letters.map((l) => ({ letter: l as string | null, name: l, at: `${near} (?:site )?(?:${SOUND[l.toLowerCase()] ?? l.toLowerCase()})(?! (?:time|moment|\\w+ (?:${THINGS})|${THINGS})\\b)` }))];
+    for (const x of spots) for (let m; (m = t.match(new RegExp(`(\\b(?:we(?! (?:see|saw|hear|heard|spotted|think|have seen)\\b)|our|us|my)\\b[^0-9;]*)?(?<!\\b(?:lost|got|killed) )\\b(all [1-5]|all|every(?:one|body)|no ?body|no one|none|a couple|[0-5])${who}${doing} ${x.at}\\b`))); ) {
+      t = t.replace(m[0], ' ; '); if (m[1]) { heard.push('I count only their players, not ours'); continue; }
+      if (!x.letter) { heard.push(`${x.name} is not near one site, so I do not count it`); continue; }
+      const n = /^(no|0)/.test(m[2]) ? 0 : m[2] === 'a couple' ? 2 : /^\d/.test(m[2]) ? +m[2] : m[2].match(/\d/) ? +m[2].match(/\d/)![0] : now.them;
+      now = putAt(now, x.letter, n); group = x.letter; heard.push(now.stand[x.letter] ? `${now.stand[x.letter]} of them near ${x.letter}` : `Nobody near ${x.letter}`);
+    }
+  }
+  // Places first ("A main", "garage"), then a site letter on its own ("near A", "on bee").
   for (const x of names) { const l = SOUND[x.name[0]] && x.name[1] === ' ' ? `(?:${SOUND[x.name[0]]})${x.name.slice(1)}` : x.name, m = t.match(new RegExp(`\\b${l}\\b`)); if (m) { place = x.i; letter = letters.find((y) => x.p.name.startsWith(`${y} `)) ?? null; t = t.replace(m[0], ' '); break; } }
   // "a" is also a small word, so on its own it needs "near", "on", "at" or "to" before it, and no thing after it.
   if (place === null) for (const l of letters) { const m = t.match(new RegExp(`\\b(?:near|on|at|to|towards?|into|in|going|down|planted|around|rushing) (?:${SOUND[l.toLowerCase()] ?? l.toLowerCase()})(?! (?:\\w+ )?(?:${THINGS})\\b)\\b`)); if (m) { letter = l; t = t.replace(m[0], ' '); break; } }
   if (/\b(spike|bomb)( is| s)?( down| planted)|\bplanted\b|\bthey plant/.test(t) || (/\b(spike|bomb)\b/.test(t) && /\b(down|planted)\b/.test(plain(said)))) { now.plant = letter ?? now.plant ?? letters[0]; if (letter) heard.push(`Spike down at ${letter}`); else { now.plant = before.plant ?? '?'; heard.push('Spike down'); } return { now, heard, ask: true }; }
   // "We lost one at A": the place of a kill is a sign too. "Garage" is between sites, so it is not counted.
   if (letter && !alive && (lost.ours || lost.theirs)) { for (const who of ['ours', 'theirs'] as const) if (lost[who]) { now[who][letter] = Math.min(5, (now[who][letter] ?? 0) + lost[who]); heard.push(`${who === 'ours' ? 'We lost' : 'They lost'} ${lost[who]} at ${letter}`); } }
+  if (letter && lost.theirs && now.stand[letter]) now.stand[letter] = Math.max(0, now.stand[letter] - lost.theirs);
+  if (place === null && !letter && group) letter = new RegExp(`\\b(${THINGS})\\b`).test(t) ? group : null; // "three at A with two smokes"
   const things = [...t.matchAll(new RegExp(`(?:\\b(\\d+|another|more|a couple of) )?(?:more )?(?:\\w+ )?\\b(${THINGS})\\b`, 'g'))];
   if (things.length || place !== null || letter) {
     now.place = place; now.site = letter; const where = place !== null ? places[place].name : letter ? `${letter}` : '';

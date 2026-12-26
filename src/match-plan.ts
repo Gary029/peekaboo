@@ -68,18 +68,18 @@ export function againstUs(live: LiveData, h: Habit): string {
 }
 export const timing = (live: LiveData, h: Habit) => { const m = live.moves[`${h.team}|${h.map}|${h.side}`]?.find((x) => x.player === h.player && x.agent === h.agent && x.ability === h.ability && x.place === h.place); return m ? (m.t[2] <= 3 ? 'Usually at the start of the round.' : `Usually ${m.t[0]} to ${m.t[2]} seconds in.`) : ''; };
 
-export type Job = { player: string; name: string; agent: string | null; text: string; why: string };
+export type Job = { player: string; name: string; agent: string | null; text: string; why: string; /** The call they lead or back up, from 0. */ call: number | null };
 /** One short job for each of our players: the call they lead, or who they back up, and what others can read about them. */
 export function jobsFor(d: MapData, live: LiveData, team: string, map: string, calls: Card[], five: Ours[]): Job[] {
   const real = calls.filter((c) => c.title.trim()), tells = findHabits(d, CLOUD9_GC, map).sort((a, b) => b.gap - a.gap); let spare = 0;
   const leads = new Map(five.map((p) => [p.player, real.flatMap((c, i) => (c.detail.startsWith(`${called(p)} leads`) ? [i] : []))]));
   return five.map((p) => {
-    const mine = leads.get(p.player)!, tell = tells.find((h) => h.player === p.player), parts: string[] = [];
+    const mine = leads.get(p.player)!, tell = tells.find((h) => h.player === p.player), parts: string[] = []; let call: number | null = mine[0] ?? null;
     if (mine.length) parts.push(...mine.map((i) => `Lead call ${i + 1}: ${real[i].title}.`));
-    else if (real.length) { const led = real.map((c, i) => ({ i, who: five.find((x) => c.detail.startsWith(`${called(x)} leads`)) })).filter((x) => x.who), x = led[spare++ % Math.max(1, led.length)]; parts.push(x ? `Back up ${x.who!.name} on call ${x.i + 1}. Stay close enough to trade.` : 'Know the calls and say what you see.'); }
+    else if (real.length) { const led = real.map((c, i) => ({ i, who: five.find((x) => c.detail.startsWith(`${called(x)} leads`)) })).filter((x) => x.who), x = led[spare++ % Math.max(1, led.length)]; call = x?.i ?? null; parts.push(x ? `Back up ${x.who!.name} on call ${x.i + 1}. Stay close enough to trade.` : 'Know the calls and say what you see.'); }
     if (tell) parts.push(`They can read your ${nice(tell.ability)} at ${d.maps[map].places[tell.place].name} on ${tell.side === 'attack' ? 'attack' : 'defence'}. Prepare a second spot.`);
     if (!parts.length) parts.push('We have no clear habit to warn you about. Play your normal game and tell us what you see early.');
-    return { player: p.player, name: p.name, agent: p.agent, text: parts.join(' '), why: tell ? proof(d, tell) : '' };
+    return { player: p.player, name: p.name, agent: p.agent, text: parts.join(' '), why: tell ? proof(d, tell) : '', call };
   });
 }
 export type Last = { here: Meeting[]; other: Meeting[]; did: Move[] };

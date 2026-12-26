@@ -105,17 +105,15 @@ with sync_playwright() as p:
     page.wait_for_timeout(500)
     assert same(spike.locator('.stage3d').screenshot(), counts), 'the counts must come back after the blast'
 
-    # Who stands out, for the coach and for one player.
+    # Who stands out, for the coach.
     page.locator('nav').get_by_role('button', name='Know it').click()
     who = page.locator('.standouts')
     assert who.locator('.picks li').count() == 4 and 'close to chance' in who.text_content()
-    who.get_by_text('All five players').click()
+    who.get_by_text('All five players, and how sure this is').click()
     assert who.locator('tbody tr').count() == 5
     page.get_by_role('button', name='What we give away').click()
-    who.get_by_role('button', name='For a player').click()
-    who.get_by_role('button', name='sarie').click()
-    assert who.locator('h4').text_content() == 'sarie' and 'Look at this' in who.text_content() and who.locator('table, .picks').count() == 0
-    if out: who.screenshot(path=f'{out}/map-player-{width}.png')
+    who.get_by_role('button', name='Open My page').click()
+    assert page.locator('#me').is_visible() and page.locator('.who-am-i li').count() == 5
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth') and not errors, errors
     print(f'{width}: map figures OK')
     b.close()

@@ -14,16 +14,26 @@ with sync_playwright() as p:
     broken = lambda: any(w in page.evaluate("document.querySelector('main').textContent") for w in ('NaN', 'undefined', 'Infinity'))
     page.goto('http://localhost:5180', wait_until='networkidle')
     before = page.locator('#pe').text_content()
-    page.get_by_role('button', name='Play a practice round').click()
-    page.locator('.own summary').click()
-    load = lambda text: page.locator('.own input[type=file]').set_input_files({'name': 'rounds.csv', 'mimeType': 'text/csv', 'buffer': text.encode()})
+    page.get_by_role('button', name='Add your matches').first.click()
+    load = lambda text: page.locator('#add input[type=file]').set_input_files({'name': 'rounds.csv', 'mimeType': 'text/csv', 'buffer': text.encode()})
     load(f'{head}\n2026-12-20,FlyQuest Rad,us,Haven,defence,1,x,cypher,5,Garage,')
     page.get_by_text('Check the spelling').wait_for()
     load(f'{head}\n2026-12-20,Night Owls,us,Lotus,defence,1,x,cypher,5,A Site,')
     page.get_by_text('patch column').wait_for()
+    # The example is only shown: it is not kept and counted nowhere.
+    page.get_by_role('button', name='Try the example').click()
+    page.get_by_text('Made-up rounds.').wait_for()
+    assert 'Right in' in page.locator('.own-check').text_content() and page.locator('.mine').count() == 0
+    page.get_by_text('Every round Boo was asked about').click()
+    assert page.locator('.own-check tbody tr').count() == 10 and not broken()
+    if len(sys.argv) > 2: page.locator('#add').screenshot(path=f'{sys.argv[2]}/add-{width}.png')
+    page.get_by_role('button', name='Close the example').click()
+    assert page.locator('.own-check').count() == 0
     load('\n'.join([head, *rows]))
     page.get_by_text('Added 24 rounds for Night Owls on Haven').wait_for()
+    assert 'Not checked yet' in page.locator('.own-check').text_content() and 'Nothing to check' in page.locator('.own-check').text_content()
 
+    page.get_by_role('button', name='Play a practice round').click()
     versus = page.locator('.versus select')
     versus.nth(0).select_option(label='Night Owls'); versus.nth(1).select_option(label='Haven')
     page.wait_for_timeout(1500)
@@ -49,8 +59,7 @@ with sync_playwright() as p:
     assert 'Night Owls' not in versus.nth(0).text_content() and shown() == before
     mine.check()
     assert versus.nth(0).locator('option:checked').text_content() == 'Night Owls'
-    page.get_by_role('button', name='Play a practice round').click()
-    page.locator('.own summary').click()
+    page.get_by_role('button', name='Add your matches').first.click()
     page.get_by_role('button', name='Remove my rounds').click()
     assert mine.count() == 0 and shown() == before and not broken()
     assert not errors, errors

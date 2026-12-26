@@ -62,7 +62,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const still = (s: number) => (s < PLANT + FUSE ? PLANT : s < PLANT + FUSE + BLAST ? PLANT + FUSE + BLAST * 0.3 : STORY);
 
 /** One smooth surface for the whole map: slopes between close heights, cliffs between far ones, and a lit edge around it. */
-function terrain(g: MapInfo, tall: (number | null)[]) {
+export function terrain(g: MapInfo, tall: (number | null)[]) {
   const pos: number[] = [], col: number[] = [], cells: number[] = [], edge: number[] = [], edgeCol: number[] = [], grid: number[] = [], inside = new Set(g.outline), top = Math.max(1, ...tall.map((v) => v ?? 0));
   const low = hue('#46366d'), high = hue('#9a86cf'), site = hue('#d9a441'), side = hue('#2f2350'), glow = hue('#8f6bff'), dark = new THREE.Color(0, 0, 0);
   const h = (c: number) => (tall[c] ?? 0) / M, has = (x: number, y: number) => x >= 0 && y >= 0 && x < g.cols && y < g.rows && inside.has(y * g.cols + x);

@@ -3,11 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { hear } from '../src/listen.ts';
-import { fresh, tell, type Now } from '../src/live-logic.ts';
-import { chances, guess, partsOf, signsOf, type SiteModel } from '../src/site-model.ts';
+import { fresh, putAt, tell, type Now } from '../src/live-logic.ts';
+import { chances, guess, partsOf, signsOf, STAND_FOR, standing, standKey, standParts, type SiteModel } from '../src/site-model.ts';
 import { cellOf, turn } from './map-counts.ts';
 import type { PistolMap } from './pistol.ts';
-import { fit, rowsOf } from './site-train.ts';
+import { biggest, fit, rowsOf } from './site-train.ts';
+import { nearSites } from './stand.ts';
 
 const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../public/results/${n}.json`), 'utf8'));
 const none = { near: 0, recent: 0, attackers: 0, defenders: 0 };
@@ -44,4 +45,34 @@ test('with a model Boo gives the odds, its reasons and the counts; without one, 
 test('the published test is better than the counts on every map', () => {
   const c = read('site-model-check'); assert.ok(c.gain[0] > 0); for (const m of Object.values(c.maps) as { model: { loss: number }; counts: { loss: number } }[]) assert.ok(m.model.loss < m.counts.loss);
   assert.ok(Math.abs(c.model.said - c.model.right) < 0.03, 'what it says is about how often it is right');
+});
+
+test('Boo hears where they stand, and never counts our own players', () => {
+  const d = read('map'), at = (words: string[], n: Now = fresh('attack')) => words.reduce<Now>((x, w) => hear(d, 'haven', x, w).now, n).stand;
+  for (const [said, want] of [['three at A', { A: 3 }], ['three of them are at bee', { B: 3 }], ['two players near C and one at B', { C: 2, B: 1 }], ['three A lobby', { A: 3 }], ['everyone is at A', { A: 5 }], ['all five going B', { B: 5 }], ['a couple at see', { C: 2 }], ['nobody on C', { C: 0 }],
+    ['I think there are four rushing B', { B: 4 }], ['we see three at A', { A: 3 }], ['we lost one, three at A', { A: 3 }], ['we have two at A', {}], ['we lost one at A', {}], ['they lost one at A', {}], ['not three at A', {}], ['two at garage', {}], ['one at a time', {}], ['two on two', {}], ['two smokes on A', {}], ['one smoke at A', {}]] as const) assert.deepEqual(at([said]), want, said);
+  const both = hear(d, 'haven', fresh('attack'), 'three at A with two smokes').now; assert.deepEqual([both.stand, both.near], [{ A: 3 }, { A: 2 }]);
+  assert.deepEqual(at(['three at A', 'they lost one at A']), { A: 2 }); assert.deepEqual(at(['three at A', 'four at C']), { A: 1, C: 4 }, 'nobody stands twice'); assert.deepEqual(putAt({ ...fresh('attack'), them: 2 }, 'A', 4).stand, { A: 2 });
+  assert.deepEqual(at(['three at A'], fresh('defend')), {}, 'only when they attack');
+});
+test('a position gets old after a few seconds', () => {
+  const d = read('map'), now = hear(d, 'haven', fresh('attack'), 'three at A, 20 seconds in').now; assert.deepEqual([now.stand, now.stoodAt], [{ A: 3 }, 20]);
+  assert.deepEqual(standing({ ...now, t: 20 + STAND_FOR }, ['A', 'B', 'C']), [3, 0, 0]); assert.equal(standing({ ...now, t: 21 + STAND_FOR }, ['A', 'B', 'C']), null); assert.deepEqual(hear(d, 'haven', now, '30 seconds in').now.stand, {});
+  assert.deepEqual([standKey([1, 3, 0], ['A', 'B', 'C']), standKey([2, 2, 0], ['A', 'B', 'C']), standKey([0, 0, 0], ['A', 'B', 'C'])], ['B3', null, null]);
+});
+test('positions use their own weights, and count without a model', () => {
+  const d = read('map'), told = putAt({ ...fresh('attack'), t: 15 }, 'B', 3), zero = Array(14).fill(0), side = (l: number) => [0, 1].flatMap((i) => standParts(i === l ? 3 : 0));
+  const p = fit(Array.from({ length: 300 }, (_, i) => ({ x: [...zero, ...side(i % 2)], y: i % 10 === 0 ? 1 - (i % 2) : i % 2 })), 2), model: SiteModel = { split: { 15: { letters: ['A', 'B'], w, p } } };
+  const g = guess(model, 'split', told, ['A', 'B'])!; assert.equal(g.site, 'B'); assert.ok(g.share > 0.8); assert.equal(g.reasons[0].what, 'stand');
+  assert.equal(guess(toy, 'split', told, ['A', 'B']), null, 'an older model without positions stays silent');
+  const live = read('live'), src = { data: d, live, spike: null, team: Object.keys(d.teams)[0], map: 'split' }, a = tell(src, told), row = live.stand.split['15'].B3, all = (row.A ?? 0) + (row.B ?? 0);
+  assert.ok(a.facts.some((f) => f.includes(`3 near B`) && f.includes(`of ${all.toLocaleString('en-GB')} planted rounds`)), a.facts.join(' | '));
+});
+test('positions come from the last known place of living attackers, never from later', () => {
+  const m: PistolMap = read('map').maps.split, cell = (l: string) => spot(m, m.near.findIndex((n) => n >= 0 && m.places[n].kind === 'site' && m.places[n].name.startsWith(l))), a = cell('A'), b = cell('B');
+  const r = { kills: [{ t: 12, victim: 'dead' }] } as never, tracks = { moves: [0, a.x, a.y, 30, b.x, b.y], dead: [0, a.x, a.y], late: [28, b.x, b.y], enemy: [0, b.x, b.y] }, five = ['moves', 'dead', 'late'];
+  assert.deepEqual(nearSites(tracks, five, r, m, 10), [2, 0]); assert.deepEqual(nearSites(tracks, five, r, m, 15), [1, 0]); assert.deepEqual(nearSites(tracks, five, r, m, 35), [0, 2]); assert.deepEqual(biggest([1, 3, 1]), [0, 3, 0]);
+});
+test('with positions the published test is better than without, and as sure as it is right', () => {
+  const { stand, model } = read('site-model-check'); assert.ok(stand.gain[0] > 0); assert.ok(stand.group.named > model.named + 0.1); assert.ok(stand.late.loss < model.loss, 'also when five seconds old'); for (const k of ['all', 'group', 'late', 'counts']) assert.ok(Math.abs(stand[k].said - stand[k].right) < 0.03, k);
 });

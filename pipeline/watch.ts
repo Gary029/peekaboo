@@ -60,3 +60,9 @@ export function winLine(r: Round, table: WinTable, side: 'attack' | 'defend'): [
   line.push([Math.round(Math.max(r.end ?? 0, line.at(-1)![0])), Number(r.winner === r[side].team)]);
   return line;
 }
+/** At most a few from each person, in the same order, so one busy player does not fill the list. */
+export function fair<T>(list: T[], who: (x: T) => string, limit: number, each = 3): T[] {
+  const n = new Map<string, number>(), out: T[] = [];
+  for (const x of list) { const k = who(x), had = n.get(k) ?? 0; if (had >= each || out.length >= limit) continue; n.set(k, had + 1); out.push(x); }
+  return out;
+}

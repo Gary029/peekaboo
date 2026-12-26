@@ -1,0 +1,41 @@
+import { typeOf } from './agent-types.ts';
+import { Bars } from './Bars.tsx';
+import { nice, proof, type Habit } from './cards.ts';
+import type { MapData, UsualData } from './data.ts';
+import { myPage } from './my-page.ts';
+import { forPlayer, type PlayerFile } from './player-logic.ts';
+import type { Orders } from './player-side.ts';
+import { Toy } from './Toy.tsx';
+import { usualProof, usualTitle } from './usual.ts';
+
+/** For one of our players: four short answers, and nothing about who is better. */
+export function MyPageView({ data, usual, orders, standing, me, onMe, onShow, onTrain }: { data: MapData; usual: UsualData; orders: Orders | null; standing: PlayerFile | null; me: string; onMe: (player: string) => void; onShow: (h: Habit) => void; onTrain: () => void }) {
+  if (!orders) return null;
+  const page = myPage(data, usual, orders, me), row = standing?.players[me], say = row ? forPlayer(row) : null, name = data.teams[orders.team], where = data.maps[orders.map].name;
+  const kind = (agent: string | null) => (agent ? typeOf(agent) : null), mine = page && kind(page.job.agent);
+  return <section id="me" className="me-view" aria-labelledby="me-title">
+    <h2 id="me-title">My page</h2>
+    {!page ? <><p>For Cloud9 GC players. Who are you?</p>
+      <ul className="who-am-i">{orders.jobs.map((j) => { const t = kind(j.agent); return <li key={j.player}><button type="button" onClick={() => onMe(j.player)}>{t && <Toy kind={t} />}<b>{j.name}</b>{j.agent && <span>{nice(j.agent)}</span>}</button></li>; })}</ul></>
+      : <>
+        <div className="tokens" role="group" aria-label="Who are you?">{orders.jobs.map((j) => <button key={j.player} type="button" className="wide" aria-pressed={j.player === me} onClick={() => onMe(j.player)}>{j.name}</button>)}</div>
+        <div className="my-job">{mine && <Toy key={me} kind={mine} />}<div><h3>My job</h3><p className="big-line">{page.job.text}</p><p className="small">{page.job.name}{page.job.agent && `, ${nice(page.job.agent)}`}, against {name} on {where}. Your coach can change it in the match plan.</p></div></div>
+        <div className="my-cards">
+          <article><h3>Who I watch</h3>
+            {page.watch ? <><h4>{page.watch.title}</h4><p>{page.watch.we}</p>{page.watch.ifNot && <p><b>If it does not come:</b> {page.watch.ifNot}</p>}
+              {page.watch.proof && <details><summary>The numbers</summary><p className="small">{page.watch.proof}</p></details>}
+              {page.watch.habit && <div className="actions"><button type="button" onClick={() => onShow(page.watch!.habit!)}>See it on the map</button></div>}</>
+              : <p>There is no call against {name} here yet. Ask your coach.</p>}</article>
+          <article><h3>What they can read about me</h3>
+            {page.tells.map((h) => <div key={h.id} className="tell"><h4>{nice(h.ability)} from {data.maps[orders.map].places[h.place].name}, {h.side === 'attack' ? 'attack' : 'defence'}</h4><Bars us="You" share={h.n / h.rounds} usual={h.usual} /><details><summary>The numbers</summary><p className="small">{proof(data, h)}</p></details></div>)}
+            {!page.tells.length && page.person && <div className="tell"><h4>{usualTitle(data, page.person)}</h4><Bars us="You" share={page.person.n / page.person.rounds} usual={page.person.usual} /><details><summary>The numbers</summary><p className="small">{usualProof(page.person)}</p></details></div>}
+            {!page.tells.length && !page.person && <p>Nothing clear on {where}. Good: keep it that way.</p>}
+            {page.tells[0] && <div className="actions"><button type="button" onClick={() => onShow(page.tells[0])}>See it on the map</button></div>}</article>
+          <article><h3>One thing to practise</h3><p>{page.practise.what}</p><p className="small">{page.practise.done}</p>
+            <div className="actions"><button type="button" className="main" onClick={onTrain}>Practise with Boo</button></div></article>
+        </div>
+        {say && row && <div className="my-job note"><div><h3>From your past rounds</h3><p><b className="tag">Keep it</b> {say.good}</p><p><b className="tag">Look at this</b> {say.next}</p><p className="small">From {row.rounds} rounds in {row.matches} matches, on all four maps. This is about rounds, not about how good you are.</p></div></div>}
+        <p className="small">The counts are real. What to do about them is our suggestion, so talk to your coach first.</p>
+      </>}
+  </section>;
+}

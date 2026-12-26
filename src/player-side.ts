@@ -7,7 +7,7 @@ import { fresh, moveText } from './live-logic.ts';
 import { splitDo, type Job } from './match-plan.ts';
 
 /** What Eka's match plan says right now, with the coach's own words. */
-export type Orders = { team: string; map: string; calls: Card[]; jobs: Job[] };
+export type Orders = { team: string; map: string; calls: Card[]; jobs: Job[]; /** The counts behind each call. */ proofs?: string[] };
 export type Ask = { kind: 'good' | 'bad' | 'undo' | 'job' | 'score' | 'none' } | { kind: 'answer'; say: string };
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, to: 2, too: 2 };
 const plain = (s: string) => ` ${s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;

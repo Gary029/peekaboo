@@ -9,7 +9,7 @@ import { typeOf, TYPES } from './agent-types.ts';
 import { CREW } from './toys.ts';
 import { Map3D, ViewSwitch, type View } from './Map3D';
 import { placeLabels } from './MapView';
-import { COLUMNS, merge, readRounds } from './own-rounds.ts';
+import { merge } from './own-rounds.ts';
 import { botsFor, ENOUGH, fileNames, MANY, playRound, rarePlays, sideName, siteCell, sites as sitesOf, spawn, STYLES, tryMany, walkPlan, type Files, type Line, type Picks, type Setup, type Side, type Spec, type Style } from './round.ts';
 import { SoWhat } from './SoWhat.tsx';
 import { botsAnswer } from './so-what.ts';
@@ -27,8 +27,8 @@ function load<T>(name: string): Promise<T | null> {
 type Loaded = Files & { key: string };
 
 /** Eka's practice round: the opponent's bots on the map, against a plan you draw or against Cloud9 GC's own bots. */
-export function BotsView({ published, own, saved, onOwn, data, watch, match, active, view, onView, onPractise, onBoo }: { published: MapData; own: BotTeam[]; saved: boolean; onOwn: (text: string) => boolean; data: MapData; watch: WatchData; match: MatchUp; active: boolean; view: View; onView: (v: View) => void; onPractise: (c: Card) => void; onBoo: () => void }) {
-  const [side, setSide] = useState<Side>('defend'), [say, setSay] = useState('');
+export function BotsView({ published, own, onAdd, data, watch, match, active, view, onView, onPractise, onBoo }: { published: MapData; own: BotTeam[]; onAdd: () => void; data: MapData; watch: WatchData; match: MatchUp; active: boolean; view: View; onView: (v: View) => void; onPractise: (c: Card) => void; onBoo: () => void }) {
+  const [side, setSide] = useState<Side>('defend');
   const [got, setGot] = useState<Loaded | null>(null), [failed, setFailed] = useState(false), [seen, setSeen] = useState(false), ourSide: Side = side === 'attack' ? 'defend' : 'attack', key = `${match.team}-${match.map}-${side}`;
   useEffect(() => { if (active) setSeen(true); }, [active]);
   useEffect(() => {
@@ -40,14 +40,6 @@ export function BotsView({ published, own, saved, onOwn, data, watch, match, act
       .then(([theirs, ours, attack, defend, a, b]) => { if (live) setGot({ key, theirs: theirs ?? empty(match.team, side), ours: ours ?? empty(CLOUD9_GC, ourSide), leagues: { attack: attack ?? {}, defend: defend ?? {} }, typical: { attack: a ?? nobody, defend: b ?? nobody } }); }, () => { if (live) setFailed(true); });
     return () => { live = false; };
   }, [seen, key]);
-  const add = async (file?: File) => {
-    if (!file) return;
-    try {
-      const t = await file.text(), teams = readRounds(t, published), rounds = teams.reduce((n, x) => n + x.matches.reduce((m, y) => m + y.rounds, 0), 0);
-      const kept = onOwn(t); setSay(`Added ${rounds} rounds for ${[...new Set(teams.map((x) => `${x.name ?? data.teams[x.team]} on ${data.maps[x.map].name} ${sideName(x.side)}`))].join(', ')}. ${kept ? 'They stay in this browser.' : 'This browser could not keep them for next time.'}`);
-    } catch (e) { setSay(e instanceof Error ? e.message : 'That file could not be read.'); }
-  };
-  const forget = () => { onOwn(''); setSay('Your own rounds are removed.'); };
   return (
     <section id="bots" className="bots" aria-labelledby="bots-title">
       <h2 id="bots-title">Practice round</h2>
@@ -57,15 +49,7 @@ export function BotsView({ published, own, saved, onOwn, data, watch, match, act
       </div>
       {got?.key === key ? <Arena key={`${key}|${own.map((t) => t.matches.map((m) => `${m.id}:${m.rounds}`).join()).join(';')}`} data={data} watch={watch} match={match} got={got} own={own} active={active} view={view} onView={onView} onPractise={onPractise} onBoo={onBoo} />
         : <p className="wait">{failed ? 'The bots could not be loaded. Check the connection and choose a side again.' : 'Loading the bots…'}</p>}
-      <details className="own">
-        <summary>Add your own rounds</summary>
-        <p>Note scrims in a spreadsheet and save it as CSV, one line per note: where a player was at which second, and the ability if they used one. The rounds then count for the bots, for ability habits, Eka's cards and the map. A team that is not in Peekaboo yet becomes a new opponent. The file stays in this browser, but a card you save in a plan is saved with that plan.</p>
-        <p>A player counts only in rounds where you noted them, so also note rounds without an ability. Do not add official matches that Peekaboo already has, or they count twice. For a second match on the same day, write the other team as "Name 2".</p>
-        <p className="small">Columns: {COLUMNS.join(', ')}. For Lotus and Pearl also add patch, such as 13.08, because their layout changed. <a href={`${import.meta.env.BASE_URL}example-rounds.csv`} download>Download an example</a> with made-up rounds.</p>
-        <div className="actions"><label className="file">Choose a CSV file<input type="file" accept=".csv,text/csv,text/plain" onChange={(e) => { void add(e.target.files?.[0]); e.target.value = ''; }} /></label>
-          {saved && <button type="button" onClick={forget}>Remove my rounds</button>}</div>
-        <p className="say" role="status">{say}</p>
-      </details>
+      <div className="actions"><button type="button" onClick={onAdd}>Add your matches</button></div>
     </section>
   );
 }

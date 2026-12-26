@@ -5,9 +5,10 @@ import { findHabits, firstMatchUp, type Card } from './cards.ts';
 import { BotsView } from './Practice';
 import { CLOUD9_GC, type MapData, type UsualCheck, type UsualData, type WatchData } from './data.ts';
 import { has3D, type View } from './Map3D';
-import { LiveView, type LiveCheck, type LiveMode, type ModelCheck } from './Live';
+import { LiveView, type LiveCheck, type LiveMode, type ModelCheck, type Role } from './Live';
 import type { Orders } from './player-side.ts';
 import type { SiteModel } from './site-model.ts';
+import { MyPageView } from './MyPage';
 import { MapView } from './MapView';
 import { Mascot, type Kind } from './Mascot';
 import { PeView } from './Pe';
@@ -21,7 +22,8 @@ import type { LiveData } from '../pipeline/live.ts';
 import type { PlayerFile } from './player-logic.ts';
 import type { StyleCheck, StyleFile } from './style-labels.ts';
 import { withOwn } from './own-counts.ts';
-import { readRounds } from './own-rounds.ts';
+import { readRounds, type Note } from './own-rounds.ts';
+import { AddMatches } from './AddMatches';
 import type { SpikeData } from '../pipeline/spike-types.ts';
 import type { SurprisesData } from '../pipeline/surprise-types.ts';
 import type { AnswersCheck, AnswersData } from './answers.ts';
@@ -30,7 +32,7 @@ import './style.css';
 
 const get = (name: string) => fetch(`${import.meta.env.BASE_URL}results/${name}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))));
 const STORE = 'peekaboo.rounds';
-const SCREENS = ['pe', 'plan', 'boo', 'live', 'pistol', 'spike', 'bots', 'map'] as const;
+const SCREENS = ['pe', 'plan', 'boo', 'live', 'pistol', 'spike', 'bots', 'map', 'me', 'add'] as const;
 /** Maps in the data that were out of the pool on 25 December 2026 (patch 13.08 and later). Change this with each new act. */
 const OUT = new Set(['split', 'pearl']);
 type Screen = (typeof SCREENS)[number];
@@ -45,7 +47,7 @@ const asked = (): Screen => { const h = location.hash.slice(1) as Screen; return
 function Game({ data: published, watch, usual, spending, surprises, gearCheck, check, usualCheck, answers, answersCheck, lookBack, spike, standing, styles, stylesCheck, pistol, pistolCheck, live, liveCheck, model, modelCheck }: { standing: PlayerFile | null; model: SiteModel | null; modelCheck: ModelCheck | null; live: LiveData; liveCheck: LiveCheck | null; pistol: PistolData | null; pistolCheck: PistolCheck | null; styles: StyleFile | null; stylesCheck: StyleCheck | null; spike: SpikeData | null; data: MapData; watch: WatchData; usual: UsualData; spending: SpendingData; surprises: SurprisesData; gearCheck: GearCheck | null; check: Check | null; usualCheck: UsualCheck | null; answers: AnswersData | null; answersCheck: AnswersCheck | null; lookBack: LookBackFile | null }) {
   const [text, setText] = useState(() => { try { return localStorage.getItem(STORE) ?? ''; } catch { return ''; } }), [counted, setCounted] = useState(true);
   // A coach's own rounds stay in this browser and are added to the published counts here, for every screen at once.
-  const mine = useMemo(() => { try { const own = text ? readRounds(text, published) : []; return { own, all: withOwn(published, own), rounds: own.reduce((n, t) => n + t.matches.reduce((m, x) => m + x.rounds, 0), 0), error: '' }; } catch (e) { return { own: [], all: published, rounds: 0, error: e instanceof Error ? e.message : 'They could not be read.' }; } }, [text, published]);
+  const mine = useMemo(() => { try { const notes: Note[] = [], own = text ? readRounds(text, published, notes) : []; return { own, notes, all: withOwn(published, own), rounds: own.reduce((n, t) => n + t.matches.reduce((m, x) => m + x.rounds, 0), 0), error: '' }; } catch (e) { return { own: [], notes: [], all: published, rounds: 0, error: e instanceof Error ? e.message : 'They could not be read.' }; } }, [text, published]);
   const keep = (t: string) => { setText(t); setCounted(true); try { if (t) localStorage.setItem(STORE, t); else localStorage.removeItem(STORE); return true; } catch { return false; } };
   const data = counted && mine.rounds ? mine.all : published, own = counted ? mine.own : [];
   const [chosen, setMatch] = useState<MatchUp>(() => { const { team, map } = firstMatchUp(published); return { team, map }; });
@@ -53,6 +55,9 @@ function Game({ data: published, watch, usual, spending, surprises, gearCheck, c
   const [screen, setScreen] = useState<Screen>(asked), [mode, setMode] = useState<LiveMode>('live'), [orders, setOrders] = useState<Orders | null>(null), [cheer, setCheer] = useState({ boo: 0, pe: 0, eka: 0 }), [boo, setBoo] = useState(0), [eka, setEka] = useState(0);
   const [focus, setFocus] = useState<{ habit: Spot | null; count: number }>({ habit: null, count: 0 }), [add, setAdd] = useState<{ card: Card; count: number } | null>(null), stage = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>(() => { try { return localStorage.getItem('peekaboo.view') === '3d' && has3D() ? '3d' : '2d'; } catch { return '2d'; } });
+  const kept = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } }, hold = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* only this visit */ } };
+  const [me, setMeOnly] = useState(() => kept('peekaboo.me')), [role, setRoleOnly] = useState<Role>(() => (kept('peekaboo.role') === 'player' ? 'player' : 'copy'));
+  const setMe = (p: string) => { setMeOnly(p); hold('peekaboo.me', p); }, setRole = (r: Role) => { setRoleOnly(r); hold('peekaboo.role', r); };
   const look = (v: View) => { setView(v); try { localStorage.setItem('peekaboo.view', v); } catch { /* only this visit */ } };
   const go = (to: Screen) => {
     setScreen(to); history.replaceState(null, '', `${location.pathname}${location.search}#${to}`);
@@ -81,7 +86,7 @@ function Game({ data: published, watch, usual, spending, surprises, gearCheck, c
     </div>
     {OUT.has(match.map) && <p className="small pool">{data.maps[match.map].name} was not in the competitive map pool in December 2026. Its habits are still useful if it comes back.</p>}
     {mine.rounds > 0 && <label className="mine"><input type="checkbox" checked={counted} onChange={(e) => setCounted(e.target.checked)} /> Count my own {mine.rounds} rounds in habits, calls, the map and the bots. The other screens use the match files only.</label>}
-    {mine.error && <p className="small pool" role="alert">Your saved rounds are not counted. {mine.error} Load the file again under "Play a practice round".</p>}
+    {mine.error && <p className="small pool" role="alert">Your saved rounds are not counted. {mine.error} Load the file again under "Add your matches".</p>}
     <nav className="roster" aria-label="Choose a scout">
       {SCOUTS.map((s) => (
         <button key={s.kind} type="button" className={s.kind} aria-current={screen === s.to ? 'page' : undefined} onClick={() => go(s.to)}>
@@ -92,20 +97,24 @@ function Game({ data: published, watch, usual, spending, surprises, gearCheck, c
       ))}
     </nav>
     <div className="extra">
+      <button type="button" className="tomap" aria-current={screen === 'me' ? 'page' : undefined} onClick={() => go('me')}>My page</button>
       <button type="button" className="tomap" aria-current={screen === 'live' ? 'page' : undefined} onClick={() => go('live')}>Talk to Boo</button>
       {pistol && <button type="button" className="tomap" aria-current={screen === 'pistol' ? 'page' : undefined} onClick={() => go('pistol')}>Pistol rounds</button>}
       {spike && <button type="button" className="tomap" aria-current={screen === 'spike' ? 'page' : undefined} onClick={() => go('spike')}>When the spike goes down</button>}
       <button type="button" className="tomap" aria-current={screen === 'bots' ? 'page' : undefined} onClick={() => go('bots')}>Play a practice round</button>
       <button type="button" className="tomap" aria-current={screen === 'map' ? 'page' : undefined} onClick={openMap}>Open the map</button>
+      <button type="button" className="tomap" aria-current={screen === 'add' ? 'page' : undefined} onClick={() => go('add')}>Add your matches</button>
     </div>
     <div className="stage" ref={stage}>
+      <div hidden={screen !== 'me'}><MyPageView data={data} usual={usual} orders={orders} standing={standing} me={me} onMe={setMe} onShow={show} onTrain={() => { setRole('player'); setMode('training'); jump('live'); }} /></div>
       <div hidden={screen !== 'boo'}><BooView data={data} watch={watch} surprises={surprises} gearCheck={gearCheck} match={match} onShow={show} onPractise={put} onScore={setBoo} /></div>
-      <div hidden={screen !== 'pe'}><PeView standing={standing} styles={styles} stylesCheck={stylesCheck} data={data} watch={watch} usual={usual} check={usualCheck} habitCheck={check} spending={spending} lookBack={lookBack} match={match} onShow={show} onCard={put} /></div>
+      <div hidden={screen !== 'pe'}><PeView onMe={() => jump('me')} standing={standing} styles={styles} stylesCheck={stylesCheck} data={data} watch={watch} usual={usual} check={usualCheck} habitCheck={check} spending={spending} lookBack={lookBack} match={match} onShow={show} onCard={put} /></div>
       <div hidden={screen !== 'plan'}><PlanView onOrders={setOrders} live={live} out={OUT} onTrain={() => { setMode('training'); jump('live'); }} pistol={pistol} data={data} watch={watch} usual={usual} surprises={surprises} check={check} answers={answers} answersCheck={answersCheck} match={match} onMatch={choose} add={add} onPacked={setEka} onShow={show} /></div>
-      <div hidden={screen !== 'live'}><LiveView orders={orders} data={data} live={live} usual={usual} spike={spike} check={liveCheck} model={model} modelCheck={modelCheck} match={match} active={screen === 'live'} mode={mode} onMode={setMode} /></div>
+      <div hidden={screen !== 'live'}><LiveView me={me} onMe={setMe} role={role} onRole={setRole} orders={orders} data={data} live={live} usual={usual} spike={spike} check={liveCheck} model={model} modelCheck={modelCheck} match={match} active={screen === 'live'} mode={mode} onMode={setMode} /></div>
       {pistol && <div hidden={screen !== 'pistol'}><PistolView data={data} pistol={pistol} check={pistolCheck} match={match} onCard={put} /></div>}
       {spike && <div hidden={screen !== 'spike'}><SpikeView data={data} spike={spike} match={match} active={screen === 'spike'} view={view} onView={look} onCard={put} /></div>}
-      <div hidden={screen !== 'bots'}><BotsView published={published} own={own} saved={!!text} onOwn={keep} data={data} watch={watch} match={match} active={screen === 'bots'} view={view} onView={look} onPractise={put} onBoo={() => setCheer((c) => ({ ...c, boo: c.boo + 1 }))} /></div>
+      <div hidden={screen !== 'bots'}><BotsView published={published} own={own} onAdd={() => jump('add')} data={data} watch={watch} match={match} active={screen === 'bots'} view={view} onView={look} onPractise={put} onBoo={() => setCheer((c) => ({ ...c, boo: c.boo + 1 }))} /></div>
+      <div hidden={screen !== 'add'}><AddMatches published={published} live={live} model={model} check={modelCheck} mine={mine} saved={!!text} onOwn={keep} /></div>
       <div hidden={screen !== 'map'}><MapView published={published} data={data} match={match} focus={focus} active={screen === 'map'} view={view} onView={look} /></div>
     </div>
   </>;

@@ -15,9 +15,10 @@ export function LookBack({ file, team, map, name, mapName }: { file: LookBackFil
   return (
     <section className="lookback" aria-labelledby="lookback-title">
       <h3 className="part" id="lookback-title">Would this have helped?</h3>
-      <p>{name}'s latest match on {mapName} was on {longDate(e.date)}. Left: the habits Peekaboo would have listed the day before, learned only from earlier days. Right: what the players then did in that match.</p>
+      <p>{name}'s latest match on {mapName} was on {longDate(e.date)}. We listed the habits Peekaboo knew the day before, and looked at what the players then did.</p>
       {e.habits.length === 0 ? <p className="lookback-empty">Peekaboo had nothing clear to say before this match.</p> : <>
-        <p className="lookback-sum"><b>{count(came, e.habits.length, 'came back')}.</b> {missed} did not{untested > 0 ? `, ${untested} not tested` : ''}. One match is a small test, so read each row, misses included.</p>
+        <p className="lookback-sum"><b>{count(came, e.habits.length, 'came back')}.</b> {missed} did not{untested > 0 ? `, ${untested} not tested` : ''}. One match is a small test, so read the misses too.</p>
+        <details className="more"><summary>Show {e.habits.length === 1 ? 'the habit' : `all ${e.habits.length} habits`}</summary>
         <ol className="lookback-rows">
           {e.habits.map((h, i) => { const word = words[i]; return (
             <li key={`${h.side}|${h.player}|${h.ability}|${h.place}`}>
@@ -31,7 +32,7 @@ export function LookBack({ file, team, map, name, mapName }: { file: LookBackFil
               <p className={`lookback-word ${CLASS[word]}`}>{word}</p>
             </li>); })}
         </ol>
-        <p className="small">Came back: the share in the match was closer to what the player did before than to what other teams did. Not tested: the player did not play that agent on that side, or played under {file.minAfter} rounds of it.</p>
+        <p className="small">Came back: the share in the match was closer to what the player did before than to what other teams did. Not tested: the player did not play that agent on that side, or played under {file.minAfter} rounds of it.</p></details>
       </>}
     </section>
   );

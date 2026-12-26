@@ -6,13 +6,13 @@ import { Mic } from './Mic.tsx';
 import { hearPlayer, isEcho, jobText, type Orders } from './player-side.ts';
 import { ENOUGH_GOOD, TRIES } from './training.ts';
 
-const ME = 'peekaboo.me', MINE = 'peekaboo.mytries';
+const MINE = 'peekaboo.mytries';
 const read = (k: string): Record<string, boolean[]> => { try { const v = JSON.parse(localStorage.getItem(k) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* only this visit */ } };
 
 /** Training for one of our players: hear your job, ask a question, and say after each try if you did it. */
-export function PlayerSide({ data, live, orders, on, cheer, say }: { data: MapData; live: LiveData; orders: Orders; on: boolean; cheer: () => void; say: (text: string) => void }) {
-  const [me, setMe] = useState(() => { try { return localStorage.getItem(ME) ?? ''; } catch { return ''; } }), [all, setAll] = useState(() => read(MINE)), [told, setTold] = useState(''), [heard, setHeard] = useState(''), last = useRef('');
+export function PlayerSide({ data, live, orders, on, cheer, say, me, onMe }: { me: string; onMe: (player: string) => void; data: MapData; live: LiveData; orders: Orders; on: boolean; cheer: () => void; say: (text: string) => void }) {
+  const [all, setAll] = useState(() => read(MINE)), [told, setTold] = useState(''), [heard, setHeard] = useState(''), last = useRef('');
   const job = orders.jobs.find((j) => j.player === me), key = `${orders.team}|${orders.map}|${me}`, tries = Array.isArray(all[key]) ? all[key].slice(0, TRIES) : [], good = tries.filter(Boolean).length, done = tries.length >= TRIES;
   const talk = (text: string) => { setTold(text); last.current = text; say(text); };
   const write = (list: boolean[]) => { const next = { ...read(MINE), [key]: list }; setAll(next); keep(MINE, JSON.stringify(next)); };
@@ -29,7 +29,7 @@ export function PlayerSide({ data, live, orders, on, cheer, say }: { data: MapDa
   };
   return <>
     <p>Boo tells you your job before a try and answers questions between tries. It does not tell you what the others will copy. Use it in a custom game, never in an official match.</p>
-    <div className="filters"><label>Who are you?<select value={job ? me : ''} onChange={(e) => { setMe(e.target.value); keep(ME, e.target.value); }}><option value="">Choose your name</option>{orders.jobs.map((j) => <option key={j.player} value={j.player}>{j.name}{j.agent ? ` (${nice(j.agent)})` : ''}</option>)}</select></label></div>
+    <div className="filters"><label>Who are you?<select value={job ? me : ''} onChange={(e) => onMe(e.target.value)}><option value="">Choose your name</option>{orders.jobs.map((j) => <option key={j.player} value={j.player}>{j.name}{j.agent ? ` (${nice(j.agent)})` : ''}</option>)}</select></label></div>
     {job && <>
       <ol className="tries" aria-label="My tries">{Array.from({ length: TRIES }, (_, i) => <li key={i} className={tries[i] === undefined ? (i === tries.length ? 'now' : '') : tries[i] ? 'good' : 'bad'}><span className="sr">{tries[i] === undefined ? 'not played' : tries[i] ? 'did my job' : 'did not do my job'}</span>{i + 1}</li>)}</ol>
       <div className={`bubble${done && good >= ENOUGH_GOOD ? ' sure' : ''}`} aria-live="polite"><p className="job">{told || jobText(orders, me)}</p></div>

@@ -87,11 +87,11 @@ test('Operator comparison needs 15 uses in both groups and five distinct cases g
   suppressSmallOperatorSet(result); assert.equal(result.operatorCases, 4); assert.deepEqual(result.operator, {});
   result.operator = { a: Array(5).fill(cases[0]) }; suppressSmallOperatorSet(result); assert.equal(result.operator.a.length, 5);
 });
-test('only ten surprises are returned for a matchup', () => {
+test('one player fills at most three places in a list', () => {
   const prior = Array.from({ length: 30 }, (_, i) => round('old', i + 2, 0));
   const league = Array.from({ length: 30 }, (_, i) => round('league', i + 2, 0, 'O', 'q'));
   const current = Array.from({ length: 20 }, (_, i) => round('new', i + 2, 60));
-  assert.equal(run([...prior, ...league, ...current]).lists['T|haven'].length, 10);
+  assert.equal(run([...prior, ...league, ...current]).lists['T|haven'].length, 3);
 });
 test('Operator gap includes exactly twenty points but excludes smaller gaps', () => {
   const rs = Array.from({ length: 30 }, (_, i) => round('g', i + 2, i < 3 ? 0 : 30));

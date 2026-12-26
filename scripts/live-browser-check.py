@@ -50,6 +50,16 @@ with sync_playwright() as p:
     live.get_by_role('button', name='New round').click(); assert live.locator('.bubble:visible').inner_text().startswith('No sign yet')
     live.get_by_role('button', name='Ability near B: 0').click(); assert live.get_by_role('button', name='Ability near B: 1').count() == 1
 
+    # Where they stand: by button and by voice. It is forgotten after five seconds, because players move.
+    live.get_by_role('button', name='New round').click()
+    for n in range(3): live.get_by_role('button', name=f'Players at B: {n}').click()
+    assert 'Their biggest group is 3 near B' in live.inner_text() and fits()
+    if shots: live.screenshot(path=f'{shots}/stand-{width}.png')
+    page.clock.run_for(6000); live.get_by_role('button', name='Ability near A: 0').click(); assert live.get_by_role('button', name='Players at B: 0').count() == 1 and 'Their biggest group is' not in live.inner_text()
+    live.get_by_label('Tell Boo', exact=True).fill('three at B, twenty five seconds in'); live.locator('form button:visible').click()
+    assert '3 of them near B' in live.inner_text() and live.get_by_role('button', name='Players at B: 3').count() == 1
+    live.get_by_role('button', name='New round').click(); assert live.get_by_role('button', name='Players at B: 0').count() == 1
+
     # Training: the script is hidden, one try runs by the clock, and ten results give a decision.
     live.get_by_role('button', name='Training').click(); assert live.locator('.facts:visible').count() == 0
     live.get_by_role('button', name='Start try 1').click(); page.clock.run_for(6000); live.locator('.bubble:visible', has_text='0:0').wait_for()

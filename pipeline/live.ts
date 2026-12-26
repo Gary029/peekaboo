@@ -88,4 +88,4 @@ export function movesOf(rounds: Round[], m: PistolMap, team: string, side: 'atta
     return [{ player, agent, ability, place: Number(place), n: t.length, rounds: all, t: [q(0.25), q(0.5), q(0.75)] as [number, number, number], vs: [u.vs, vs] as [number, number] }];
   }).sort((a, b) => b.n / b.rounds - a.n / a.rounds);
 }
-export type LiveData = { signs: Record<string, Record<string, Signs>>; teams: Record<string, Signs>; alive: Alive; meetings: Record<string, Meeting[]>; moves: Record<string, Move[]>; agents: Record<string, [agent: string, games: number][]> };
+export type LiveData = { signs: Record<string, Record<string, Signs>>; /** The same by where the attackers stand. */ stand?: Record<string, Record<string, Signs>>; teams: Record<string, Signs>; alive: Alive; meetings: Record<string, Meeting[]>; moves: Record<string, Move[]>; agents: Record<string, [agent: string, games: number][]> };

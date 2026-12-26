@@ -32,5 +32,5 @@ test('own matches join the published ones, newest first, with ability numbers ma
 });
 test('the example file can be read', () => {
   const real = JSON.parse(readFileSync(join(import.meta.dirname, '../public/results/map.json'), 'utf8'));
-  assert.equal(readRounds(readFileSync(join(import.meta.dirname, '../public/example-rounds.csv'), 'utf8'), real)[0].matches[0].rounds, 2);
+  assert.equal(readRounds(readFileSync(join(import.meta.dirname, '../public/example-rounds.csv'), 'utf8'), real)[0].matches[0].rounds, 10);
 });

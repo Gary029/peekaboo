@@ -6,11 +6,12 @@ import { mapData } from './bot-data.ts';
 import { countAlive, countLooks, countSigns, lettersOf, liveRound, meetings, movesOf, type LiveData } from './live.ts';
 import { loadPistol } from './pistol-data.ts';
 import { ownSpawn } from '../src/cards.ts';
+import { countStand, loadNear } from './stand.ts';
 
-const input = loadPistol(), { maps, lineups, fives } = input, out: LiveData = { signs: {}, teams: {}, alive: countAlive(input.current), meetings: {}, moves: {}, agents: {} };
+const input = loadPistol(), { maps, lineups, fives } = input, near = loadNear(input), stand: NonNullable<LiveData['stand']> = {}, out: LiveData = { signs: {}, stand, teams: {}, alive: countAlive(input.current), meetings: {}, moves: {}, agents: {} };
 const same = (game: string, team: string) => [...(fives.get(`${game}|${team}`)?.keys() ?? [])].filter((p) => lineups[team].includes(p)).length >= 3;
 for (const [map, m] of Object.entries(maps)) {
-  const letters = lettersOf(m), here = input.current.filter((r) => r.map === map), live = here.map((r) => liveRound(r, m)); out.signs[map] = countLooks(live, letters);
+  const letters = lettersOf(m), here = input.current.filter((r) => r.map === map), live = here.map((r) => liveRound(r, m)); out.signs[map] = countLooks(live, letters); stand[map] = countStand(here, m, near);
   for (const team of input.teams) {
     const mine = live.filter((r) => r.team === team && same(r.game, team)); if (mine.length) out.teams[`${team}|${map}`] = countSigns(mine, letters);
     for (const side of ['attack', 'defend'] as const) { const l = movesOf(here.filter((r) => same(r.game, team)), m, team, side, lineups[team], CLOUD9_GC, fives).filter((v) => !ownSpawn(side, m.places[v.place].name)); if (l.length) out.moves[`${team}|${map}|${side}`] = [...Map.groupBy(l, (v) => v.player).values()].flatMap((x) => x.slice(0, 4)); }

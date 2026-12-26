@@ -1,0 +1,37 @@
+// How many attackers stand near each site at a second, from the positions in the match files.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { standKey } from '../src/site-model.ts';
+import { ASKED } from '../src/live-logic.ts';
+import { cellOf, turn } from './map-counts.ts';
+import { letterOf, lettersOf, liveRound, type Signs } from './live.ts';
+import { DERIVED_DIR } from './paths.ts';
+import type { PistolInput, PistolMap } from './pistol.ts';
+import type { Tracks } from './read-routes.ts';
+import type { Round } from './types.ts';
+
+const keyOf = (r: { game: string; session: number; round: number }) => `${r.game}|${r.session}|${r.round}`;
+/** The attackers near each site at second t. A dead player and a place between the sites count for no site. */
+export type Near = (r: Round, t: number) => number[];
+export function nearSites(tracks: Record<string, number[]>, five: string[], r: Round, m: PistolMap, t: number): number[] {
+  const letters = lettersOf(m), n = letters.map(() => 0);
+  for (const p of five) {
+    const a = tracks[p]; if (!a || r.kills.some((k) => k.victim === p && k.t >= 0 && k.t <= t)) continue;
+    let i = -1; for (let k = 0; k < a.length && a[k] <= t; k += 3) i = k; if (i < 0) continue;
+    const cell = cellOf(turn({ x: a[i + 1], y: a[i + 2] } as never), m), letter = cell === null || m.near[cell] < 0 ? null : letterOf(m.places[m.near[cell]].name, letters); if (letter) n[letters.indexOf(letter)]++;
+  }
+  return n;
+}
+export function loadNear(input: PistolInput): Near {
+  const dir = join(DERIVED_DIR, 'routes'); if (!existsSync(dir)) throw new Error('Run npm run extract:routes first.');
+  const want = new Set(input.current.filter((r) => r.map in input.maps).map(keyOf)), all = new Map<string, Tracks['tracks']>();
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) for (const r of JSON.parse(readFileSync(join(dir, f), 'utf8')) as Tracks[]) if (want.has(keyOf(r))) all.set(keyOf(r), r.tracks);
+  return (r, t) => nearSites(all.get(keyOf(r)) ?? {}, [...(input.fives.get(`${r.game}|${r.attack.team}`)?.keys() ?? [])], r, input.maps[r.map], t);
+}
+/** For each asked second: "A3" (their biggest group is three near A) → site → planted rounds. `-` counts rounds without a plant. */
+export function countStand(rounds: Round[], m: PistolMap, near: Near): Record<string, Signs> {
+  const letters = lettersOf(m), live = rounds.map((r) => liveRound(r, m));
+  return Object.fromEntries(ASKED.map((at) => { const out: Signs = {};
+    rounds.forEach((r, i) => { const l = live[i]; if ((l.plant !== null && l.plant <= at) || (l.end !== null && l.end <= at)) return; const k = standKey(near(r, at), letters); if (!k) return; const row = (out[k] ??= {}), s = l.site ?? '-'; row[s] = (row[s] ?? 0) + 1; });
+    return [at, out]; }));
+}

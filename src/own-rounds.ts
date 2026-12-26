@@ -3,6 +3,10 @@ import { STEP, STEPS, toLog, type BotMatch, type BotTeam, type Use, type Walk } 
 import type { MapData } from './data.ts';
 
 export const COLUMNS = ['date', 'team', 'against', 'map', 'side', 'round', 'player', 'agent', 'second', 'place', 'ability'] as const;
+/** Columns that only the check of Boo's answers needs: where and when the spike went down ("A 38"), and whether the player died in this note. */
+export const EXTRA = ['planted', 'died'] as const;
+/** One line of the file. `key` is the same for both teams' notes about one round. */
+export type Note = { key: string; name: string; map: string; side: 'attack' | 'defend'; date: string; round: string; player: string; second: number; place: number; ability: string; died: boolean; plant: [site: string, second: number] | null };
 export class RowError extends Error {}
 type Line = Record<(typeof COLUMNS)[number], string>;
 const id = (s: string) => s.trim().toLowerCase().replaceAll('/', '').replace(/[\s_]+/g, '-'), same = (a: string, b: string) => id(a) === id(b);
@@ -15,8 +19,8 @@ const distance = (a: string, b: string) => {
   return prev[b.length];
 };
 
-/** Reads rows of `date, team, against, map, side, round, player, agent, second, place, ability`. The first line names the columns. */
-export function readRounds(text: string, d: MapData): BotTeam[] {
+/** Reads rows of `date, team, against, map, side, round, player, agent, second, place, ability`. The first line names the columns. `notes` is filled with the lines themselves. */
+export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTeam[] {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/), mark = [';', '\t', ','].find((m) => lines[0].includes(m)) ?? ',';
   // Spreadsheets put quotes around a value that holds the separator, and double a quote inside it.
   const cells = (l: string) => { const out = ['']; let quoted = false; for (let i = 0; i < l.length; i++) { const c = l[i]; if (c === '"' && quoted && l[i + 1] === '"') { out[out.length - 1] += c; i++; } else if (c === '"' && (quoted || !out.at(-1)!.trim())) quoted = !quoted; else if (c === mark && !quoted) out.push(''); else out[out.length - 1] += c; } return out.map((c) => c.trim()); }, head = cells(lines[0]).map(id);
@@ -25,7 +29,7 @@ export function readRounds(text: string, d: MapData): BotTeam[] {
   if (lines.length > 20_000) throw new RowError('That file is too long. Use up to 20,000 lines.');
   const maps = Object.keys(d.maps).filter((m) => !m.includes('-before-'));
   const rounds = new Map<string, Line & { teamId: string; mapId: string; walk: Walk; uses: Use[]; botUses: Use[] }>();
-  const names = new Map<string, string>(), agentOf = new Map<string, string>(); // one spelling per player, one agent per match
+  const plants = new Map<string, [string, number]>(), names = new Map<string, string>(), agentOf = new Map<string, string>(); // one spelling per player, one agent per match
   lines.forEach((raw, n) => {
     if (!n || !raw.trim()) return;
     const at = `Line ${n + 1}: `, v = cells(raw), r = Object.fromEntries(COLUMNS.map((c) => [c, v[head.indexOf(c)] ?? ''])) as Line;
@@ -57,6 +61,12 @@ export function readRounds(text: string, d: MapData): BotTeam[] {
     names.set(id(r.player), player);
     if ((agentOf.get(game) ?? agent) !== agent) throw new RowError(`${at}${r.player} has two agents in one match. If these are two matches on one day, write "${r.against} 2" as the other team in the second one.`);
     agentOf.set(game, agent);
+    const extra = (c: string) => v[head.indexOf(c)] ?? '', planted = extra('planted'), spot = /^([a-z])\s*(\d+(?:\.\d+)?)$/i.exec(planted), letters = g.places.filter((x) => x.kind === 'site').map((x) => x.name[0]);
+    if (planted && (!spot || !letters.includes(spot[1].toUpperCase()))) throw new RowError(`${at}write planted as the site and the second, like "${letters[0]} 38". ${g.name} has ${letters.sort().join(', ')}.`);
+    const plant: Note['plant'] = spot ? [spot[1].toUpperCase(), Number(spot[2])] : null, roundKey = [map, r.date, ...[id(r.team), id(r.against)].sort(), r.round].join('|'), before = plants.get(roundKey);
+    if (plant && before && before.join() !== plant.join()) throw new RowError(`${at}round ${r.round} already has another plant (${before.join(' ')}).`);
+    if (plant) plants.set(roundKey, plant);
+    notes.push({ key: roundKey, name: r.team, map, side, date: r.date, round: r.round, player, second, place, ability: r.ability ? id(r.ability) : '', died: /^(yes|y|1|true|died)$/i.test(extra('died')), plant });
     let one = rounds.get(key); if (!one) rounds.set(key, (one = { ...r, side, player, agent, teamId: team, mapId: map, walk: Array(STEPS).fill(null), uses: [], botUses: [] }));
     if (second <= STEP * (STEPS - 1)) one.walk[Math.min(STEPS - 1, Math.max(0, Math.round(second / STEP)))] = cell;
     if (r.ability) {

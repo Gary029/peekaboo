@@ -30,7 +30,7 @@ const roll = (g: THREE.Object3D, hex: string, x: number, y: number, r: number, l
   const o = add(g, new THREE.LatheGeometry(q, 36), hex, [x, y, 0], rough); o.rotation.z = -Math.PI / 2; return o;
 };
 
-const GUNS: Record<GunKind, (g: THREE.Group) => void> = {
+export const GUNS: Record<GunKind, (g: THREE.Group) => void> = {
   pistol(g) { cushion(g, PURPLE, [-0.5, -0.5, 0], [0.3, 0.56, 0.27], -0.2); cushion(g, YELLOW, [0, 0.2, 0], [0.95, 0.42, 0.4]); roll(g, DARK, 0.85, 0.26, 0.2, 0.36, 0.45); ball(g, PINK, [0.62, 0.64, 0], [0.12, 0.12, 0.12]); ball(g, PINK, [0.02, -0.3, 0], [0.11, 0.17, 0.11]); },
   smg(g) { cushion(g, PURPLE, [-0.6, -0.5, 0], [0.26, 0.5, 0.25], -0.18); cushion(g, PINK, [0.38, -0.55, 0], [0.24, 0.62, 0.23], 0.12); cushion(g, PURPLE, [-1.08, 0.2, 0], [0.42, 0.24, 0.24]); cushion(g, BLUE, [0, 0.22, 0], [0.98, 0.46, 0.42]); roll(g, DARK, 0.88, 0.26, 0.2, 0.55, 0.45); cushion(g, YELLOW, [-0.05, 0.72, 0], [0.36, 0.14, 0.17]); },
   shotgun(g) { cushion(g, PURPLE, [-1.12, -0.12, 0], [0.62, 0.28, 0.27], 0.3); for (const y of [0.42, 0.06]) { roll(g, AMBER, 0.2, y, 0.21, 1.6); roll(g, DARK, 1.72, y, 0.16, 0.14, 0.45); } cushion(g, CORAL, [-0.2, 0.18, 0], [0.76, 0.48, 0.44]); cushion(g, PURPLE, [1.0, 0.02, 0], [0.38, 0.2, 0.3]); ball(g, YELLOW, [-0.3, -0.36, 0], [0.11, 0.16, 0.11]); },

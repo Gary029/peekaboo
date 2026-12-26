@@ -24,6 +24,7 @@ export function Ask({ spec, own }: { spec: Spec; own: boolean }) {
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(text); }}><input aria-label="Your question" value={text} maxLength={300} placeholder="Your question" onChange={(e) => setText(e.target.value)} /><button className="go" disabled={busy || !text.trim()}>Ask</button></form>
       {wrong && <p role="alert">{wrong}</p>}
       <p className="small">Answers come from an AI (Claude) reading this round. It can be wrong, so check it against the list above. Don't type anything private.</p>
+      <details className="how"><summary>How does this AI work?</summary><dl><div><dt>What it reads</dt><dd>Your question, this round, and the counts from 100 more rounds like it. Nothing else.</dd></div><div><dt>What it may not do</dt><dd>It is told to use only those numbers, to say when the answer is not there, and never to say who will win.</dd></div></dl></details>
     </>}
   </div>;
 }

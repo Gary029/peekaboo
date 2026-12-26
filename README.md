@@ -13,7 +13,7 @@ Cloud9 x JetBrains: Sky's The Limit Hackathon 2026 (Category 1).
 A map view, in 2D or 3D with measured ground height, shows where abilities and the Operator are used. Filter it by side, player, agent, ability, patch or the exact five agents.
 How it works: [docs/METHOD.md](docs/METHOD.md). How AI tools built it: [AI_SHOWCASE.md](AI_SHOWCASE.md).
 
-**Talk to Boo:** say what you see ("two abilities near A, 30 seconds in") and Boo answers aloud with what usually followed in past rounds, or says that it is still open. *Live match* mode is for watching the opponent's other matches or a recording. Riot's event rules do not allow devices like this in the match area. *Training* mode reads a script of the opponent's round to the teammates who copy them, ten tries, with each ability about as often as in real rounds. Our own players have their side too: they choose their name, hear their job from the match plan, ask questions ("what if I see the Alarmbot?") and say after each try if they did it. The odds come from a small machine-learning model (logistic regression, 6 KB, in the browser). Boo says which signs it leaned on and shows the plain counts beside it. The data licence keeps the trained file out of this repository: `npm run train:site` makes it from the match data, and without it Boo uses the counts.
+**Talk to Boo:** say what you see ("two abilities near A, 30 seconds in") and Boo answers aloud with what usually followed in past rounds, or says that it is still open. *Live match* mode is for watching the opponent's other matches or a recording. Riot's event rules do not allow devices like this in the match area. *Training* mode reads a script of the opponent's round to the teammates who copy them, ten tries, with each ability about as often as in real rounds. Our own players have their side too: they choose their name, hear their job from the match plan, ask questions ("what if I see the Alarmbot?") and say after each try if they did it. The odds come from a small machine-learning model (logistic regression, 14 KB, in the browser). Boo says which signs it leaned on and shows the plain counts beside it. The data licence keeps the trained file out of this repository: `npm run train:site` makes it from the match data, and without it Boo uses the counts.
 
 **Playstyle:** a short label for each player and team, such as "First fighter" or "Operator team", next to others on the same agent, map and side. Agents also show their type (Duelist, Initiator, Controller, Sentinel), with the team's usual mix and a type filter on the map.
 
@@ -27,7 +27,9 @@ How it works: [docs/METHOD.md](docs/METHOD.md). How AI tools built it: [AI_SHOWC
 Choose the matches they learn from, change a bot's agent or play style, choose a site they lean to, repeat the same round by its number, and turn on a voice that reads the calls.
 Bots do not shoot and nobody wins.
 
-**Your own rounds:** load a CSV file with notes from scrims. They count for the bots, ability habits, Eka's calls and the map, and stay in your browser. A new team becomes a new opponent. New match files: `npm run add:data` (`-- --dry-run` shows the steps).
+**My page:** a Cloud9 GC player picks their name and sees their job, who to watch, what opponents can read about them and one thing to practise.
+
+**Add your matches:** load a CSV file with notes from scrims. They count for the bots, ability habits, Eka's calls and the map, and stay in your browser. Peekaboo then checks itself on them: did Boo name the right site, and did the habits come back? A new team becomes a new opponent. New match files: `npm run add:data` (`-- --dry-run` shows the steps).
 
 **For AI tools:** the server has a read-only MCP address with teams, rare plays, practice rounds, what happens after the plant and what usually follows a sign, for Claude or for WebStorm's AI tools. See [server/README.md](server/README.md).
 
@@ -53,6 +55,7 @@ Each test learns from earlier matches and is checked on later ones.
 | Do ability habits come back? | 1,223 habits: 67% of rounds before, 57% in the next match, 30% for other teams |
 | Do players keep taking the first fight? | Barely. 207 habits: 47% of rounds before, 31% in the next match, 26% for others on the same agent |
 | Is Boo's small model better than counting? | Yes, on all four maps. In 349 later matches it named a site in 40% of moments and was right 79% of the time. Counting alone: 24% and 73%. Only rounds with a plant are in this test, and every ability and kill was known |
+| Does it help to tell Boo where they stand? | Yes. With only their biggest group told ("three at A"), Boo named a site in 54% of the same moments and was right 79% of the time; with all attackers told, 50% and 81%. Told five seconds late: 53% and 77%. Ten seconds late it helped no more than nothing, so Boo forgets positions after five seconds. Without the trained model, counting the group alone gives 45% and 76% |
 | Do the plain counts hold up? | Asked at 15, 25, 35 and 45 seconds in later matches: when they named a site and the spike went down, it was that site 74% of the time (3,272 answers). Always saying the most common site: 56%. In 39% of those answers there was no plant |
 | Do they start in the same place? | 1,789 habits: 41% before, 29% next, 17% for others |
 | Does the same player hold the Operator? | 530 habits: 32% before, 22% next, 4% for others |

@@ -5,20 +5,23 @@ import type { MatchUp } from './Boo';
 import { readable } from './callouts.ts';
 import type { MapData, UsualData } from './data.ts';
 import { hear } from './listen.ts';
-import { fresh, lettersFor, tell, type Now, type Told } from './live-logic.ts';
+import { fresh, lettersFor, putAt, tell, type Now, type Told } from './live-logic.ts';
 import { Mascot } from './Mascot';
 import { ENOUGH_GOOD, script, TRIES } from './training.ts';
 import { Mic } from './Mic.tsx';
 import { heardResult, isEcho, type Orders } from './player-side.ts';
+import { HowAi } from './HowAi.tsx';
 import { PlayerSide } from './PlayerSide.tsx';
-import type { SiteModel } from './site-model.ts';
+import { STAND_FOR, type SiteModel } from './site-model.ts';
 import { canHearTab, canListen, getPack, listen, whereHeard } from './voice-in.ts';
 import { canSpeak, hush, speak } from './voice.ts';
 
 export type LiveCheck = { rounds: number; planted: number; right: number; usual: number };
 export type LiveMode = 'live' | 'training';
-export type ModelCheck = { matches: number; model: { named: number; right: number }; counts: { named: number; right: number } };
-type Props = { data: MapData; live: LiveData; usual: UsualData; spike: SpikeData | null; check: LiveCheck | null; match: MatchUp; active: boolean; model: SiteModel | null; modelCheck: ModelCheck | null; orders: Orders | null; mode: LiveMode; onMode: (m: LiveMode) => void };
+/** In training, some copy the opponent and the others practise their job. */
+export type Role = 'copy' | 'player';
+export type ModelCheck = { matches: number; model: { named: number; right: number }; counts: { named: number; right: number }; /** With the attackers' positions told: all of them, only the biggest group, and that group just counted. */ stand?: Record<'all' | 'group' | 'counts', { named: number; right: number }> };
+type Props = { data: MapData; live: LiveData; usual: UsualData; spike: SpikeData | null; check: LiveCheck | null; match: MatchUp; active: boolean; model: SiteModel | null; modelCheck: ModelCheck | null; orders: Orders | null; me: string; onMe: (player: string) => void; role: Role; onRole: (r: Role) => void; mode: LiveMode; onMode: (m: LiveMode) => void };
 const aloud = (text: string, loud = true) => { if (canSpeak()) speak([{ text: readable(text), loud, who: 'boo' }]); };
 
 /** Boo listens. Two modes: follow a match, or train against their rounds. */
@@ -41,10 +44,11 @@ function Follow({ data, live, spike, check, model, modelCheck, match: { team, ma
   const letters = lettersFor(data, map), src = { data, live, spike, team, map, model }, start = fresh('attack');
   const [now, setNow] = useState<Now>(start), [told, setTold] = useState<Told>(() => tell(src, start)), [heard, setHeard] = useState<{ said: string; got: string[] } | null>(null), [text, setText] = useState(''), [sound, setSound] = useState(true);
   const [where, setWhere] = useState<'here' | 'pack' | 'away'>('away'), [ears, setEars] = useState<'' | 'mic' | 'tab'>(''), [note, setNote] = useState(''), [ai, setAi] = useState(false), [thinking, setThinking] = useState(false);
-  const stop = useRef<(() => void) | null>(null), latest = useRef(now), set = useRef(0), turn = useRef(0), loud = useRef(true); loud.current = sound;
-  const keep = (n: Now) => { if (n.t !== latest.current.t) set.current = Date.now(); latest.current = n; setNow(n); };
+  const stop = useRef<(() => void) | null>(null), latest = useRef(now), set = useRef(0), stood = useRef(0), turn = useRef(0), loud = useRef(true); loud.current = sound;
+  const keep = (n: Now) => { if (n.t !== latest.current.t) set.current = Date.now(); if (n.stand !== latest.current.stand && n.stoodAt === n.t) stood.current = Date.now(); latest.current = n; setNow(n); };
   // The clock runs on after a time was said.
-  const current = (): Now => { const n = latest.current; if (n.t === null) return n; const t = Math.min(100, n.t + Math.round((Date.now() - set.current) / 1000)); set.current = Date.now(); return (latest.current = { ...n, t }); };
+  const current = (): Now => { let n = latest.current; if (Object.values(n.stand).some(Boolean) && Date.now() - stood.current > 1000 * STAND_FOR) n = latest.current = { ...n, stand: {}, stoodAt: null }; // people move, so old positions are dropped
+    if (n.t === null) return n; const t = Math.min(100, n.t + Math.round((Date.now() - set.current) / 1000)); set.current = Date.now(); return (latest.current = { ...n, t }); };
   const reply = (n: Now) => { const a = tell(src, n); turn.current++; setTold(a); cheer(); if (loud.current) aloud(a.say); };
   const said = async (s: string) => {
     if (!s.trim()) return;
@@ -54,7 +58,7 @@ function Follow({ data, live, spike, check, model, modelCheck, match: { team, ma
     try {
       const r = await fetch(`${import.meta.env.BASE_URL}api/live`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: s.slice(0, 300), team, map, now: h.now }) }), b = await r.json().catch(() => ({}));
       if (mine !== turn.current) return; // something newer was said
-      if (r.ok) { const n: Now = { ...h.now, ...b.now, seen: h.now.seen, ours: h.now.ours, theirs: h.now.theirs }; for (const l of letters) { const more = (n.near[l] ?? 0) - (h.now.near[l] ?? 0); if (more > 0) n.seen = [...n.seen, { letter: l, t: n.t, n: more, sure: false }]; } const a = tell(src, n); keep(n); setHeard({ said: s, got: ['Read by the AI'] }); setTold(a); cheer(); if (loud.current) aloud(a.say); } else setNote(b.error ?? 'The AI is not available.');
+      if (r.ok) { const n: Now = { ...h.now, ...b.now, seen: h.now.seen, ours: h.now.ours, theirs: h.now.theirs, ...(Object.values(b.now.stand ?? {}).some(Boolean) ? {} : { stand: h.now.stand, stoodAt: h.now.stoodAt }) }; for (const l of letters) { const more = (n.near[l] ?? 0) - (h.now.near[l] ?? 0); if (more > 0) n.seen = [...n.seen, { letter: l, t: n.t, n: more, sure: false }]; } const a = tell(src, n); keep(n); setHeard({ said: s, got: ['Read by the AI'] }); setTold(a); cheer(); if (loud.current) aloud(a.say); } else setNote(b.error ?? 'The AI is not available.');
     } catch { setNote('The AI is not answering.'); } finally { if (mine === turn.current) setThinking(false); }
   };
   const saidNow = useRef(said); saidNow.current = said;
@@ -77,8 +81,9 @@ function Follow({ data, live, spike, check, model, modelCheck, match: { team, ma
     <p className="rule"><b>For watching only.</b> Use it on their other matches or on a recording. Riot's event rules do not allow devices like this in the match area, and players and coaches may not use a stream of their own match.</p>
     <div className={`bubble${told.clear ? ' sure' : ''}`} aria-live="polite"><p>{thinking ? 'Thinking…' : told.say}</p></div>
     {heard && <p className="heard"><span>You: "{heard.said}"</span> {heard.got.length ? heard.got.map((h) => <b key={h}>{h}</b>) : null}</p>}
-    {heard && !heard.got.length && !ai && !thinking && heard.said !== '' && <p className="small">{/^(New|Near|We |They |Spike|Switch)/.test(heard.said) ? '' : 'I did not understand that. Try "two abilities near A", "five against four" or "spike down on B".'}</p>}
+    {heard && !heard.got.length && !ai && !thinking && heard.said !== '' && <p className="small">{/^(New|Near|At |We |They |Spike|Switch)/.test(heard.said) ? '' : 'I did not understand that. Try "three at A", "two abilities near A", "five against four" or "spike down on B".'}</p>}
     {told.facts.length > 0 && <ul className="facts">{told.facts.map((f) => <li key={f}>{f}</li>)}</ul>}
+    <HowAi model={model ? modelCheck : null} crowd={modelCheck?.stand?.counts} check={check} chat={ai} />
 
     <div className="actions">
       {canListen() && <button type="button" className={ears === 'mic' ? 'main on' : 'main'} aria-pressed={ears === 'mic'} disabled={ears === 'tab'} onClick={() => void open('mic')}>{ears === 'mic' ? 'Stop listening' : 'Talk to Boo'}</button>}
@@ -87,29 +92,29 @@ function Follow({ data, live, spike, check, model, modelCheck, match: { team, ma
     </div>
     <p className="small" role="status">{note || (!canListen() ? 'This browser cannot listen, so type or tap.' : where === 'here' ? 'Your voice stays on this device.' : 'Your browser may send the sound to its maker, such as Google or Apple, to turn it into words. Peekaboo does not keep it.')}
       {where === 'pack' && !note && <> <button type="button" className="link" onClick={() => { setNote('Downloading the language pack…'); void getPack().then((ok) => { setNote(ok ? '' : 'The pack could not be installed.'); if (ok) setWhere('here'); }); }}>Keep it on this device (downloads a language pack)</button></>}</p>
-    <form className="say-it" onSubmit={(e: FormEvent) => { e.preventDefault(); void said(text); setText(''); }}><input aria-label="Tell Boo" value={text} maxLength={200} placeholder={now.side === 'attack' ? 'Two abilities near A, 30 seconds in' : 'What do they have at B?'} onChange={(e) => setText(e.target.value)} /><button className="go" disabled={!text.trim()}>Tell Boo</button></form>
+    <form className="say-it" onSubmit={(e: FormEvent) => { e.preventDefault(); void said(text); setText(''); }}><input aria-label="Tell Boo" value={text} maxLength={200} placeholder={now.side === 'attack' ? 'Three at A, 30 seconds in' : 'What do they have at B?'} onChange={(e) => setText(e.target.value)} /><button className="go" disabled={!text.trim()}>Tell Boo</button></form>
     <div className="tokens" role="group" aria-label="Or tap">
       <button type="button" className="wide" onClick={() => tap({ ...fresh(now.side) }, 'New round')}>New round</button>
       <button type="button" className="wide" onClick={() => tap({ ...fresh(now.side === 'attack' ? 'defend' : 'attack') }, 'Switch sides')}>They {now.side === 'attack' ? 'attack' : 'defend'} (switch)</button>
       {letters.map((l) => now.side === 'attack' ? <button key={l} type="button" className="wide" onClick={() => tap({ near: { ...now.near, [l]: Math.min(9, (now.near[l] ?? 0) + 1) }, seen: [...now.seen, { letter: l, t: current().t, n: 1, sure: true }] }, `Near ${l}: one more`)}>Ability near {l}: {now.near[l] ?? 0}</button> : <button key={l} type="button" className="wide" onClick={() => tap({ site: l }, `Near ${l}?`)}>What is at {l}?</button>)}
+      {now.side === 'attack' && letters.map((l) => <button key={`at-${l}`} type="button" className="wide" onClick={() => { const c = current(), n = (c.stand[l] ?? 0) + 1, { stand, stoodAt } = putAt(c, l, n > c.them ? 0 : n); tap({ stand, stoodAt }, `At ${l}: ${stand[l]} of them`); }}>Players at {l}: {now.stand[l] ?? 0}</button>)}
       <button type="button" className="wide" onClick={() => tap({ us: Math.max(1, now.us - 1) }, 'We lost one')}>We lost one ({now.us})</button>
       <button type="button" className="wide" onClick={() => tap({ them: Math.max(1, now.them - 1) }, 'They lost one')}>They lost one ({now.them})</button>
       <button type="button" className="wide" onClick={() => tap({ plant: '?' }, 'Spike down')}>Spike down</button>
     </div>
-    <p className="small">{model && modelCheck ? `The odds come from a small model that learned from past rounds, and the counts are beside it. They are an estimate, only as good as what you tell Boo. If you watch a match that is already in our data, the model has seen it. Test on ${modelCheck.matches} later matches, with every ability and kill known: the model named a site in ${Math.round(100 * modelCheck.model.named)}% of moments and was right ${Math.round(100 * modelCheck.model.right)}% of the time. Counting alone: ${Math.round(100 * modelCheck.counts.named)}% and ${Math.round(100 * modelCheck.counts.right)}%. Only rounds with a plant are in that test.` : 'Everything here is counted from past rounds, not a prediction. '}{!(model && modelCheck) && check && `Test on later matches, asked at 15, 25, 35 and 45 seconds: when Boo named a site and the spike went down, it was that site ${Math.round(100 * check.right)}% of the time (${check.planted.toLocaleString('en-GB')} answers). Always saying the most common site: ${Math.round(100 * check.usual)}%. In ${Math.round(100 * (1 - check.planted / check.rounds))}% of those answers there was no plant.`}{ai && ' When Boo does not understand a sentence, an AI (Claude) works out what you meant. The answer still comes from the counts. Do not say anything private.'}</p>
+    {now.side === 'attack' && <p className="small">Players move, so Boo forgets where they stand after {STAND_FOR} seconds. Tell only what you see: the biggest group is enough.</p>}
   </>;
 }
 
 /** Two groups train together: some copy the opponent, the others practise their job. */
 function TrainingFor(p: Props & { on: boolean; cheer: () => void }) {
-  const [who, setWho] = useState<'copy' | 'player'>(() => { try { return localStorage.getItem('peekaboo.role') === 'player' ? 'player' : 'copy'; } catch { return 'copy'; } });
-  const pick = (w: typeof who) => { hush(); setWho(w); try { localStorage.setItem('peekaboo.role', w); } catch { /* only this visit */ } };
+  const who = p.role, pick = (w: Role) => { hush(); p.onRole(w); };
   // The match plan follows the chosen opponent a moment later.
   const orders = p.orders && p.orders.team === p.match.team && p.orders.map === p.match.map ? p.orders : null;
   return <>
     <div className="tokens" role="group" aria-label="Who is using Boo?"><button type="button" className="wide" aria-pressed={who === 'copy'} onClick={() => pick('copy')}>I copy the opponent</button><button type="button" className="wide" aria-pressed={who === 'player'} onClick={() => pick('player')}>I play for us</button></div>
     <div hidden={who !== 'copy'}><Training {...p} on={p.on && who === 'copy'} /></div>
-    {who === 'player' && orders && <PlayerSide data={p.data} live={p.live} orders={orders} on={p.on} cheer={p.cheer} say={(t) => aloud(t)} />}
+    {who === 'player' && orders && <PlayerSide me={p.me} onMe={p.onMe} data={p.data} live={p.live} orders={orders} on={p.on} cheer={p.cheer} say={(t) => aloud(t)} />}
   </>;
 }
 const TRIED = 'peekaboo.tries';

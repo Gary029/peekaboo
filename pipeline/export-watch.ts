@@ -7,7 +7,7 @@ import { DATA_DIR, DERIVED_DIR, readCsv } from './paths.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';
 import { cellOf, lineups, MAPS, mapVersion, publishableMap } from './map-counts.ts';
-import { chance, nameMaps, playsIn, surprise, winLine, winTable, type Play } from './watch.ts';
+import { chance, fair, nameMaps, playsIn, surprise, winLine, winTable, type Play } from './watch.ts';
 import { CLOUD9_GC, type MapData, type WatchData, type WatchRound } from '../src/data.ts';
 import { findHabits, ownSpawn } from '../src/cards.ts';
 import type { Round, SeriesResult } from './types.ts';
@@ -47,7 +47,7 @@ for (const m of nameMaps(all.filter((r) => MAPS.includes(r.map) && publishableMa
     }
     // One entry per round. Traps and cameras come first: for smokes and recon we only know where the player stood.
     const rounds = new Set<string>(), key = (f: WatchRound) => f.id.split('|').slice(0, 3).join('|');
-    result.lists[`${team}|${m.map}`] = found.sort((a, b) => Number(PLACED.has(b.ability)) - Number(PLACED.has(a.ability)) || b.score - a.score || b.date.localeCompare(a.date)).filter((f) => !rounds.has(key(f)) && rounds.add(key(f))).slice(0, LIST).map(({ score: _, ...f }) => f);
+    result.lists[`${team}|${m.map}`] = fair(found.sort((a, b) => Number(PLACED.has(b.ability)) - Number(PLACED.has(a.ability)) || b.score - a.score || b.date.localeCompare(a.date)).filter((f) => !rounds.has(key(f)) && rounds.add(key(f))), (f) => f.player, LIST).map(({ score: _, ...f }) => f);
   }
   // Pe: rounds won with and without each Cloud9 GC habit, for the same player, agent and side.
   const played = lineups(m.rounds);
