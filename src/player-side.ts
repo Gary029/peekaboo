@@ -5,7 +5,7 @@ import type { SpikeData } from '../pipeline/spike-types.ts';
 import { CLOUD9_GC, type MapData, type UsualLine, type UsualPerson } from './data.ts';
 import { usualTitle } from './usual.ts';
 import { abilityKind } from './ability-kinds.ts';
-import { hear } from './listen.ts';
+import { hear, mended } from './listen.ts';
 import { FEW, fresh, moveText, tell } from './live-logic.ts';
 import { EXPECT, jobFor, SIDES, splitDo, type Job } from './match-plan.ts';
 import { spoken } from './spoken.ts';
@@ -23,7 +23,7 @@ export type Orders = {
 export type Ask = { kind: 'good' | 'bad' | 'undo' | 'job' | 'score' | 'none' } | { kind: 'answer'; say: string };
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, to: 2, too: 2 };
 /** "Who's" is "who is", also when the microphone leaves out the mark. */
-const full = (s: string) => s.toLowerCase().replace(/\b(who|what|where|when|how)[’']?s\b/g, '$1 is').replace(/[’']re\b/g, ' are')
+const full = (s: string) => mended(s).replace(/\b(who|what|where|when|how)[’']?s\b/g, '$1 is').replace(/[’']re\b/g, ' are')
   .replace(/[’']ve\b/g, ' have').replace(/[’']m\b/g, ' am');
 const plain = (s: string) => ` ${full(s).replace(/[’']/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(
   /\s+/g,
@@ -62,7 +62,7 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
     // The job has a line for each side. A question can name one of them.
     asked = /\bdefen[cs]e\b|\bdefend/.test(t) ? SIDES[1] : /\bon attack\b|\bwhen we attack\b/.test(t) ? SIDES[0] : null,
     own = SIDES.filter((s) => (!asked || s === asked) && mine?.text.split('\n').some((l) => l.startsWith(s))),
-    parts = (text: string) => text.split(/(?<=[.!?])\s+/).map((l) => l.replace(/^On \w+, (?:lead )?call \d(?: \([^)]*\))?: (.)/,
+    parts = (text: string) => text.split(/(?<=[.!?])\s+/).map((l) => l.replace(/^On \w+, (?:no call yet|(?:lead )?call \d(?: \([^)]*\))?): (.)/,
       (_, x: string) => x.toUpperCase())),
     each = (find: RegExp) => own.length ? own.flatMap((s) => {
       const l = parts(jobFor(mine!.text, s)).find((x) => find.test(x));

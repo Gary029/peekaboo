@@ -2709,3 +2709,22 @@ details summary {
   border: 2px solid var(--line);
   color: var(--soft);
 }
+
+.legal {
+  margin: 40px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid #4b346c;
+  color: #c9b8dc;
+  font-size: 14px;
+}
+
+.legal p {
+  max-width: 90ch;
+  margin: 0 0 6px;
+}
+
+@media print {
+  .legal {
+    display: none;
+  }
+}

@@ -306,7 +306,19 @@ const TRADES: (AgentType | null)[] = ['Duelist', 'Initiator', 'Sentinel', 'Contr
 /** More than this for one side is too much to remember in a match. */
 export const JOB_WORDS = 24;
 export const SIDES = ['On attack', 'On defence'] as const;
-export const NO_CALL = 'no call, so play our normal plan.';
+export const NO_CALL = 'no call yet';
+/** Nothing about the opponent is clear for this side. Then the job is what the agent is made for, with an ability they really use here. */
+function alone(d: MapData, map: string, p: Ours, weAttack: boolean, five: Ours[]): string {
+  const x = p.type === 'Initiator' ? tool(d, map, p, ['scout', 'flash'])
+    : p.type === 'Controller' ? tool(d, map, p, ['smoke', 'wall']) : p.type === 'Sentinel' ? tool(d, map, p, ['trap', 'scout']) : null;
+  const first = five.find((o) => o.type === 'Duelist');
+  if (p.type === 'Duelist' && first && first !== p && weAttack) return `go in right after ${first.name}. Trade ${first.name}.`;
+  if (p.type === 'Duelist') return weAttack ? 'go in first when we choose a site.' : 'take one early look, then fall back.';
+  if (!x) return weAttack ? 'go in with the group.' : 'hold your place and say what you see.';
+  if (p.type === 'Initiator') return weAttack ? `use ${x} before we go in.` : `use ${x} early and say what you see.`;
+  if (p.type === 'Controller') return weAttack ? `smoke the way in with ${x}.` : `keep ${x} for the site they go to.`;
+  return weAttack ? `put ${x} behind us.` : `put ${x} on the site you hold.`;
+}
 /** "melya: Toxic screen from Garage (they defend)" is about the Toxic screen. */
 const about = (title: string) => title.match(/^[^:]+: ([^:]+?) from /)?.[1];
 /** The line of a job for one side, or all of it when the coach wrote it another way. */
@@ -331,7 +343,7 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
     const lines = plans.map(({ name, weAttack, here, free, trader }) => {
       const mine = here.find((x) => x.who === p), backs = here.find((x) => trader.get(x) === p),
         x = mine ?? backs ?? here[free.indexOf(p) % here.length];
-      if (!x) return `${name}: ${NO_CALL}`;
+      if (!x) return `${name}, ${NO_CALL}: ${alone(d, map, p, weAttack, five)}`;
       (mine ? leads : helps).push(x.i);
       if (mine) {
         const does = action(x.rest), what = about(real[x.i].title);
@@ -346,8 +358,7 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
       player: p.player,
       name: p.name,
       agent: p.agent,
-      text: real.length ? lines.join('\n')
-        : 'We have no clear habit to warn you about. Play your normal game and tell us what you see early.',
+      text: lines.join('\n'),
       why: tell ? proof(d, tell) : '',
       tell: tell ? `They can read your ${nice(tell.ability)} at ${d.maps[map].places[tell.place].name} on ${tell.side === 'attack'
         ? 'attack' : 'defence'}. Prepare a second spot.` : '',

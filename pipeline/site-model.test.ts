@@ -169,7 +169,7 @@ test('the answer never points away from the counts under it', () => {
     hear(d, 'haven', fresh('attack'), said).now.stand, want, said);
   const faked = ['three at A', 'they faked A and went B'].reduce<Now>((n, s) => hear(d, 'haven', n, s).now, fresh('attack'));
   assert.deepEqual(faked.stand, { A: 0, B: 3 });
-  assert.deepEqual(hear(d, 'haven', fresh('attack'), 'they faked a flash and went B').now.stand, { B: 3 }, 'a flash is not A');
+  assert.deepEqual(hear(d, 'haven', fresh('attack'), 'they faked a flash and went B').now.stand, { B: 4 }, 'a flash is not A');
 });
 test('positions use their own weights, and count without a model', () => {
   const d = read('map'),

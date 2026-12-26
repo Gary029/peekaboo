@@ -46,7 +46,7 @@ with sync_playwright() as p:
     if shots: live.screenshot(path=f'{shots}/live-{width}.png')
     page.evaluate('hearing("banana pancakes tomorrow")'); live.get_by_text('I did not understand that').wait_for(); assert 'I did not catch that' in page.evaluate('spoken.at(-1)')
     page.evaluate('hearing("they planted B, three against four")'); live.get_by_text('Spike down at B').wait_for(); assert '3 against 4' in live.locator('.bubble:visible').inner_text(); live.get_by_role('button', name='New round').click()
-    page.evaluate('hearing("they rush B")'); live.get_by_text('3 of them near B').wait_for(); assert 'These odds are from all teams, not only FlyQuest Red' in live.inner_text() and fits()
+    page.evaluate('hearing("they rush B")'); live.get_by_text('4 of them near B').wait_for(); live.get_by_role('group', name='How many near B?').get_by_role('button', name='2', exact=True).click(); live.get_by_text('Players at B: 2').wait_for(); assert 'These odds are from all teams, not only FlyQuest Red' in live.inner_text() and fits()
     live.get_by_role('button', name='Stop listening').click(); live.get_by_label('Tell Boo', exact=True).fill('five against four'); live.locator('form button:visible').click()
     assert '5 against 4' in live.locator('.bubble:visible').inner_text()
     live.get_by_role('button', name='New round').click(); assert live.locator('.bubble:visible').inner_text().startswith('No sign yet')

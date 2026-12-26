@@ -3,6 +3,26 @@ import { CLOUD9_GC, type MapData } from './data.ts';
 import { fresh, lettersFor, putAt, type Now } from './live-logic.ts';
 import { STAND_FOR } from './site-model.ts';
 
+/** Speech tools write the site letters and short calls as normal words: "rush being", "C3V4", "called to". This puts them back.
+ * The list comes from a test with recorded sentences. Every line needs a second word that only fits a call. */
+const MENDS: [RegExp, string][] = [
+  [/\b([abc]) ?([1-5]) ?v ?([1-5])\b/g, '$1 $2 v $3'],
+  [/\b(rush|hit|push|went|going|go|take|at|on|near|planted) (?:being|bee|be)\b/g, '$1 b'],
+  [/\b(rush|hit|push|planted|near|rotate to) (?:seed|sea|see|c\.)(?=[ .,!?]|$)/g, '$1 c'],
+  [/\bsmoked? (?:day|hey)\b/g, 'smoked a'],
+  [/\b(?:to|at|two) planet ([abc])\b/g, 'they planted $1'],
+  [/\b(1|2|3|4|5|one|two|three|four|five) out of (?:8|eight|a)\b/g, '$1 at a'],
+  [/\bfor (?:a|at) ([abc])(?=[ .,!?]*$)/g, '4 at $1'],
+  [/\bto at ([abc])\b/g, '2 at $1'],
+  [/\b(?:do|to|too) abilit/g, '2 abilit'],
+  [/\bno playing (yet)\b/g, 'no plant $1'],
+  [/\bflash(?:ed)? (?:to|the) maine?\b/g, 'flashed a main'],
+  [/\bcall(?:ed|s)? (?:to|too)(?=[ .,!?]*$)/g, 'call 2'],
+  [/\b(?:colwin|call won|call when)\b/g, 'call 1']
+];
+export const mended = (s: string) => MENDS.reduce((t, [a, b]) => t.replace(a, b), s.toLowerCase());
+
+
 const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
   TENS = ['twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 /** Spoken words that sound like the letters of the sites. */
@@ -16,12 +36,12 @@ const END = '(?= *$| ;| (?:now|site|with|and|(?:main|long|short|lobby|link)(?! (
   };
 /** What people do with an ability, as a verb: "they smoked A". */
 const USED = '(?:smok|flash|wall|stunn|molli|dart|dron|scann|recon|nad|ult)(?:ed|ing|es)';
-/** "They rush B" gives no number. A rush is a group, so this many are counted, and the page says so. */
-const GROUP = 3;
+/** "They rush B" gives no number. In fast attacks four players near the site is the usual number (`npm run check:rush`). The page says so. */
+export const GROUP = 4;
 /** A round lasts 100 seconds before the plant. */
 const LENGTH = 100;
 const plain = (s: string) => {
-  let t = ` ${s.toLowerCase().replace(/[’']re\b/g, ' are').replace(/[’']ve\b/g, ' have').replace(/[’']m\b/g, ' am')
+  let t = ` ${mended(s).replace(/[’']re\b/g, ' are').replace(/[’']ve\b/g, ' have').replace(/[’']m\b/g, ' am')
     .replace(/n[’']t\b/g, ' not').replace(/\b(have|has|did|is|are|do|does)nt\b/g, '$1 not').replace(/[’']s\b/g, '').replace(
     /[.,!?;]/g,
     ' '
@@ -41,6 +61,7 @@ export type Heard = {
   now: Now;
   heard: string[];
   ask: boolean;
+  /** The site where we filled in how many there are. The page then asks for the real number. */ guess?: string;
   /** A question about a moment that is not there yet, such as "after the plant". Only the answer uses it. */ about?: Now
 };
 
@@ -142,6 +163,11 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     now.stand = {};
     now.stoodAt = null;
   }
+  // "Only two" corrects the number at the one site we know about.
+  const only = t.match(/^ (?:(?:no|only|just|actually|it|is|its|maybe) )*([1-5])(?: of them| players?| people)? $/),
+    known = letters.filter((l) => now.stand[l] > 0);
+  if (only && now.side === 'attack' && known.length === 1) t = ` ${only[1]} at ${known[0].toLowerCase()} `;
+  let guessed = false;
   const names = places.map((p, i) => ({
     i,
     p,
@@ -165,12 +191,15 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
       '$1 at $2 ; ');
     const fake = t.match(new RegExp(`\\bfaked? (?:at |on )?(${any})(?! (?:\\w+ )?(?:${THINGS})\\b)\\b.*?\\b(?:went|go|going|now|rotated|moved)(?: to| at)? (${any})\\b`));
     if (fake && fake[1] !== fake[2]) t = t.replace(fake[0], ` nobody at ${fake[1]} ; ${now.stand[of(fake[1])]
-    || Math.min(3, now.them)} at ${fake[2]} `);
+    || Math.min(GROUP, now.them)} at ${fake[2]} `);
     if (!/^ (?:are|is|do|will|should|where|what|which)\b/.test(t) && !/\b(?:we|us|our|i)\b/.test(t) && !planted) {
       const [n, all] = ['(?:all [1-5]|all|every(?:one|body)|a couple|[1-5])', letters.map(site).join('|')],
         go = '(?:rush|hitt?|push|execut|exec|tak|rotat|swing|splitt?|explod|committ?|head|mov|go|runn?|flood|com)(?:e|es|s|ing|ed)?|went|fast',
         most = () => String(Math.min(GROUP, now.them)), count = (x: string | undefined) => {
-          if (!x) heard.push(`No number, so I count ${most()}`);
+          if (!x) {
+            guessed = true;
+            heard.push(`No number, so I count ${most()}`);
+          }
           return x ?? most();
         };
       t = t.replace(new RegExp(`\\bfak(?:e|es|ing) (?:at |on )?(${all})`), 'nobody at $1')
@@ -292,5 +321,5 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
   }
   if (!heard.length && /\b(?:nothing|quiet|slow|no info)\b/.test(t)) heard.push('Nothing new');
   const ask = /\b(what|where|which|who|how|next|likely|expect|should)\b/.test(t);
-  return { now, heard, ask: ask || heard.length > 0 };
+  return { now, heard, ask: ask || heard.length > 0, ...(guessed && group && now.stand[group] ? { guess: group } : {}) };
 }

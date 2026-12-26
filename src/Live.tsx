@@ -88,7 +88,8 @@ function Follow({ data, live, usual, spike, check, model, modelCheck, match: { t
     start
   )), [heard, setHeard] = useState<{
     said: string;
-    got: string[]
+    got: string[];
+    guess?: string
   } | null>(null), [text, setText] = useState(''), [sound, setSound] = useState(true);
   const [where, setWhere] = useState<'here' | 'pack' | 'away'>('away'), [ears, setEars] = useState<'' | 'mic' | 'tab'>(
     ''), [note, setNote] = useState(''), [ai, setAi] = useState(false), [thinking, setThinking] = useState(false);
@@ -125,7 +126,7 @@ function Follow({ data, live, usual, spike, check, model, modelCheck, match: { t
   const said = async (s: string) => {
     if (!s.trim()) return;
     const h = hear(data, map, current(), s);
-    setHeard({ said: s, got: h.heard });
+    setHeard({ said: s, got: h.heard, guess: h.guess });
     keep(h.now);
     if (h.ask) return reply(h.about ?? h.now);
     // The last answer was about something else, so it does not stay on top as if it fits.
@@ -228,6 +229,16 @@ function Follow({ data, live, usual, spike, check, model, modelCheck, match: { t
       <p className="small">{/^(New|Near|At |We |They |Spike|Switch)/.test(heard.said)
         ? ''
         : 'I did not understand that. Try "three at A", "two abilities near A", "five against four" or "spike down on B".'}</p>}
+    {heard?.guess && <div className="tokens" role="group" aria-label={`How many near ${heard.guess}?`}>
+      <span className="small">How many near {heard.guess}? Tap, or say "only two".</span>
+      {[1, 2, 3, 4, 5].filter((n) => n <= now.them).map((n) => <button key={n}
+        type="button"
+        aria-pressed={now.stand[heard.guess!] === n}
+        onClick={() => {
+          const l = heard.guess!, { stand, stoodAt } = putAt(current(), l, n);
+          tap({ stand, stoodAt }, `At ${l}: ${n}`);
+        }}>{n}</button>)}
+    </div>}
     {told.facts.length > 0 && <ul className="facts">{told.facts.map((f) => <li key={f}>{f}</li>)}</ul>}
     <HowAi model={model ? modelCheck : null} crowd={modelCheck?.stand?.counts} check={check} chat={ai} />
 

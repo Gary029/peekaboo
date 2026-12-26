@@ -477,6 +477,14 @@ function App() {
         : <p className="wait">{error
           ? `The results could not be loaded (${error}). On your own computer, run npm run export:map, export:watch and export:usual first.`
           : 'Loading results…'}</p>}
+      <footer className="legal">
+        <p>
+          Peekaboo isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or
+          anyone officially involved in producing or managing Riot Games properties. Riot Games, and all
+          associated properties are trademarks or registered trademarks of Riot Games, Inc.
+        </p>
+        <p>All characters are our own designs. Match data by GRID.</p>
+      </footer>
     </main>
   );
 }

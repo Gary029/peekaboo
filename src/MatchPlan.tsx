@@ -87,7 +87,7 @@ export function Jobs({ jobs, onChange, onReset }: {
   onReset: (player: string) => void
 }) {
   return <><h3 className="part">One job for each player</h3>
-    <p>One line for attack and one for defence, short enough to remember. The agent is the one they played most on this map, or on any map. Change any line.</p>
+    <p>One line for attack and one for defence, short enough to remember. "No call yet" means that nothing they do on that side is clear, so the line is what the agent is made for. The agent is the one they played most on this map, or on any map. Change any line.</p>
     <ul className="jobs">{jobs.map((j) => <li key={j.player}><h4>{j.name}{j.agent && <span> {j.agent[0].toUpperCase()
       + j.agent.slice(1)}</span>}</h4>
       <textarea aria-label={`Job for ${j.name}`}

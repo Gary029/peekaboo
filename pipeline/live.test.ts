@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
-import { hear } from '../src/listen.ts';
+import { GROUP, hear } from '../src/listen.ts';
 import { fresh, likely, nowLikely, tell, type Now } from '../src/live-logic.ts';
 import { findHabits } from '../src/cards.ts';
 import { joinDo, joinLead, jobsFor, JOB_WORDS, lastTime, NO_CALL, ourFive, pickCalls, seenSoFar, splitDo, splitLead, WE } from '../src/match-plan.ts';
@@ -158,10 +158,15 @@ test('Boo hears a plant however a coach says it, and never a plant that did not 
 });
 test('Boo hears a rush, abilities as verbs, and who is left', () => {
   for (const s of ['they rush B', 'they\'re rushing B', 'fast B', 'they rotate to B', 'B split', 'three B', 'three rush B']) assert.deepEqual(
-    say([s]).stand, { B: 3 }, s);
+    say([s]).stand, { B: s.startsWith('three') ? 3 : 4 }, s);
   assert.deepEqual(say(['they\'re all going A']).stand, { A: 5 });
-  assert.deepEqual(say(['they take A main']).stand, { A: 3 });
-  assert.ok(hear(d, 'haven', fresh('attack'), 'they rush B').heard.includes('No number, so I count 3'), 'the page says what was filled in');
+  assert.deepEqual(say(['they take A main']).stand, { A: 4 });
+  assert.ok(hear(d, 'haven', fresh('attack'), 'they rush B').heard.includes('No number, so I count 4'), 'the page says what was filled in');
+  assert.equal(hear(d, 'haven', fresh('attack'), 'they rush B').guess, 'B');
+  assert.equal(hear(d, 'haven', fresh('attack'), 'three rush B').guess, undefined);
+  for (const x of ['only two', 'no, two', 'two', 'just two of them']) assert.deepEqual(say(['they rush B', x]).stand, { B: 2 }, x);
+  assert.deepEqual(say(['only two']).stand, {}, 'without a site there is nothing to correct');
+  assert.equal(GROUP, read('rush-check').fast5.median, 'the number comes from the match data');
   for (const s of ['we rush B', 'take a look', 'they take a long time', 'they go a bit slower', 'are they going A']) assert.deepEqual(
     say([s]).stand, {}, s);
   for (const s of ['they smoked A', 'viper toxic screen on A', 'they flashed A']) assert.equal(say([s]).near.A, 1, s);
@@ -170,6 +175,17 @@ test('Boo hears a rush, abilities as verbs, and who is left', () => {
   assert.equal(say(['three left on their side']).them, 3);
   assert.equal(say(['we lost gia']).us, 4);
   assert.equal(say(['I\'m dead']).us, 4);
+});
+test('site letters that a speech tool wrote as other words are put back', () => {
+  for (const [wrote, meant] of [['They rush being.', 'they rush B'], ['They planted C3V4.', 'they planted C, 3v4'],
+    ['They planted seed.', 'they planted C'], ['3 out of 8', 'three at A'], ['for a B.', 'four at B']]) {
+    const [x, y] = [say([wrote]), say([meant])];
+    assert.deepEqual([x.stand, x.plant, x.us, x.them], [y.stand, y.plant, y.us, y.them], wrote);
+  }
+  for (const s of ['I will be there', 'to be fair', 'we see them', 'what a day']) {
+    const h = hear(d, 'haven', fresh('attack'), s);
+    assert.deepEqual([h.now.stand, h.now.near, h.now.plant], [{}, {}, null], s);
+  }
 });
 test('the page says that the odds are from all teams, for every opponent', () => {
   for (const [team, map] of pairs) {
@@ -240,13 +256,12 @@ test('every job says an action, and somebody trades each leader', () => {
   for (const [team, map] of pairs) {
     const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five),
       jobs = jobsFor(d, live, team, map, calls, five);
-    if (!calls.length) continue;
     for (const j of jobs) {
       const [attack, defence, ...more] = j.text.split('\n');
       assert.ok(attack.startsWith('On attack') && defence.startsWith('On defence') && !more.length, j.text);
       for (const l of [attack, defence]) {
         assert.ok(l.split(' ').length <= JOB_WORDS, l);
-        assert.ok(l.endsWith(NO_CALL) || /^On \w+, (lead )?call \d(?: \([^)]+\))?: \S+ /.test(l), l);
+        assert.ok(l.includes(`, ${NO_CALL}: `) || /^On \w+, (lead )?call \d(?: \([^)]+\))?: \S+ /.test(l), l);
       }
     }
     // Each leader hears who trades them, and that player hears it too.

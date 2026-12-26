@@ -53,7 +53,7 @@ const RULES: [RegExp, (m: string[]) => string[]][] = [
   [/^You did your job in (\d+) of (\d+)\.$/, (m) => [`${word(m[1])} out of ${word(m[2])}.`]],
   [/^(\d+) of 10 done\.$/, (m) => [`${word(m[1])} done.`]],
   [/^([^ ]+), ((?:On attack|On defence|We have no clear).+)$/, (m) => [`${m[1]}.`, ...spoken(m[2])]],
-  [/^On (attack|defence): no call, so play our normal plan\.$/, (m) => [`On ${m[1]}, no call.`, 'Play our normal plan.']],
+  [/^On (attack|defence), no call yet: (.)(.*)$/, (m) => [`On ${m[1]}, no call yet.`, m[2].toUpperCase() + m[3]]],
   [/^On (attack|defence), (lead )?call (\d)(?: \(([^)]+)\))?: (.)(.*)$/, (m) => [
     `On ${m[1]}, ${m[2] ? 'you lead ' : ''}call ${word(m[3])}.`, ...(m[4] ? [`${m[4]}.`] : []), m[5].toUpperCase() + m[6]]],
   [/^On (attack|defence), (\S+ trades you|trade \S+)\.$/, (m) => [`On ${m[1]}.`, `${m[2][0] === 't' && m[2].startsWith('trade ')
