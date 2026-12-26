@@ -1,6 +1,7 @@
 // Part of the practice round: questions to the AI chat.
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Spec } from './round.ts';
+import { Loading } from './Loading.tsx';
 
 const URL = `${import.meta.env.BASE_URL}api/ask`,
   IDEAS = ['What happened in this round?', 'Who will we usually meet first?', 'What could we try against this?'];
@@ -44,7 +45,7 @@ export function Ask({ active, spec, own }: { active: boolean; spec: Spec; own: b
     {own ? <p>The chat is off while your own rounds are loaded, because they never leave this browser.</p> : <>
       <div className="said" aria-live="polite">{said.map((s, i) => <div key={i}>
         <p className="q">{s.q}{' '}<span>(round {s.round})</span></p><p>{s.a}</p></div>)}{busy &&
-        <p>Thinking…</p>}</div>
+        <p><Loading line text="Thinking…" /></p>}</div>
       <div className="tokens">{IDEAS.map((q) => <button key={q}
         type="button"
         className="wide"

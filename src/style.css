@@ -76,6 +76,135 @@ button {
   grid-column: 1 / -1;
 }
 
+/* Loading: Boo peeks out of the box. Without motion, Boo simply looks out of it. */
+.hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.loading {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 190px;
+}
+
+.loading.loading svg { /* twice, to win from the styles of the 2D map */
+  width: 132px;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow: visible;
+  max-width: 60%;
+}
+
+.loading .shade { fill: #0006; }
+.loading .back { fill: #7a5233; }
+.loading .front { fill: #c98f5a; }
+.loading .flap { fill: #dfa870; }
+.loading .tape { fill: #f0cf9c; }
+.loading .fur { fill: #8570b5; }
+.loading .ear { fill: var(--pink); }
+.loading .eyes { fill: #24143a; transform-box: fill-box; transform-origin: center; }
+.loading .shine { fill: #fff; }
+.loading .mouth { fill: none; stroke: #24143a; stroke-width: 1.8; stroke-linecap: round; }
+
+.loading-line {
+  position: relative;
+  display: inline-flex;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.loading-line i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--yellow);
+}
+
+.loading-line i:nth-of-type(2) { background: var(--blue); }
+.loading-line i:nth-of-type(3) { background: var(--pink); }
+
+.loading-pack svg {
+  width: 44px;
+  height: 44px;
+  display: block;
+}
+
+.loading-pack .back { fill: #7a5233; }
+.loading-pack .front { fill: #c98f5a; }
+.loading-pack .tape { fill: #f0cf9c; }
+.loading-pack .arrow { fill: none; stroke: var(--yellow); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* On the 3D map it stands in the middle of the empty stage. */
+.map3d {
+  position: relative;
+}
+
+.map3d .loading {
+  position: absolute;
+  inset: 0 0 auto;
+  margin: 0;
+  height: min(80%, 420px);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading, .loading-line { animation: loading-in 0.2s 0.15s both; } /* a quick load shows nothing, so nothing flickers */
+  .loading .peek { animation: loading-peek 2.4s cubic-bezier(0.3, 1.3, 0.5, 1) infinite; }
+  .loading .eyes { animation: loading-look 2.4s ease-in-out infinite; }
+  .loading .front, .loading .tape { transform-origin: 60px 106px; animation: loading-box 2.4s ease-in-out infinite; }
+  .loading-pack .arrow { animation: loading-drop 1.4s ease-in infinite; }
+  .loading-line i { animation: loading-hop 1s ease-in-out infinite; }
+  .loading-line i:nth-of-type(2) { animation-delay: 0.14s; }
+  .loading-line i:nth-of-type(3) { animation-delay: 0.28s; }
+
+  @keyframes loading-in {
+    from { opacity: 0; }
+  }
+
+  @keyframes loading-peek {
+    0%, 12%, 92%, 100% { transform: translateY(52px); }
+    26% { transform: translateY(24px); }
+    40% { transform: translateY(24px); }
+    54%, 78% { transform: translateY(0); }
+  }
+
+  @keyframes loading-look {
+    0%, 28%, 100% { transform: none; }
+    33% { transform: translateX(-4px); }
+    39% { transform: translateX(4px); }
+    48%, 62% { transform: none; }
+    66% { transform: scaleY(0.1); }
+    70% { transform: none; }
+  }
+
+  @keyframes loading-box {
+    0%, 10%, 24%, 50%, 90%, 100% { transform: none; }
+    15% { transform: rotate(-1.5deg); }
+    20% { transform: rotate(1.5deg); }
+    54% { transform: scaleY(0.95); }
+  }
+
+  @keyframes loading-drop {
+    0% { transform: translateY(-10px); opacity: 0; }
+    25% { transform: translateY(-4px); opacity: 1; }
+    70%, 100% { transform: translateY(20px); opacity: 1; }
+  }
+
+  @keyframes loading-hop {
+    0%, 60%, 100% { transform: none; }
+    30% { transform: translateY(-6px); }
+  }
+}
+
 /* Match-up bar */
 .versus {
   justify-self: end;
@@ -2482,7 +2611,23 @@ details summary {
 }
 
 .dot.out {
-  opacity: 0.4;
+  opacity: 0.55;
+}
+
+.dot .cross {
+  fill: none;
+  stroke: var(--yellow);
+  stroke-width: 0.24;
+  stroke-linecap: round;
+}
+
+.fell {
+  font-size: 18px;
+  margin: 8px 0;
+}
+
+.fell b {
+  color: var(--yellow);
 }
 
 .wiped {

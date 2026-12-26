@@ -11,6 +11,7 @@ import type { Orders } from './player-side.ts';
 import type { SiteModel } from './site-model.ts';
 import { MyPageView } from './MyPage';
 import { MapView } from './MapView';
+import { Loading } from './Loading.tsx';
 import { Mascot, type Kind } from './Mascot';
 import { PeView } from './Pe';
 import { firstOf, spendingAnswer } from './so-what.ts';
@@ -152,13 +153,13 @@ function Game({
     habit: null,
     count: 0
   }), [add, setAdd] = useState<{ card: Card; count: number } | null>(null), stage = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>(() => {
+  // Null until somebody chooses. The maps with counts then start in 2D, and the practice round in 3D, where the effects are.
+  const [mapView, setView] = useState<View | null>(() => {
     try {
-      return localStorage.getItem('peekaboo.view') === '3d' && has3D()
-        ? '3d'
-        : '2d';
-    } catch { return '2d'; }
-  });
+      const v = localStorage.getItem('peekaboo.view');
+      return v === '3d' ? (has3D() ? '3d' : '2d') : v === '2d' ? '2d' : null;
+    } catch { return null; }
+  }), view = mapView ?? '2d', roundView = mapView ?? (screen === 'bots' && has3D() ? '3d' : '2d');
   const kept = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } },
     hold = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* only this visit */ } };
   const [me, setMeOnly] = useState(() => kept('peekaboo.me')), [role, setRoleOnly] = useState<Role>(() => (kept(
@@ -392,7 +393,7 @@ function Game({
         watch={watch}
         match={match}
         active={screen === 'bots'}
-        view={view}
+        view={roundView}
         onView={look}
         onPractise={put}
         onBoo={() => setCheer((c) => ({ ...c, boo: c.boo + 1 }))} /></div>
@@ -486,11 +487,9 @@ function App() {
           usualCheck={usualCheck}
           answers={answers}
           answersCheck={answersCheck} />
-        : <p className="wait">{error
-          ? `The results could not be loaded. Check your connection and reload the page.${import.meta.env.DEV
+        : error ? <p className="wait">{`The results could not be loaded. Check your connection and reload the page.${import.meta.env.DEV
             ? ` (${error}: run npm run export:map, export:watch and export:usual first.)`
-            : ''}`
-          : 'Loading results…'}</p>}
+            : ''}`}</p> : <Loading text="Loading results…" />}
       <footer className="legal">
         <p>
           Peekaboo isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or

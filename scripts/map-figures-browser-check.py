@@ -22,6 +22,9 @@ with sync_playwright() as p:
     page.goto('http://localhost:5180/#bots', wait_until='networkidle')
     bots = page.locator('#bots')
     bots.locator('input[type=range]').first.wait_for()
+    # A first visit starts where the effects can be seen: in 3D and in real time.
+    assert bots.get_by_role('button', name='3D', exact=True).get_attribute('aria-pressed') == 'true'
+    assert bots.get_by_label('Speed').input_value() == '1'
     bots.get_by_role('button', name='2D', exact=True).click()
     assert 'Diamonds show' in bots.text_content() and 'Bonk is a Duelist' not in bots.text_content()
     bots.get_by_role('button', name='3D', exact=True).click()
@@ -79,12 +82,18 @@ with sync_playwright() as p:
     for i in range(foes.count()):
         assert bots.locator('.wiped').count() == 0
         foes.nth(i).click()
+        if i < foes.count() - 1:
+            said = bots.locator('.fell').text_content()
+            assert f'{foes.nth(i).text_content()} is out.' in said and f' {foes.count() - i - 1}, Cloud9 GC 5.' in said, said
+        if i == 0:
+            page.wait_for_timeout(400)
+            if out: stage.screenshot(path=f'{out}/map-out-{width}.png')
     assert 'all out' in bots.locator('.wiped').text_content()
     page.wait_for_timeout(400)
     if out: stage.screenshot(path=f'{out}/map-wipe-{width}.png')
     assert lines() < everything, 'players who are out must do nothing more'
     clock.fill('5')
-    assert bots.locator('.wiped').count() == 0, 'before that moment everybody is still in'
+    assert bots.locator('.wiped').count() == 0 and bots.locator('.fell').count() == 0, 'before that moment everybody is still in'
     bots.get_by_role('button', name='Everyone back in').click()
     assert lines() == everything
 

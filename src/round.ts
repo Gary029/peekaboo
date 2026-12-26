@@ -158,6 +158,13 @@ export type Line = {
   ability?: string;
   /** like foe0 or us3 */ about?: string[]
 };
+/** Who went out last, and how many still play. Null while everybody is in. `last` decides when two went out together. */
+export function standing(outs: Record<string, number>, t: number, size: { foe: number; us: number }, last = '') {
+  const out = Object.entries(outs).filter(([, at]) => at <= t).sort((a, b) =>
+      b[1] - a[1] || Number(b[0] === last) - Number(a[0] === last)),
+    left = (team: 'foe' | 'us') => size[team] - out.filter(([id]) => id.startsWith(team)).length;
+  return out.length ? { newest: out[0][0], foe: left('foe'), us: left('us') } : null;
+}
 export type Round = { theirs: Run[]; ours: Run[]; ourPaths: number[][]; meets: Meet[]; log: Line[] };
 
 /** `plan` holds the walked paths of a drawn plan, or null when our own bots play. */

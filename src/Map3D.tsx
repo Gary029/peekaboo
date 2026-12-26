@@ -10,10 +10,10 @@ import {
   abilityMark,
   cheerHop,
   cheerUp,
-  dizzy,
   BLAST,
   FUSE,
   KNOCK,
+  knockedOut,
   LIFE,
   PLANT,
   STORY,
@@ -22,10 +22,15 @@ import {
   WIPE
 } from './map-effects.ts';
 import { animal } from './map-figures.ts';
+import { Loading } from './Loading.tsx';
 import { placeLabels } from './MapView';
 
 export type View = '2d' | '3d';
-export const has3D = () => { try { return !!document.createElement('canvas').getContext('webgl'); } catch { return false; } };
+let can3D: boolean | undefined;
+/** Asked once: every try opens a drawing context, and a browser allows only a few. */
+export const has3D = () => {
+  try { return (can3D ??= !!document.createElement('canvas').getContext('webgl')); } catch { return (can3D = false); }
+};
 
 /** The switch above both maps. */
 export function ViewSwitch({ view, onView }: { view: View; onView: (v: View) => void }) {
@@ -52,7 +57,8 @@ export type Pawn = {
   name: string;
   to?: [number, number];
   type?: AgentType | null;
-  /** seconds since this player went out */ out?: number
+  /** seconds since this player went out */ out?: number;
+  /** said beside a player who just went out */ fell?: string
 };
 export type Scene3D = {
   bars?: { cell: number; v: number; color: string; dim: boolean; tip?: string }[];
@@ -65,7 +71,8 @@ export type Scene3D = {
     kind: AbilityKind;
     /** what it is, for the label beside the effect */ name?: string;
     short?: string;
-    /** the whole story, when somebody points at it */ tip?: string
+    /** the whole story, when somebody points at it */ tip?: string;
+    /** where the player who used it is now, in squares */ by?: [number, number]
   }[];
   routes?: { cells: number[]; on: boolean }[];
   rings?: number[];
@@ -566,14 +573,30 @@ export function Map3D({ map, g, show, onPick, label }: {
         a = c.age / (LIFE[c.kind] * Math.max(1, show.speed ?? 1)),
         o = a < 1 ? abilityEffect(c.kind, color, calm() ? 0.35 : a) : abilityMark(c.kind, color);
       o.position.copy(at(c.cell));
-      o.scale.setScalar(small ? 1.7 : 1.3);
+      o.scale.setScalar(a < 1 ? (small ? 2.3 : 1.9) : small ? 1.7 : 1.3);
       o.rotation.y = w.now.turn;
       turning.push(o);
       w.live.add(o);
+      if (a < 1 && c.by) {
+        // The player walks on while the effect plays, so a line shows whose it was.
+        const from = stand(...c.by), to = at(c.cell), far = from.distanceTo(to);
+        if (far > 0.8) {
+          from.y += 0.7;
+          to.y += 0.3;
+          const top = from.clone().lerp(to, 0.5);
+          top.y += 0.6 + far * 0.25;
+          put(
+            new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, top, to), 16, small ? 0.13 : 0.09, 6),
+            new THREE.MeshBasicMaterial({ color: hue(color), transparent: true, opacity: 0.9 }),
+            new THREE.Vector3(),
+            false
+          );
+        }
+      }
       if (c.name && c.age < Math.max(2, LIFE[c.kind]) * Math.max(1, show.speed ?? 1)) note(
         (small && c.short) || c.name,
         o.position,
-        small ? 2.2 : 1.7
+        small ? 2.8 : 2.2
       );
     }
     notes.reverse(); // the newest one gets its place first
@@ -650,16 +673,20 @@ export function Map3D({ map, g, show, onPick, label }: {
         w.live.add(e);
       }
       if (down) {
-        // Out: the figure rolls onto its back and stays there, and stars circle it for a moment.
+        // Out: the figure rolls onto its back and stays there. For a moment a ring, dust, stars and a line of text show it.
         o.rotation.order = 'YXZ';
         o.rotation.x = (-Math.PI / 2) * (1 - (1 - down) ** 3);
         o.position.y += 0.35 * down;
         const a = p.out! / (KNOCK * Math.max(1, show.speed ?? 1));
         if (a < 1) {
-          const e = dizzy(calm() ? 0.35 : a);
+          const e = knockedOut(p.team === 'us' ? US : FOE, calm() ? 0.35 : a);
           e.position.copy(o.position);
-          e.scale.setScalar(small ? 1.7 : 1.3);
+          e.scale.setScalar(small ? 2.1 : 1.7);
           w.live.add(e);
+          if (p.fell) {
+            note(p.fell, o.position, small ? 2.6 : 2);
+            notes.unshift(notes.pop()!); // it matters more than an ability, so it gets its place first
+          }
         }
       }
       const s = text(
@@ -824,7 +851,7 @@ export function Map3D({ map, g, show, onPick, label }: {
         {tip && <span className={`tip${show.bars ? '' : ' long'}${tip.y < 90 ? ' under' : ''}`}
           style={{ left: tip.x, top: tip.y }}>{tip.text}</span>}
       </div>
-      {(bad || !tall) && <p className="wait" role="status">{bad || 'Loading the 3D map…'}</p>}
+      {bad ? <p className="wait" role="status">{bad}</p> : !tall && <Loading text="Loading the 3D map…" />}
       <div className="tokens" role="group" aria-label="Move the camera">
         <button type="button" className="wide" onClick={() => look(() => START)}>Whole map</button>
         {sites.map((p) => <button key={p.name}

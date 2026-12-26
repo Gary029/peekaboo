@@ -1,5 +1,6 @@
 // Screen: the map of abilities and the Operator, with its filters.
 import { TYPES, typeOf, type AgentType } from './agent-types.ts';
+import { Loading } from './Loading.tsx';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { day, type MatchUp, type Spot } from './Boo';
 import { holders } from './operator.ts';
@@ -391,7 +392,7 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
         : mode === 'abilities'
           ? 'Your own notes name a place, not an exact spot, so they show in the middle of that place.'
           : 'Your own notes have no guns, so this uses the match files only.'}</p>}
-      {filtered && !current && <p className="small">Loading…</p>}
+      {filtered && !current && <p className="small" role="status"><Loading line text="Loading…" /></p>}
       {current?.error && <p className="small">Could not load patch and line-up choices. <button type="button"
         onClick={() => {
           setLoaded(null);

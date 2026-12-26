@@ -22,6 +22,7 @@ import {
   siteCell,
   sites as sitesOf,
   spawn,
+  standing,
   STYLES,
   tryMany,
   walkPlan,
@@ -33,11 +34,13 @@ import {
   type Spec,
   type Style
 } from './round.ts';
+import { Loading } from './Loading.tsx';
 import { SoWhat } from './SoWhat.tsx';
 import { alsoThere } from './match-plan.ts';
 import { botsAnswer } from './so-what.ts';
 import { callouts } from './callouts.ts';
 import { canSpeak, hush, speak } from './voice.ts';
+import { REST } from './map-effects.ts';
 
 const FEW = 15, FRESH = 10;
 const files = new Map<string, Promise<unknown>>();
@@ -129,9 +132,8 @@ export function BotsView({ published, own, onAdd, data, watch, match, active, vi
           onView={onView}
           onPractise={onPractise}
           onBoo={onBoo} />
-        : <p className="wait">{failed
-          ? 'The bots could not be loaded. Check the connection and choose a side again.'
-          : 'Loading the bots…'}</p>}
+        : failed ? <p className="wait">The bots could not be loaded. Check the connection and choose a side again.</p>
+          : <Loading text="Loading the bots…" />}
       <div className="actions">
         <button type="button" onClick={onAdd}>Add your matches</button>
       </div>
@@ -294,7 +296,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
       ? picks[theirs[0]?.player]?.style ?? 'normal'
       : 'mixed';
   const [seed, setSeed] = useState(1), [surprise, setSurprise] = useState(true), [t, setT] = useState(0), [playing, setPlaying] = useState(
-    false), [fast, setFast] = useState(3), [many, setMany] = useState<ReturnType<typeof tryMany> | null>(null), [voice, setVoice] = useState(
+    false), [fast, setFast] = useState(1), [many, setMany] = useState<ReturnType<typeof tryMany> | null>(null), [voice, setVoice] = useState(
     false);
   const name = (p: string) => data.players[p] ?? p, placeName = (i: number) => g.places[i].name;
 
@@ -344,6 +346,10 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
     setAfter(0);
     setOuts(next);
   };
+  const called = (id: string) => {
+    const i = Number(id.slice(-1));
+    return id.startsWith('foe') ? name(now.theirs[i].player) : who === 'plan' ? `Player ${i + 1}` : name(now.ours[i].player);
+  }, left = standing(outs, t, { foe: now.theirs.length, us: ourPaths.length }, last);
   // While the clock stands still, the newest player to go out still falls, and a team wipe still plays.
   const [after, setAfter] = useState(0), lastAt = outs[last];
   useEffect(() => {
@@ -353,7 +359,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
     let f = requestAnimationFrame(function tick(at) {
       const s = Math.max(0, at - from) / 1000;
       setAfter(s);
-      if (s < 3) f = requestAnimationFrame(tick);
+      if (s < REST) f = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(f);
   }, [last, lastAt, playing, t]);
@@ -503,24 +509,28 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         type = agent(i);
       return {
         x,
-        y, ...(gone(id) && { out: t - outs[id] + (t !== outs[id] ? 0 : id === last ? after : 9) }),
+        y, ...(gone(id) && {
+          out: t - outs[id] + (t !== outs[id] ? 0 : id === last ? after : 9),
+          fell: `${called(id)} is out`
+        }),
         team,
         name: type ? `${full(i)} · ${nice(type)}` : full(i),
         type: type ? typeOf(type) : null,
         to: [b[0] - a[0], b[1] - a[1]] as [number, number]
       };
     });
+    const us = pawns(
+        ourPaths,
+        'us',
+        (i) => (who === 'plan' ? String(i + 1) : name(now.ours[i].player)),
+        (i) => (who === 'plan' ? undefined : ourBots[i]?.agent)
+      ),
+      foe = pawns(now.theirs.map((r) => r.path), 'foe', (i) => name(now.theirs[i].player), (i) => theirs[i]?.agent);
     return {
-      pawns: [
-        ...pawns(
-          ourPaths,
-          'us',
-          (i) => (who === 'plan' ? String(i + 1) : name(now.ours[i].player)),
-          (i) => (who === 'plan' ? undefined : ourBots[i]?.agent)
-        ), ...pawns(now.theirs.map((r) => r.path), 'foe', (i) => name(now.theirs[i].player), (i) => theirs[i]?.agent)
-      ],
+      pawns: [...us, ...foe],
       casts: past.filter((l) => l.foe !== null).map((l) => {
-        const kind = abilityKind(l.ability ?? ''), [word] = KIND_WORDS[kind], its = nice(l.ability ?? '');
+        const kind = abilityKind(l.ability ?? ''), [word] = KIND_WORDS[kind], its = nice(l.ability ?? ''),
+          p = (l.foe ? foe : us)[Number(l.about?.[0]?.slice(-1))];
         return {
           cell: l.cell,
           team: l.foe ? 'foe' as const : 'us' as const,
@@ -528,7 +538,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
           kind,
           name: kind === 'other' ? its : `${word}: ${its}`,
           short: kind === 'other' ? its : word,
-          tip: castSays(l)
+          tip: castSays(l), ...(p && { by: [p.x, p.y] as [number, number] })
         };
       }), rings: past.filter((l) => l.foe === null && t - l.t < 2.5).map((l) => l.cell),
       routes: who === 'plan' && t === 0
@@ -544,6 +554,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
       <polyline points={trail} />
       <circle cx={x} cy={y} r={0.62} />
       <text x={x} y={y}>{tag(i)}</text>
+      {gone(id) && <path className="cross" d={`M${x - 0.6} ${y - 0.6}l1.2 1.2m0 -1.2l-1.2 1.2`} />}
     </g>;
   });
   const thin = theirs.filter((b) => b.rounds < FEW), count = (n: number) => n.toFixed(1);
@@ -601,7 +612,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
             className="picked" />}
           {past.filter((l) => l.foe !== null).map((l, i) => {
             const [x, y] = xy(l.cell);
-            return <g key={i} className={`cast ${l.foe ? 'foe' : 'us'}${t - l.t < 2 ? ' new' : ''}`}>
+            return <g key={i} className={`cast ${l.foe ? 'foe' : 'us'}${t - l.t < 2 * (playing ? fast : 1) ? ' new' : ''}`}>
               <rect x={x - 0.36} y={y - 0.36} width={0.72} height={0.72} transform={`rotate(45 ${x} ${y})`} />
               <title>{castSays(l)}</title></g>;
           })}
@@ -633,6 +644,8 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         </div>
         {wiped && <p className="wiped" role="status">{wiped.out === 'foe' ? data.teams[match.team] : 'Cloud9 GC'}: all
           out!</p>}
+        {left && !wiped && <p className="fell" role="status"><b>{called(left.newest)} is out.</b>{' '}
+          {data.teams[match.team]} {left.foe}, Cloud9 GC {left.us}.</p>}
         <h3 className="part">What happened</h3>
         <ol className="log" ref={list} tabIndex={0} aria-label="Calls and meetings so far">{past.map((l, i) =>
           <li key={i} className={l.boo ? 'boo' : l.foe === null ? 'met' : l.foe ? 'foe' : 'us'}>
@@ -646,7 +659,8 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
           : 'a'} ${x}`).join(', ')}.{who === 'plan'
           && ' Your five have no agent yet, so they are plain blue friends.'} Abilities: smoke puffs block the view, a
           star burst blinds, blocks rise for a wall, a dome drops for a trap, rings look for people, flames do damage,
-          and beads are anything else. The name shows for a moment beside each effect.</p>}
+          and beads are anything else. The name shows for a moment beside each effect, and a line leads to the
+          player who used it.</p>}
       </div>
 
       <div className="side">
