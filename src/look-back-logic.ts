@@ -16,6 +16,7 @@ export type LookBackEntry = { date: string; opponent: string; habits: LookBackHa
 export type LookBackFile = { minAfter: number; entries: Record<string, LookBackEntry> };
 
 export type Verdict = 'Came back' | 'Did not' | 'Not tested';
+
 /** "Came back" needs a share in the match that is closer to the player's own share before than to other teams' share.
  * Just beating other teams is not enough: 18 of 36 rounds falling to 2 of 8 is a miss. */
 export function verdict(h: Pick<LookBackHabit, 'before' | 'after' | 'others'>): Verdict {

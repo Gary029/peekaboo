@@ -26,30 +26,82 @@ const pct = (v: number) => Math.round(100 * v);
 const FIRST = 3;
 const Few = ({ items, what }: { items: ReactNode[]; what: string }) => <>
   <ol className="habits">{items.slice(0, FIRST)}</ol>
-  {items.length > FIRST && <details className="more"><summary>{items.length - FIRST} more {what}</summary><ol className="habits">{items.slice(FIRST)}</ol></details>}
+  {items.length > FIRST && <details className="more">
+    <summary>{items.length - FIRST} more {what}</summary>
+    <ol className="habits">{items.slice(FIRST)}</ol>
+  </details>}
 </>;
 
 /** Pe repeats what a team repeats: what the opponent usually does, and what an opponent would learn about us. */
-export function PeView({ standing, styles, stylesCheck, data, watch, usual, check, habitCheck, spending, lookBack, match, onShow, onCard, onMe }: { onMe: () => void; standing: PlayerFile | null; lookBack?: LookBackFile | null; styles: StyleFile | null; stylesCheck: StyleCheck | null; habitCheck: Check | null; data: MapData; watch: WatchData; usual: UsualData; check: UsualCheck | null; spending: SpendingData; match: MatchUp; onShow: (h: Habit) => void; onCard: (c: Card) => void }) {
-  const [ours, setOurs] = useState(false), { map } = match, team = ours ? CLOUD9_GC : match.team, name = data.teams[team], g = data.maps[map];
-  const habits = useMemo(() => findHabits(data, team, map).sort((a, b) => b.gap - a.gap), [data, team, map]), u = usual[`${team}|${map}`], people = u?.people ?? [], planted = u?.sites[0]?.rounds ?? 0;
-  const label = ours ? 'Us' : 'They', say = peAnswer(data, ours, habits, people), money = ours ? null : spendingAnswer(spending, team, map, name);
+export function PeView({
+  standing,
+  styles,
+  stylesCheck,
+  data,
+  watch,
+  usual,
+  check,
+  habitCheck,
+  spending,
+  lookBack,
+  match,
+  onShow,
+  onCard,
+  onMe
+}: {
+  onMe: () => void;
+  standing: PlayerFile | null;
+  lookBack?: LookBackFile | null;
+  styles: StyleFile | null;
+  stylesCheck: StyleCheck | null;
+  habitCheck: Check | null;
+  data: MapData;
+  watch: WatchData;
+  usual: UsualData;
+  check: UsualCheck | null;
+  spending: SpendingData;
+  match: MatchUp;
+  onShow: (h: Habit) => void;
+  onCard: (c: Card) => void
+}) {
+  const [ours, setOurs] = useState(false), { map } = match,
+    team = ours ? CLOUD9_GC : match.team,
+    name = data.teams[team],
+    g = data.maps[map];
+  const habits = useMemo(() => findHabits(data, team, map).sort((a, b) => b.gap - a.gap), [data, team, map]),
+    u = usual[`${team}|${map}`],
+    people = u?.people ?? [],
+    planted = u?.sites[0]?.rounds ?? 0;
+  const label = ours ? 'Us' : 'They',
+    say = peAnswer(data, ours, habits, people),
+    money = ours ? null : spendingAnswer(spending, team, map, name);
   const person = (p: UsualPerson) => (
     <li key={usualId(team, map, p)} className={p.kind === 'op' ? 'with-toy' : undefined}>
       {p.kind === 'op' && <Toy kind="sniper" />}
       <h4>{usualTitle(data, p)}</h4>
       <Bars us={label} share={p.n / p.rounds} usual={p.usual} />
       <p>{usualProof(p)}</p>
-      {!ours && <div className="actions"><button type="button" onClick={() => onCard(usualCard(data, team, map, p))}>Practise an answer</button></div>}
+      {!ours && <div className="actions">
+        <button type="button" onClick={() => onCard(usualCard(data, team, map, p))}>Practise an answer</button>
+      </div>}
     </li>);
-  const ability = (h: Habit) => { const w = ours ? watch.wins[h.id] : undefined, a = w && advice(...w.with); return (
-    <li key={h.id}>
-      <h4>{data.players[h.player] ?? h.player}: {nice(h.ability)} from {g.places[h.place].name}</h4>
-      <Bars us={label} share={h.n / h.rounds} usual={h.usual} />
-      <p>{proof(data, h)}</p>
-      {w && a && <p><b className="tag">{a.word}</b> Won {w.with[0]} of {w.with[1]} rounds with it, and {w.without[0]} of {w.without[1]} without. {a.why}</p>}
-      <div className="actions"><button type="button" onClick={() => onCard(draft(data, ours ? 'hide' : 'stop', h))}>{ours ? 'Put it on the Hide card' : 'Practise an answer'}</button><button type="button" onClick={() => onShow(h)}>See it on the map</button></div>
-    </li>); };
+  const ability = (h: Habit) => {
+    const w = ours ? watch.wins[h.id] : undefined, a = w && advice(...w.with);
+    return (
+      <li key={h.id}>
+        <h4>{data.players[h.player] ?? h.player}: {nice(h.ability)} from {g.places[h.place].name}</h4>
+        <Bars us={label} share={h.n / h.rounds} usual={h.usual} />
+        <p>{proof(data, h)}</p>
+        {w && a && <p><b className="tag">{a.word}</b> Won {w.with[0]} of {w.with[1]} rounds with it,
+          and {w.without[0]} of {w.without[1]} without. {a.why}</p>}
+        <div className="actions">
+          <button type="button" onClick={() => onCard(draft(data, ours ? 'hide' : 'stop', h))}>{ours
+            ? 'Put it on the Hide card'
+            : 'Practise an answer'}</button>
+          <button type="button" onClick={() => onShow(h)}>See it on the map</button>
+        </div>
+      </li>);
+  };
   return (
     <section id="pe" className="pe-view" aria-labelledby="pe-title">
       <h2 id="pe-title">Know it</h2>
@@ -57,26 +109,58 @@ export function PeView({ standing, styles, stylesCheck, data, watch, usual, chec
         <button type="button" aria-pressed={!ours} onClick={() => setOurs(false)}>What they usually do</button>
         <button type="button" aria-pressed={ours} onClick={() => setOurs(true)}>What we give away</button>
       </div>
-      <p>{ours ? `What an opponent would learn about Cloud9 GC on ${g.name}.` : `What ${name}'s players repeat on ${g.name}, and other teams do less.`} The clearest come first in each group.</p>
+      <p>{ours
+        ? `What an opponent would learn about Cloud9 GC on ${g.name}.`
+        : `What ${name}'s players repeat on ${g.name}, and other teams do less.`} The clearest come first in each
+        group.</p>
       {say && <SoWhat {...say} />}
-      {people.length + habits.length === 0 && <p className="none">No clear habit found for {name} on {g.name}. That can mean too few rounds, new players, or that they play like everyone else.</p>}
-      {people.length > 0 && <><h3 className="part">Players</h3><Few items={people.map(person)} what="players' habits" /></>}
-      {habits.length > 0 && <><h3 className="part">Abilities</h3><Few items={habits.map(ability)} what="abilities" /></>}
+      {people.length + habits.length === 0 && <p className="none">No clear habit found for {name} on {g.name}. That can
+        mean too few rounds, new players, or that they play like everyone else.</p>}
+      {people.length > 0 && <><h3 className="part">Players</h3><Few items={people.map(person)}
+        what="players' habits" /></>}
+      {habits.length > 0 && <><h3 className="part">Abilities</h3><Few items={habits.map(ability)}
+        what="abilities" /></>}
       {standing && <Standouts data={data} file={standing} team={team} ours={ours} onMe={onMe} />}
-      {styles && <Playstyle data={data} team={team} map={map} file={styles} check={stylesCheck} types={u?.types} ours={ours} />}
+      {styles && <Playstyle data={data}
+        team={team}
+        map={map}
+        file={styles}
+        check={stylesCheck}
+        types={u?.types}
+        ours={ours} />}
       {!ours && lookBack && <LookBack file={lookBack} team={team} map={map} name={name} mapName={g.name} />}
-      {ours && <p className="small">Keep, disguise or change is only a starting idea. There are too few rounds to prove that a habit wins or loses.</p>}
-      <details className="more"><summary>More numbers: money, agents, spike plants and how we tested the habits</summary>
-      <Spending data={spending} team={team} map={map} name={name} answer={money} />
-      {u && u.matches > 0 && <><h3 className="part">Agents</h3>
-        <ul className="sites">{u.agents.slice(0, 8).map(([a, n]) => <li key={a} className="agent">{typeOf(a) && <Toy kind={typeOf(a)!} small />}<b>{agentName(a)}</b> {typeOf(a)} <span>{n} of {u.matches} {u.matches === 1 ? 'match' : 'matches'}</span></li>)}</ul>
-        {check && <p className="small">On average {check.agents.same} of 5 agents come back the next time a team plays the same map. Two different teams share {check.agents.others}.</p>}</>}
-      {planted > 0 && u && <><h3 className="part">Spike plants</h3>
-        <ul className="sites">{[...u.sites].sort((a, b) => a.what.localeCompare(b.what)).map((s) => <li key={s.what}><b>{s.what}</b> {s.n} of {s.rounds} <span>others {pct(s.usual)}%</span></li>)}
-          {(['fast', 'middle', 'slow'] as const).map((k) => { const s = u.pace.find((x) => x.what === k); return s && <li key={k}><b>{{ fast: 'Before 35 s', middle: '35 to 65 s', slow: 'After 65 s' }[k]}</b> {s.n} of {s.rounds} <span>others {pct(s.usual)}%</span></li>; })}</ul>
-        <p className="small">For background only. Past sites and speed told us almost nothing about the next match, so do not stack a site because of this.</p></>}
-      {habitCheck && <Agree check={habitCheck} />}
-      {check && <p className="small">Do habits come back? We looked at {check.first.tests + check.stand.tests + check.op.tests} player habits picked this way and counted them in the next match. First fights: {pct(check.first.before)}% before, {pct(check.first.next)}% next time, {pct(check.first.others)}% for others. Starting places: {pct(check.stand.before)}%, {pct(check.stand.next)}% and {pct(check.stand.others)}%. Operator: {pct(check.op.before)}%, {pct(check.op.next)}% and {pct(check.op.others)}%.</p>}
+      {ours && <p className="small">Keep, disguise or change is only a starting idea. There are too few rounds to prove
+        that a habit wins or loses.</p>}
+      <details className="more">
+        <summary>More numbers: money, agents, spike plants and how we tested the habits</summary>
+        <Spending data={spending} team={team} map={map} name={name} answer={money} />
+        {u && u.matches > 0 && <><h3 className="part">Agents</h3>
+          <ul className="sites">{u.agents.slice(0, 8).map(([a, n]) => <li key={a} className="agent">{typeOf(a) && <Toy
+            kind={typeOf(a)!}
+            small />}<b>{agentName(a)}</b> {typeOf(a)} <span>{n} of {u.matches} {u.matches === 1
+            ? 'match'
+            : 'matches'}</span></li>)}</ul>
+          {check && <p className="small">On average {check.agents.same} of 5 agents come back the next time a team plays
+            the same map. Two different teams share {check.agents.others}.</p>}</>}
+        {planted > 0 && u && <><h3 className="part">Spike plants</h3>
+          <ul className="sites">{[...u.sites].sort((a, b) => a.what.localeCompare(b.what)).map((s) => <li key={s.what}>
+            <b>{s.what}</b> {s.n} of {s.rounds} <span>others {pct(s.usual)}%</span></li>)}
+            {(['fast', 'middle', 'slow'] as const).map((k) => {
+              const s = u.pace.find((x) => x.what === k);
+              return s && <li key={k}><b>{{
+                fast: 'Before 35 s',
+                middle: '35 to 65 s',
+                slow: 'After 65 s'
+              }[k]}</b> {s.n} of {s.rounds} <span>others {pct(s.usual)}%</span></li>;
+            })}</ul>
+          <p className="small">For background only. Past sites and speed told us almost nothing about the next match, so
+            do not stack a site because of this.</p></>}
+        {habitCheck && <Agree check={habitCheck} />}
+        {check && <p className="small">Do habits come back? We looked at {check.first.tests + check.stand.tests
+          + check.op.tests} player habits picked this way and counted them in the next match. First
+          fights: {pct(check.first.before)}% before, {pct(check.first.next)}% next time, {pct(check.first.others)}% for
+          others. Starting places: {pct(check.stand.before)}%, {pct(check.stand.next)}% and {pct(check.stand.others)}%.
+          Operator: {pct(check.op.before)}%, {pct(check.op.next)}% and {pct(check.op.others)}%.</p>}
       </details>
     </section>
   );

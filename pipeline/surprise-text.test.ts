@@ -4,7 +4,14 @@ import { surpriseEvidence, surprisePercent, surpriseChoice } from '../src/surpri
 import type { SurprisesData } from './surprises.ts';
 
 test('a practice card finds the selected time or gun surprise, not an unrelated entry', () => {
-  const data = { lists: { 'team|haven': [{ id: 'time|1', foe: 'X', round: 3, own: { n: 1, total: 20 } }, { id: 'gun|2', foe: 'Y', round: 5, own: { n: 0, total: 25 } }] } } as unknown as SurprisesData;
+  const data = {
+    lists: {
+      'team|haven': [
+        { id: 'time|1', foe: 'X', round: 3, own: { n: 1, total: 20 } },
+        { id: 'gun|2', foe: 'Y', round: 5, own: { n: 0, total: 25 } }
+      ]
+    }
+  } as unknown as SurprisesData;
   assert.equal(surpriseEvidence(data, 'team', 'haven', 'time|1'), 'Seen against X, round 3. Other matches: 1 of 20.');
   assert.equal(surpriseEvidence(data, 'team', 'haven', 'gun|2'), 'Seen against Y, round 5. Other matches: 0 of 25.');
   assert.equal(surpriseEvidence(data, 'team', 'split', 'gun|2'), null);

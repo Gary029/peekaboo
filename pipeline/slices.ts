@@ -1,5 +1,16 @@
 // Map counts for one patch or one line-up. Pure functions.
-import { addRound, emptyCounts, forMap, lineups, MAPS, publishableMap, summarise, type Counts, type Grid, type Uses } from './map-counts.ts';
+import {
+  addRound,
+  emptyCounts,
+  forMap,
+  lineups,
+  MAPS,
+  publishableMap,
+  summarise,
+  type Counts,
+  type Grid,
+  type Uses
+} from './map-counts.ts';
 import type { Round } from './types.ts';
 
 export type SliceMap = Grid & { near: number[] };
@@ -13,8 +24,19 @@ export type Slice = {
 export type SliceFile = { version: 1; team: string; map: string; slices: Slice[] };
 
 /** Count disjoint patch/lineup intersections on the published map grids. */
-export function makeSlices(rounds: Round[], patches: Record<string, string>, maps: Record<string, SliceMap>, teams: Set<string>): SliceFile[] {
-  const grouped = new Map<string, { team: string; map: string; patch: string; agents: string[] | null; counts: Counts }>();
+export function makeSlices(
+  rounds: Round[],
+  patches: Record<string, string>,
+  maps: Record<string, SliceMap>,
+  teams: Set<string>
+): SliceFile[] {
+  const grouped = new Map<string, {
+    team: string;
+    map: string;
+    patch: string;
+    agents: string[] | null;
+    counts: Counts
+  }>();
   const gameLineups = new Map<string, string>();
   for (const map of MAPS) {
     const mapped = rounds.filter((r) => r.map === map).map((r) => {
@@ -32,7 +54,8 @@ export function makeSlices(rounds: Round[], patches: Record<string, string>, map
         const unique = [...new Set(r[side].agents)].sort();
         const agents = unique.length === 5 && r[side].agents.length === 5 ? unique : null;
         const lineup = JSON.stringify(agents), gameKey = JSON.stringify([r.game, team, r.map, side]);
-        if (gameLineups.has(gameKey) && gameLineups.get(gameKey) !== lineup) throw new Error(`Lineup changes within game ${r.game} on ${side}`);
+        if (gameLineups.has(gameKey) && gameLineups.get(gameKey)
+          !== lineup) throw new Error(`Lineup changes within game ${r.game} on ${side}`);
         gameLineups.set(gameKey, lineup);
         const patch = patches[r.game], key = JSON.stringify([team, r.map, patch, agents]);
         let group = grouped.get(key);
@@ -46,12 +69,23 @@ export function makeSlices(rounds: Round[], patches: Record<string, string>, map
     const key = `${team}|${map}`;
     let file = files.get(key);
     if (!file) files.set(key, (file = { version: 1, team, map, slices: [] }));
-    const totals = (m: Counts['rounds']): Record<string, Tally> => Object.fromEntries([...m].map(([k, v]) => [k, [v.rounds, v.games.size]]));
+    const totals = (m: Counts['rounds']): Record<string, Tally> => Object.fromEntries([...m].map(([k, v]) => [
+      k,
+      [v.rounds, v.games.size]
+    ]));
     const rows = (uses: Uses): SliceRow[] => [...uses].map(([k, cells]) => {
       const [t, m, side, player, agent, what] = k.split('|'), s = summarise(cells, maps[map].near);
       return [t, m, side, player, agent, what, s.cells, s.places, s.total];
     });
-    file.slices.push({ patch, agents, rounds: totals(counts.rounds), agentRounds: totals(counts.agentRounds), playerRounds: totals(counts.playerRounds), abilities: rows(counts.abilities), operator: rows(counts.operator) });
+    file.slices.push({
+      patch,
+      agents,
+      rounds: totals(counts.rounds),
+      agentRounds: totals(counts.agentRounds),
+      playerRounds: totals(counts.playerRounds),
+      abilities: rows(counts.abilities),
+      operator: rows(counts.operator)
+    });
   }
   return [...files.values()].sort((a, b) => a.team.localeCompare(b.team) || a.map.localeCompare(b.map));
 }

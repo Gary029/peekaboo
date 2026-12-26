@@ -7,5 +7,20 @@ export type Surprise = {
   date: string; foe: string; number: number; patch: string; round: number; won: boolean | null;
   chance: number; own: Sample; others: Sample; games: number; usual: { what: string } & Sample;
 };
-export type OperatorCase = { side: 'attack' | 'defend'; player: string; agent: string; ability: string; band: Band; with: Sample; without: Sample; gap: number };
-export type SurprisesData = { rare: number; bands: readonly string[]; lists: Record<string, Surprise[]>; operator: Record<string, OperatorCase[]>; operatorCases: number };
+export type OperatorCase = {
+  side: 'attack' | 'defend';
+  player: string;
+  agent: string;
+  ability: string;
+  band: Band;
+  with: Sample;
+  without: Sample;
+  gap: number
+};
+export type SurprisesData = {
+  rare: number;
+  bands: readonly string[];
+  lists: Record<string, Surprise[]>;
+  operator: Record<string, OperatorCase[]>;
+  operatorCases: number
+};

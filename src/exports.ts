@@ -5,21 +5,69 @@ import type { MapData, WatchData } from './data.ts';
 export type Sheet = 'coach' | 'players' | 'drill';
 
 /** Plain text that also looks right in Discord. */
-export function chatText(title: string, cards: (Card & { label: string; proof: string })[], notes: string, link?: string): string {
+export function chatText(
+  title: string,
+  cards: (Card & { label: string; proof: string })[],
+  notes: string,
+  link?: string
+): string {
   // Discord reads these signs as formatting or as a mention.
   const safe = (s: string) => s.replace(/([*_~`|>])/g, '\\$1').replace(/@/g, '@\u200b');
-  return [`**${safe(title)}**`, ...cards.filter((c) => c.title.trim()).map((c) => [`**${c.label}: ${safe(c.title)}**`, safe(c.detail), c.proof && `Why: ${safe(c.proof)}`].filter(Boolean).join('\n')), notes.trim() && `**Notes**\n${safe(notes.trim())}`, 'Past habits, not predictions. For use before the match.', link].filter(Boolean).join('\n\n');
+  return [
+    `**${safe(title)}**`,
+    ...cards.filter((c) => c.title.trim()).map((c) => [
+      `**${c.label}: ${safe(c.title)}**`,
+      safe(c.detail),
+      c.proof && `Why: ${safe(c.proof)}`
+    ].filter(Boolean).join('\n')),
+    notes.trim() && `**Notes**\n${safe(notes.trim())}`,
+    'Past habits, not predictions. For use before the match.',
+    link
+  ].filter(Boolean).join('\n\n');
 }
 
 export function csv(rows: (string | number)[][]): string {
   // A cell that starts with one of these signs would run as a formula in a spreadsheet.
-  const cell = (v: string | number) => { const s = String(v), t = typeof v === 'string' && /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; return /[",\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t; };
+  const cell = (v: string | number) => {
+    const s = String(v),
+      t = typeof v === 'string' && /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return /[",\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
+  };
   return rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
+
 /** Boo's rounds as a spreadsheet, so an analyst can find them in the recordings. */
 export function watchCsv(d: MapData, watch: WatchData, team: string, map: string): string {
-  const rows = (watch.lists[`${team}|${map}`] ?? []).map((r) => [r.date, d.teams[team], r.foe, d.maps[map].name, r.number, r.round, r.t, r.side === 'attack' ? 'attack' : 'defence', d.players[r.player] ?? r.player, nice(r.ability), d.maps[map].places[r.place].name, r.won ? 'won' : 'lost']);
-  return csv([['date', 'team', 'against', 'map', 'map number', 'round', 'second in round', 'side', 'player', 'ability', 'place', 'result'], ...rows]);
+  const rows = (watch.lists[`${team}|${map}`] ?? []).map((r) => [
+    r.date,
+    d.teams[team],
+    r.foe,
+    d.maps[map].name,
+    r.number,
+    r.round,
+    r.t,
+    r.side === 'attack' ? 'attack' : 'defence',
+    d.players[r.player] ?? r.player,
+    nice(r.ability),
+    d.maps[map].places[r.place].name,
+    r.won ? 'won' : 'lost'
+  ]);
+  return csv([
+    [
+      'date',
+      'team',
+      'against',
+      'map',
+      'map number',
+      'round',
+      'second in round',
+      'side',
+      'player',
+      'ability',
+      'place',
+      'result'
+    ], ...rows
+  ]);
 }
 
 /** VALORANT cannot load a plan, so these are the settings to switch on by hand in a custom game. */

@@ -23,6 +23,9 @@ test('Split and Pearl have unique place names and points', () => {
     assert.equal(PLACES[map].length, count);
     assert.deepEqual(unique(PLACES[map]), { names: true, points: true }, map);
   }
-  assert.deepEqual(PLACES.pearl.find((p) => p.name === 'Mid Shops'), { name: 'Mid Shops', kind: 'area', x: 800, y: -1450 });
+  assert.deepEqual(
+    PLACES.pearl.find((p) => p.name === 'Mid Shops'),
+    { name: 'Mid Shops', kind: 'area', x: 800, y: -1450 }
+  );
   assert.equal(PLACES.pearl.some((p) => p.name === 'B Club'), false);
 });

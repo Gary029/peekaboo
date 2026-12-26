@@ -9,8 +9,22 @@ export const STEP = 5, STEPS = 9, LENGTH = STEP * (STEPS - 1); // a choice every
  * `uses`: ability, step (-1 = before the round), place, rounds. */
 export type Log = { agent: string; rounds: number; walk: number[]; spots: number[]; uses: number[] };
 export type OwnSample = { round: string; player: string; agent: string; uses: Use[] };
-export type BotMatch = { id: string; date: string; foe: string; rounds: number; players: Record<string, Log>; samples?: OwnSample[] };
-export type BotTeam = { team: string; map: string; side: 'attack' | 'defend'; abilities: string[]; matches: BotMatch[]; name?: string };
+export type BotMatch = {
+  id: string;
+  date: string;
+  foe: string;
+  rounds: number;
+  players: Record<string, Log>;
+  samples?: OwnSample[]
+};
+export type BotTeam = {
+  team: string;
+  map: string;
+  side: 'attack' | 'defend';
+  abilities: string[];
+  matches: BotMatch[];
+  name?: string
+};
 /** One player's round as squares at 0, 5, 10 ... s. Null when there is no position, or after they were out. */
 export type Walk = (number | null)[];
 export type Use = { ability: string; step: number; cell: number };
@@ -19,47 +33,110 @@ export type League = Record<string, Log>;
 /** How everyone uses each agent's abilities on one map and side. For a bot whose agent was changed to one the player never played. */
 export type Typical = { abilities: string[]; uses: Record<string, number[]> };
 /** `typical` means the agent was picked by hand and the player has no rounds with it, so nothing here is the player's own. */
-export type Bot = { player: string; agent: string; rounds: number; typical?: boolean; at: Map<number, number>[]; next: Map<string, Map<number, number>>; spots: Map<number, Map<number, number>>; uses: [step: number, place: number, rounds: number][][]; abilities: string[] };
+export type Bot = {
+  player: string;
+  agent: string;
+  rounds: number;
+  typical?: boolean;
+  at: Map<number, number>[];
+  next: Map<string, Map<number, number>>;
+  spots: Map<number, Map<number, number>>;
+  uses: [step: number, place: number, rounds: number][][];
+  abilities: string[]
+};
 export type Call = { t: number; ability: string; place: number; cell: number; boo?: boolean };
 /** Where a bot is every half second, and what it uses. */
 export type Run = { player: string; agent: string; path: number[]; places: number[]; calls: Call[] };
 
 const bump = <K>(m: Map<K, number>, k: K, n: number) => m.set(k, (m.get(k) ?? 0) + n);
-const into = <K>(m: Map<K, Map<number, number>>, k: K) => { let v = m.get(k); if (!v) m.set(k, (v = new Map())); return v; };
-const sum = (m: Map<number, number>) => { let n = 0; for (const v of m.values()) n += v; return n; };
+const into = <K>(m: Map<K, Map<number, number>>, k: K) => {
+  let v = m.get(k);
+  if (!v) m.set(k, (v = new Map()));
+  return v;
+};
+const sum = (m: Map<number, number>) => {
+  let n = 0;
+  for (const v of m.values()) n += v;
+  return n;
+};
 
 /** One player's rounds as counts. Which round a count came from is not kept. */
-export function toLog(rounds: { agent: string; walk: Walk; uses: Use[] }[], near: number[], ability: (a: string) => number): Log {
+export function toLog(
+  rounds: { agent: string; walk: Walk; uses: Use[] }[],
+  near: number[],
+  ability: (a: string) => number
+): Log {
   const walks = new Map<string, number>(), spots = new Map<string, number>(), uses = new Map<string, number>();
-  const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1), flat = (m: Map<string, number>) => [...m].flatMap(([k, n]) => [...k.split('|').map(Number), n]);
+  const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1),
+    flat = (m: Map<string, number>) => [...m].flatMap(([k, n]) => [...k.split('|').map(Number), n]);
   for (const r of rounds) {
-    r.walk.forEach((c, s) => { if (c === null) return; const from = s ? r.walk[s - 1] : null; bump(walks, `${s}|${from === null ? -1 : near[from]}|${near[c]}`); bump(spots, `${near[c]}|${c}`); });
+    r.walk.forEach((c, s) => {
+      if (c === null) return;
+      const from = s ? r.walk[s - 1] : null;
+      bump(walks, `${s}|${from === null ? -1 : near[from]}|${near[c]}`);
+      bump(spots, `${near[c]}|${c}`);
+    });
     const once = new Set<string>(); // the first use of each ability is the one that shows the plan
-    for (const u of r.uses) if (!once.has(u.ability)) { once.add(u.ability); bump(uses, `${ability(u.ability)}|${u.step}|${near[u.cell]}`); }
+    for (const u of r.uses) if (!once.has(u.ability)) {
+      once.add(u.ability);
+      bump(uses, `${ability(u.ability)}|${u.step}|${near[u.cell]}`);
+    }
   }
   return { agent: rounds[0].agent, rounds: rounds.length, walk: flat(walks), spots: flat(spots), uses: flat(uses) };
 }
 
 /** Other players of the agent count as much as this many of the player's own rounds. */
 export const OWN = 80;
+
 /** Adds the chosen matches together. Each player gets the agent they played most in them. */
-export function makeBots(data: BotTeam, matches: BotMatch[], players: string[], league: League = {}, want: Record<string, string> = {}, typical?: Typical): Bot[] {
+export function makeBots(
+  data: BotTeam,
+  matches: BotMatch[],
+  players: string[],
+  league: League = {},
+  want: Record<string, string> = {},
+  typical?: Typical
+): Bot[] {
   return players.flatMap((player) => {
     const logs = matches.flatMap((m) => m.players[player] ?? []), agents = new Map<string, number>();
     for (const l of logs) bump(agents, l.agent, l.rounds);
     let [agent, rounds] = [...agents].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
     if (!rounds) return [];
     const pick = want[player], strange = !!pick && !agents.has(pick) && !!league[pick] && !!typical?.uses[pick];
-    if (pick && (strange || agents.has(pick))) { agent = pick; rounds = agents.get(pick) ?? league[pick].rounds; }
-    const list = strange ? typical!.abilities : data.abilities, bot: Bot = { player, agent, rounds, ...(strange && { typical: true }), at: Array.from({ length: STEPS }, () => new Map()), next: new Map(), spots: new Map(), uses: list.map(() => []), abilities: list };
-    const uses = (u: number[]) => { for (let i = 0; i < u.length; i += 4) bot.uses[u[i]].push([u[i + 1], u[i + 2], u[i + 3]]); };
+    if (pick && (strange || agents.has(pick))) {
+      agent = pick;
+      rounds = agents.get(pick) ?? league[pick].rounds;
+    }
+    const list = strange ? typical!.abilities : data.abilities,
+      bot: Bot = {
+        player,
+        agent,
+        rounds, ...(strange && { typical: true }),
+        at: Array.from({ length: STEPS }, () => new Map()),
+        next: new Map(),
+        spots: new Map(),
+        uses: list.map(() => []),
+        abilities: list
+      };
+    const uses = (u: number[]) => {
+      for (let i = 0; i < u.length; i += 4) bot.uses[u[i]].push([
+        u[i + 1],
+        u[i + 2],
+        u[i + 3]
+      ]);
+    };
     const walks = (l: Log, w: number) => {
-      for (let i = 0; i < l.walk.length; i += 4) { const [s, from, to, n] = l.walk.slice(i, i + 4); bump(bot.at[s], to, n * w); if (from >= 0) bump(into(bot.next, `${s}|${from}`), to, n * w); }
+      for (let i = 0; i < l.walk.length; i += 4) {
+        const [s, from, to, n] = l.walk.slice(i, i + 4);
+        bump(bot.at[s], to, n * w);
+        if (from >= 0) bump(into(bot.next, `${s}|${from}`), to, n * w);
+      }
       for (let i = 0; i < l.spots.length; i += 3) bump(into(bot.spots, l.spots[i]), l.spots[i + 1], l.spots[i + 2] * w);
     };
     if (league[agent]) walks(league[agent], OWN / league[agent].rounds);
     for (const l of logs) if (l.agent === agent) {
-      walks(l, 1); uses(l.uses);
+      walks(l, 1);
+      uses(l.uses);
     }
     if (strange) uses(typical!.uses[agent]);
     return bot.at[0].size ? [bot] : [];
@@ -68,19 +145,34 @@ export function makeBots(data: BotTeam, matches: BotMatch[], players: string[], 
 
 /** Walking on the map's squares. Distances are kept, because a hundred rounds ask for the same ones again. */
 export class Floor {
-  readonly open: Set<number>; private readonly far = new Map<number, Map<number, number>>();
+  readonly open: Set<number>;
+  private readonly far = new Map<number, Map<number, number>>();
   private readonly map: Pick<MapInfo, 'cols' | 'rows' | 'outline' | 'near'>;
-  constructor(map: Pick<MapInfo, 'cols' | 'rows' | 'outline' | 'near'>) { this.map = map; this.open = new Set(map.outline); }
+
+  constructor(map: Pick<MapInfo, 'cols' | 'rows' | 'outline' | 'near'>) {
+    this.map = map;
+    this.open = new Set(map.outline);
+  }
+
   /** The nearest walkable square. */
   snap(cell: number): number {
     if (this.open.has(cell)) return cell;
-    const { cols } = this.map, x = cell % cols, y = Math.floor(cell / cols); let best = this.map.outline[0], d = Infinity;
-    for (const c of this.map.outline) { const e = Math.hypot((c % cols) - x, Math.floor(c / cols) - y); if (e < d) { d = e; best = c; } }
+    const { cols } = this.map, x = cell % cols, y = Math.floor(cell / cols);
+    let best = this.map.outline[0], d = Infinity;
+    for (const c of this.map.outline) {
+      const e = Math.hypot((c % cols) - x, Math.floor(c / cols) - y);
+      if (e < d) {
+        d = e;
+        best = c;
+      }
+    }
     return best;
   }
+
   /** Walking distance from every square to `goal`, in squares. No cutting through closed corners. */
   to(goal: number): Map<number, number> {
-    const known = this.far.get(goal); if (known) return known;
+    const known = this.far.get(goal);
+    if (known) return known;
     const { cols, rows } = this.map, dist = new Map([[goal, 0]]), rings: number[][] = [[goal]];
     // Steps cost 1 or 1.4, so squares are handled in tenths of a square.
     for (let r = 0; r < rings.length; r++) for (const c of rings[r] ?? []) {
@@ -90,20 +182,29 @@ export class Floor {
         const nx = x + dx, ny = y + dy, n = ny * cols + nx, d = dist.get(c)! + (dx && dy ? 1.4 : 1);
         if ((!dx && !dy) || nx < 0 || ny < 0 || nx >= cols || ny >= rows || !this.open.has(n)) continue;
         if (dx && dy && !(this.open.has(y * cols + nx) && this.open.has(ny * cols + x))) continue;
-        if (d < (dist.get(n) ?? Infinity) - 0.01) { dist.set(n, d); (rings[Math.round(d * 10)] ??= []).push(n); }
+        if (d < (dist.get(n) ?? Infinity) - 0.01) {
+          dist.set(n, d);
+          (rings[Math.round(d * 10)] ??= []).push(n);
+        }
       }
     }
-    this.far.set(goal, dist); return dist;
+    this.far.set(goal, dist);
+    return dist;
   }
+
   apart(a: number, b: number): number { return this.to(b).get(a) ?? Infinity; }
+
   /** One square closer to the goal. */
   toward(from: number, goal: number): number {
-    const dist = this.to(goal), { cols } = this.map; let best = from, d = dist.get(from) ?? Infinity;
+    const dist = this.to(goal), { cols } = this.map;
+    let best = from, d = dist.get(from) ?? Infinity;
     if (d === Infinity) return goal;
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
-      const x = (from % cols) + dx, n = from + dy * cols + dx; if (x < 0 || x >= cols) continue;
+      const x = (from % cols) + dx, n = from + dy * cols + dx;
+      if (x < 0 || x >= cols) continue;
       if (dx && dy && !(this.open.has(from + dx) && this.open.has(from + dy * cols))) continue;
-      const e = (dist.get(n) ?? Infinity) + (dx && dy ? 1.4 : dx || dy ? 1 : 0); if (e < d + 1.41 && (dist.get(n) ?? Infinity) < (dist.get(best) ?? Infinity)) best = n;
+      const e = (dist.get(n) ?? Infinity) + (dx && dy ? 1.4 : dx || dy ? 1 : 0);
+      if (e < d + 1.41 && (dist.get(n) ?? Infinity) < (dist.get(best) ?? Infinity)) best = n;
     }
     return best;
   }
@@ -112,32 +213,58 @@ export class Floor {
 /** Repeatable chance, so a round can be played again exactly. */
 export function dice(seed: number): () => number {
   let a = seed >>> 0;
-  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
+
 function pick(m: Map<number, number>, roll: () => number): number {
-  let x = roll() * sum(m); for (const [k, n] of m) { x -= n; if (x < 0) return k; } return [...m.keys()].at(-1)!;
+  let x = roll() * sum(m);
+  for (const [k, n] of m) {
+    x -= n;
+    if (x < 0) return k;
+  }
+  return [...m.keys()].at(-1)!;
 }
 
 export const TICK = 0.5, SPEED = 1.7; // half seconds; 1.7 squares is 6.8 m a second, about a full run
 /** Walks along the given squares, one after another, and waits at the last. */
 export function follow(floor: Floor, start: number, goals: { t: number; cell: number }[], length = LENGTH): number[] {
-  const path = [start]; let at = start, left = 0, i = 0;
+  const path = [start];
+  let at = start, left = 0, i = 0;
   for (let t = TICK; t <= length; t += TICK) {
     while (goals[i + 1] && goals[i + 1].t < t) i++;
     left = Math.min(left + SPEED * TICK, 1.9);
     const goal = goals[i]?.cell ?? at;
-    if (goals[i] && goals[i].t < t && at !== goal && left >= 1) { const n = floor.toward(at, goal), slant = n % 1 === 0 && Math.abs(floor.apart(at, goal) - floor.apart(n, goal)) > 1.2; left -= slant ? 1.4 : 1; at = n; }
+    if (goals[i] && goals[i].t < t && at !== goal && left >= 1) {
+      const n = floor.toward(at, goal),
+        slant = n % 1 === 0 && Math.abs(floor.apart(at, goal) - floor.apart(n, goal)) > 1.2;
+      left -= slant ? 1.4 : 1;
+      at = n;
+    }
     path.push(at);
   }
   return path;
 }
 
 const REACH = STEP * SPEED + 2;
+
 /** One round for one bot. `boo` sends it to a place where this player once did something unusual. `lean` makes some places more likely than in the data. */
-export function play(bot: Bot, floor: Floor, near: number[], roll: () => number, boo?: { place: number; t: number; ability: string }, lean?: (place: number, step: number) => number): Run {
+export function play(
+  bot: Bot,
+  floor: Floor,
+  near: number[],
+  roll: () => number,
+  boo?: { place: number; t: number; ability: string },
+  lean?: (place: number, step: number) => number
+): Run {
   const spot = (place: number, from?: number) => {
     let all = bot.spots.get(place);
-    if (!all) all = new Map(near.flatMap((p, c) => (p === place && floor.open.has(c) ? [[c, 1] as [number, number]] : [])));
+    if (!all) all =
+      new Map(near.flatMap((p, c) => (p === place && floor.open.has(c) ? [[c, 1] as [number, number]] : [])));
     if (!all.size) return floor.snap(Math.max(0, near.indexOf(place)));
     if (from === undefined) return floor.snap(pick(all, roll));
     const walk = floor.to(from), close = new Map<number, number>();
@@ -147,29 +274,56 @@ export function play(bot: Bot, floor: Floor, near: number[], roll: () => number,
   // Abilities first, as often as the player really used them. Then the bot walks so that it is there in time.
   const calls: Call[] = [], due = new Map<number, Call>();
   bot.abilities.forEach((ability, a) => {
-    let x = roll() * bot.rounds; const hit = bot.uses[a].find(([, , n]) => { x -= n; return x < 0; });
+    let x = roll() * bot.rounds;
+    const hit = bot.uses[a].find(([, , n]) => {
+      x -= n;
+      return x < 0;
+    });
     if (!hit || ability === boo?.ability) return;
-    const [s, place] = hit, call: Call = { t: s < 0 ? 0 : Math.min(LENGTH, Math.round((s + roll()) * STEP)), ability, place, cell: spot(place) };
-    calls.push(call); if (s >= 0 && !due.has(s)) due.set(s, call);
+    const [s, place] = hit,
+      call: Call = {
+        t: s < 0 ? 0 : Math.min(LENGTH, Math.round((s + roll()) * STEP)),
+        ability,
+        place,
+        cell: spot(place)
+      };
+    calls.push(call);
+    if (s >= 0 && !due.has(s)) due.set(s, call);
   });
   if (boo) {
-    const s = Math.min(STEPS - 2, Math.max(1, Math.round(boo.t / STEP))), call: Call = { t: s * STEP + 2, ability: boo.ability, place: boo.place, cell: spot(boo.place), boo: true };
-    calls.push(call); due.set(s, call);
+    const s = Math.min(STEPS - 2, Math.max(1, Math.round(boo.t / STEP))),
+      call: Call = { t: s * STEP + 2, ability: boo.ability, place: boo.place, cell: spot(boo.place), boo: true };
+    calls.push(call);
+    due.set(s, call);
   }
   const places: number[] = [], goals: { t: number; cell: number }[] = [];
-  let place = pick(bot.at[0], roll), cell = spot(place); const start = cell;
+  let place = pick(bot.at[0], roll), cell = spot(place);
+  const start = cell;
   places.push(place);
   for (let s = 1; s < STEPS; s++) {
     const [f, call] = [...due].sort((a, b) => a[0] - b[0]).find(([k]) => k >= s) ?? [];
-    const now = call && (f === s || floor.apart(cell, call.cell) > (f! - s + 1) * STEP * SPEED * 0.8), all = bot.next.get(`${s}|${place}`), seen = all && lean ? new Map([...all].map(([p, n]) => [p, n * lean(p, s)])) : all;
+    const now = call && (f === s || floor.apart(cell, call.cell) > (f! - s + 1) * STEP * SPEED * 0.8),
+      all = bot.next.get(`${s}|${place}`),
+      seen = all && lean ? new Map([...all].map(([p, n]) => [p, n * lean(p, s)])) : all;
     const next = now ? call.place : seen ? pick(seen, roll) : place;
-    if (now ? call.cell !== cell : next !== place) { place = next; cell = now ? call.cell : spot(place, cell); goals.push({ t: (s - 1) * STEP, cell }); }
+    if (now ? call.cell !== cell : next !== place) {
+      place = next;
+      cell = now ? call.cell : spot(place, cell);
+      goals.push({ t: (s - 1) * STEP, cell });
+    }
     places.push(place);
   }
-  return { player: bot.player, agent: bot.agent, path: follow(floor, start, goals), places, calls: calls.sort((a, b) => a.t - b.t) };
+  return {
+    player: bot.player,
+    agent: bot.agent,
+    path: follow(floor, start, goals),
+    places,
+    calls: calls.sort((a, b) => a.t - b.t)
+  };
 }
 
 export type Meet = { t: number; ours: number; theirs: number; cell: number };
+
 /** The first time each pair is within `close` squares by foot (about 12 m). It says "you would meet here", never who wins. */
 export function meetings(ours: number[][], theirs: number[][], floor: Floor, close = 3): Meet[] {
   const out: Meet[] = [];

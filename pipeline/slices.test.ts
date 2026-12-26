@@ -11,14 +11,23 @@ const round = (game: string, n: number, patch: string, lineup = agents): Round &
   attack: { team: 'A', name: 'A', loadout: 0, agents: lineup },
   defend: { team: 'B', name: 'B', loadout: 0, agents: ['u', 'v', 'w', 'x', 'y'] },
   winner: 'A', winType: null, plant: null, end: 90, kills: [],
-  casts: [{ t: 1, team: 'A', player: 'p', agent: 'a', ability: 'smoke', x: 10, y: 10 },
-    { t: 2, team: 'A', player: 'p', agent: 'a', ability: 'smoke', x: 20, y: 10 }],
-  operator: [{ t: -1, team: 'A', player: 'p', agent: 'a', x: 10, y: 10 },
-    { t: 5, team: 'A', player: 'p', agent: 'a', x: 10, y: 10 }],
+  casts: [
+    { t: 1, team: 'A', player: 'p', agent: 'a', ability: 'smoke', x: 10, y: 10 },
+    { t: 2, team: 'A', player: 'p', agent: 'a', ability: 'smoke', x: 20, y: 10 }
+  ],
+  operator: [
+    { t: -1, team: 'A', player: 'p', agent: 'a', x: 10, y: 10 },
+    { t: 5, team: 'A', player: 'p', agent: 'a', x: 10, y: 10 }
+  ],
 });
 const grid = { x0: 0, y0: 0, cell: 100, cols: 2, rows: 1, near: [0, 0] };
 const maps = { lotus: grid, 'lotus-before-12.05': grid };
-const make = (rs: ReturnType<typeof round>[]) => makeSlices(rs, Object.fromEntries(rs.map((r) => [r.game, r.patch])), maps, new Set(['A', 'B']));
+const make = (rs: ReturnType<typeof round>[]) => makeSlices(
+  rs,
+  Object.fromEntries(rs.map((r) => [r.game, r.patch])),
+  maps,
+  new Set(['A', 'B'])
+);
 
 test('patch and exact lineup intersections count quiet rounds and deduplicate cells and places', () => {
   const quiet = { ...round('g1', 2, '12.05'), casts: [], operator: [] };
@@ -62,17 +71,25 @@ test('all published slices add up to every map count, cell, place, and total', (
   assert.ok(files.length > 0, 'slice files must be generated');
   const map = JSON.parse(readFileSync(join(dir, '../map.json'), 'utf8'));
   const totals: Record<string, Record<string, number[]>> = { rounds: {}, agentRounds: {}, playerRounds: {} };
-  const rows: Record<string, Record<string, [Record<string, number[]>, Record<string, number[]>, number[]]>> = { abilities: {}, operator: {} };
-  const add = (a: number[], b: number[]) => { a[0] += b[0]; a[1] += b[1]; };
+  const rows: Record<string, Record<string, [Record<string, number[]>, Record<string, number[]>, number[]]>> = {
+    abilities: {},
+    operator: {}
+  };
+  const add = (a: number[], b: number[]) => {
+    a[0] += b[0];
+    a[1] += b[1];
+  };
   for (const name of files) {
     assert.ok(statSync(join(dir, name)).size <= 1_000_000, `${name} exceeds 1 MB`);
     const file = JSON.parse(readFileSync(join(dir, name), 'utf8'));
     assert.equal(name, `${file.team}-${file.map}.json`);
     for (const s of file.slices) {
-      for (const kind of Object.keys(totals)) for (const [key, count] of Object.entries(s[kind])) add(totals[kind][key] ??= [0, 0], count as number[]);
+      for (const kind of Object.keys(totals)) for (const [key, count] of
+        Object.entries(s[kind])) add(totals[kind][key] ??= [0, 0], count as number[]);
       for (const kind of Object.keys(rows)) for (const row of s[kind]) {
         const key = row.slice(0, 6).join('|'), target = rows[kind][key] ??= [{}, {}, [0, 0]];
-        for (const i of [0, 1] as const) for (let j = 0; j < row[6 + i].length; j += 3) add(target[i][row[6 + i][j]] ??= [0, 0], row[6 + i].slice(j + 1, j + 3));
+        for (const i of [0, 1] as const) for (let j = 0; j < row[6 + i].length; j += 3) add(target[i][row[6 + i][j]] ??=
+          [0, 0], row[6 + i].slice(j + 1, j + 3));
         add(target[2], row[8]);
       }
     }

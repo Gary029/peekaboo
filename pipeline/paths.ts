@@ -13,11 +13,20 @@ export function readCsv(path: string): Record<string, string>[] {
   const text = readFileSync(path, 'utf8').replace(/^\uFEFF/, '');
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
-    if (quoted) { if (c !== '"') cell += c; else if (text[i + 1] === '"') { cell += c; i++; } else quoted = false; }
-    else if (c === '"') quoted = true;
-    else if (c === ',') { rows.at(-1)!.push(cell); cell = ''; }
-    else if (c === '\n') { rows.at(-1)!.push(cell); cell = ''; rows.push([]); }
-    else if (c !== '\r') cell += c;
+    if (quoted) {
+      if (c !== '"') cell += c; else if (text[i + 1] === '"') {
+        cell += c;
+        i++;
+      } else quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') {
+      rows.at(-1)!.push(cell);
+      cell = '';
+    } else if (c === '\n') {
+      rows.at(-1)!.push(cell);
+      cell = '';
+      rows.push([]);
+    } else if (c !== '\r') cell += c;
   }
   if (cell) rows.at(-1)!.push(cell);
   const [head, ...body] = rows.filter((r) => r.length > 0);

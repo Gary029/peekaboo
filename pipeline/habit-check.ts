@@ -3,27 +3,57 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DATA_DIR, DERIVED_DIR, readCsv } from './paths.ts';
-import { addRound, emptyCounts, forMap, lineups, makeGrid, MAPS, nameCells, outline, publishableMap, summarise, turn } from './map-counts.ts';
+import {
+  addRound,
+  emptyCounts,
+  forMap,
+  lineups,
+  makeGrid,
+  MAPS,
+  nameCells,
+  outline,
+  publishableMap,
+  summarise,
+  turn
+} from './map-counts.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';
 import { blended, DEFENCE_ONLY, isHabit, ownSpawn } from '../src/cards.ts';
 import type { Round, SeriesResult } from './types.ts';
 
-const info = new Map(readCsv(join(DATA_DIR, 'meta/games.csv')).filter((g) => g.title === 'val' && g.session_valid === 'True').map((g) => [`${g.game_id}|${g.session}`, g]));
+const info = new Map(readCsv(join(DATA_DIR, 'meta/games.csv')).filter((g) => g.title === 'val' && g.session_valid
+  === 'True').map((g) => [`${g.game_id}|${g.session}`, g]));
 const dir = join(DERIVED_DIR, 'rounds');
-const all = readdirSync(dir).flatMap((f) => (JSON.parse(readFileSync(join(dir, f), 'utf8')) as SeriesResult).rounds.filter((r) => MAPS.includes(r.map) && info.has(`${r.game}|${r.session}`)));
+const all = readdirSync(dir).flatMap((f) => (JSON.parse(readFileSync(
+  join(dir, f),
+  'utf8'
+)) as SeriesResult).rounds.filter((r) => MAPS.includes(r.map) && info.has(`${r.game}|${r.session}`)));
 
 type Sum = { rounds: number; games: number; places: Map<number, [number, number]> };
-const get = (m: Map<string, Sum>, k: string) => { let s = m.get(k); if (!s) m.set(k, (s = { rounds: 0, games: 0, places: new Map() })); return s; };
+const get = (m: Map<string, Sum>, k: string) => {
+  let s = m.get(k);
+  if (!s) m.set(k, (s = { rounds: 0, games: 0, places: new Map() }));
+  return s;
+};
 const add = (s: Sum, rounds: number, places: Map<number, number>) => {
-  s.rounds += rounds; s.games++;
-  for (const [p, n] of places) { const v = s.places.get(p) ?? [0, 0]; s.places.set(p, [v[0] + n, v[1] + 1]); }
+  s.rounds += rounds;
+  s.games++;
+  for (const [p, n] of places) {
+    const v = s.places.get(p) ?? [0, 0];
+    s.places.set(p, [v[0] + n, v[1] + 1]);
+  }
 };
 type Test = { before: number; forecast: number; usual: number; n: number; rounds: number; placed: boolean };
 const tests: Test[] = [];
 for (const map of MAPS) {
-  const rounds = all.filter((r) => r.map === map).map((r) => forMap(r, info.get(`${r.game}|${r.session}`)!.patch)).filter((r) => publishableMap(r.map));
-  const g = makeGrid(rounds.flatMap((r) => [...r.kills.flatMap((k) => [k.at, k.from].filter((p) => p !== null)), ...r.casts]), 400), played = lineups(rounds);
+  const rounds = all.filter((r) => r.map === map).map((r) => forMap(
+    r,
+    info.get(`${r.game}|${r.session}`)!.patch
+  )).filter((r) => publishableMap(r.map));
+  const g = makeGrid(rounds.flatMap((r) => [
+    ...r.kills.flatMap((k) => [k.at, k.from].filter((p) => p !== null)),
+    ...r.casts
+  ]), 400), played = lineups(rounds);
   for (const [, rs] of Map.groupBy(rounds, (r) => r.map)) {
     const near = nameCells(g, outline(rs, g, 25), PLACES[map].map(turn)).near;
     const own = new Map<string, Sum>(), league = new Map<string, Sum>(), byTeam = new Map<string, Sum>();
@@ -35,34 +65,86 @@ for (const map of MAPS) {
         const [t, m, side, , agent] = k.split('|');
         const abilities = new Set([...PLACED, ...(side === 'defend' ? DEFENCE_ONLY : [])]);
         // Known abilities of this agent, so a match where the player never used one still counts as a miss.
-        return [...abilities].filter((a) => league.has(`${m}|${side}|${agent}|${a}`) || c.abilities.has(`${k}|${a}`)).map((a) => {
-          const flat = summarise(c.abilities.get(`${k}|${a}`) ?? new Map(), near).places, places = new Map<number, number>();
+        return [...abilities].filter((a) => league.has(`${m}|${side}|${agent}|${a}`)
+          || c.abilities.has(`${k}|${a}`)).map((a) => {
+          const flat = summarise(c.abilities.get(`${k}|${a}`) ?? new Map(), near).places,
+            places = new Map<number, number>();
           for (let i = 0; i < flat.length; i += 3) places.set(flat[i], flat[i + 1]);
-          return { mine: `${k}|${a}`, everyone: `${m}|${side}|${agent}|${a}`, team: `${t}|${m}|${side}|${agent}|${a}`, rounds: p.rounds, places, placed: PLACED.has(a), side };
+          return {
+            mine: `${k}|${a}`,
+            everyone: `${m}|${side}|${agent}|${a}`,
+            team: `${t}|${m}|${side}|${agent}|${a}`,
+            rounds: p.rounds,
+            places,
+            placed: PLACED.has(a),
+            side
+          };
         });
       });
       for (const f of found) {
-        const s = own.get(f.mine), l = league.get(f.everyone), t = byTeam.get(f.team); if (!s || !l) continue;
-        const others = l.rounds - (t?.rounds ?? 0); if (others < 15) continue;
+        const s = own.get(f.mine), l = league.get(f.everyone), t = byTeam.get(f.team);
+        if (!s || !l) continue;
+        const others = l.rounds - (t?.rounds ?? 0);
+        if (others < 15) continue;
         for (const [p, [n, seen]] of s.places) {
           if (ownSpawn(f.side, PLACES[map][p].name)) continue;
           const usual = ((l.places.get(p)?.[0] ?? 0) - (t?.places.get(p)?.[0] ?? 0)) / others;
-          if (isHabit(n, s.rounds, seen, usual)) tests.push({ before: n / s.rounds, forecast: blended(n, s.rounds, usual), usual, n: f.places.get(p) ?? 0, rounds: f.rounds, placed: f.placed });
+          if (isHabit(n, s.rounds, seen, usual)) tests.push({
+            before: n / s.rounds,
+            forecast: blended(n, s.rounds, usual),
+            usual,
+            n: f.places.get(p) ?? 0,
+            rounds: f.rounds,
+            placed: f.placed
+          });
         }
       }
-      for (const f of found) for (const s of [get(own, f.mine), get(league, f.everyone), get(byTeam, f.team)]) add(s, f.rounds, f.places);
+      for (const f of found) for (const s of [get(own, f.mine), get(league, f.everyone), get(byTeam, f.team)]) add(
+        s,
+        f.rounds,
+        f.places
+      );
     }
   }
 }
 const report = (name: string, ts: Test[]) => {
-  const mean = (f: (t: Test) => number) => ts.reduce((s, t) => s + f(t), 0) / ts.length, pc = (v: number) => `${(100 * v).toFixed(0)}%`;
+  const mean = (f: (t: Test) => number) => ts.reduce((s, t) => s + f(t), 0) / ts.length,
+    pc = (v: number) => `${(100 * v).toFixed(0)}%`;
   const now = (t: Test) => t.n / t.rounds;
-  return { group: name, tests: ts.length, 'seen before': pc(mean((t) => t.before)), 'next match': pc(mean(now)), 'our forecast': pc(mean((t) => t.forecast)), 'other teams': pc(mean((t) => t.usual)),
-    'above other teams': pc(mean((t) => Number(now(t) > t.usual))), 'miss (forecast)': pc(mean((t) => Math.abs(now(t) - t.forecast))), 'miss (other teams)': pc(mean((t) => Math.abs(now(t) - t.usual))) };
+  return {
+    group: name,
+    tests: ts.length,
+    'seen before': pc(mean((t) => t.before)),
+    'next match': pc(mean(now)),
+    'our forecast': pc(mean((t) => t.forecast)),
+    'other teams': pc(mean((t) => t.usual)),
+    'above other teams': pc(mean((t) => Number(now(t) > t.usual))),
+    'miss (forecast)': pc(mean((t) => Math.abs(now(t) - t.forecast))),
+    'miss (other teams)': pc(mean((t) => Math.abs(now(t) - t.usual)))
+  };
 };
-const table = [report('all habits', tests), report('placed', tests.filter((t) => t.placed)), report('smokes and recon', tests.filter((t) => !t.placed))];
+const table = [
+  report('all habits', tests),
+  report('placed', tests.filter((t) => t.placed)),
+  report('smokes and recon', tests.filter((t) => !t.placed))
+];
 console.table(table);
 const mean = (f: (t: Test) => number) => +(tests.reduce((s, t) => s + f(t), 0) / tests.length).toFixed(3);
 // For the chart: how many habits fall in each 10% step before and in the next match. Totals only, no players or matches.
-const step = (v: number) => Math.min(9, Math.floor(v * 10)), spread = [...Map.groupBy(tests, (t) => `${step(t.before)}|${step(t.n / t.rounds)}`)].map(([k, v]) => [...k.split('|').map(Number), v.length]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
-writeFileSync(join(import.meta.dirname, '../public/results/habit-check.json'), JSON.stringify({ tests: tests.length, before: mean((t) => t.before), next: mean((t) => t.n / t.rounds), others: mean((t) => t.usual), spread }));
+const step = (v: number) => Math.min(9, Math.floor(v * 10)),
+  spread = [
+    ...Map.groupBy(
+      tests,
+      (t) => `${step(t.before)}|${step(t.n / t.rounds)}`
+    )
+  ].map(([k, v]) => [...k.split('|').map(Number), v.length]).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+writeFileSync(
+  join(import.meta.dirname, '../public/results/habit-check.json'),
+  JSON.stringify({
+    tests: tests.length,
+    before: mean((t) => t.before),
+    next: mean((t) => t.n / t.rounds),
+    others: mean((t) => t.usual),
+    spread
+  })
+);

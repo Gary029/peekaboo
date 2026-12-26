@@ -3,7 +3,12 @@
 export type Place = { name: string; kind: 'site' | 'spawn' | 'area'; x: number; y: number };
 const read = (text: string): Place[] => text.trim().split('\n').map((line) => {
   const [name, x, y] = line.split('|').map((s) => s.trim());
-  return { name, x: Number(x), y: Number(y), kind: / Site$/.test(name) ? 'site' : / spawn$/.test(name) ? 'spawn' : 'area' };
+  return {
+    name,
+    x: Number(x),
+    y: Number(y),
+    kind: / Site$/.test(name) ? 'site' : / spawn$/.test(name) ? 'spawn' : 'area'
+  };
 });
 
 const LOTUS = read(`

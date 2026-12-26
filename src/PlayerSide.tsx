@@ -8,41 +8,122 @@ import { hearPlayer, isEcho, jobText, type Orders } from './player-side.ts';
 import { ENOUGH_GOOD, TRIES } from './training.ts';
 
 const MINE = 'peekaboo.mytries';
-const read = (k: string): Record<string, boolean[]> => { try { const v = JSON.parse(localStorage.getItem(k) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+const read = (k: string): Record<string, boolean[]> => {
+  try {
+    const v = JSON.parse(localStorage.getItem(k) ?? '{}');
+    return v && typeof v === 'object' ? v : {};
+  } catch { return {}; }
+};
 const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* only this visit */ } };
 
 /** Training for one of our players: hear your job, ask a question, and say after each try if you did it. */
-export function PlayerSide({ data, live, orders, on, cheer, say, me, onMe }: { me: string; onMe: (player: string) => void; data: MapData; live: LiveData; orders: Orders; on: boolean; cheer: () => void; say: (text: string) => void }) {
-  const [all, setAll] = useState(() => read(MINE)), [told, setTold] = useState(''), [heard, setHeard] = useState(''), last = useRef('');
-  const job = orders.jobs.find((j) => j.player === me), key = `${orders.team}|${orders.map}|${me}`, tries = Array.isArray(all[key]) ? all[key].slice(0, TRIES) : [], good = tries.filter(Boolean).length, done = tries.length >= TRIES;
-  const talk = (text: string) => { setTold(text); last.current = text; say(text); };
-  const write = (list: boolean[]) => { const next = { ...read(MINE), [key]: list }; setAll(next); keep(MINE, JSON.stringify(next)); };
-  useEffect(() => { setTold(''); setHeard(''); }, [key]);
-  const score = (l: boolean[]) => { const n = l.filter(Boolean).length; return !l.length ? 'No tries yet.' : l.length < TRIES ? `You did your job in ${n} of ${l.length}.` : `You did your job in ${n} of ${TRIES}. ${n >= ENOUGH_GOOD ? 'You are ready for a scrim.' : 'Talk to your coach: change the job, or run it again.'}`; };
-  const result = (ok: boolean) => { if (done) return talk(score(tries)); const next = [...tries, ok]; write(next); cheer(); talk(next.length >= TRIES ? score(next) : `${ok ? 'Good.' : 'Okay, next one.'} ${next.length} of ${TRIES} done.`); };
-  const undo = () => { if (!tries.length) return; write(tries.slice(0, -1)); talk('Taken back.'); };
-  const tell = () => { talk(`${job!.name}, ${jobText(orders, me)}`); cheer(); };
+export function PlayerSide({ data, live, orders, on, cheer, say, me, onMe }: {
+  me: string;
+  onMe: (player: string) => void;
+  data: MapData;
+  live: LiveData;
+  orders: Orders;
+  on: boolean;
+  cheer: () => void;
+  say: (text: string) => void
+}) {
+  const [all, setAll] = useState(() => read(MINE)), [told, setTold] = useState(''), [heard, setHeard] = useState(''),
+    last = useRef('');
+  const job = orders.jobs.find((j) => j.player === me),
+    key = `${orders.team}|${orders.map}|${me}`,
+    tries = Array.isArray(all[key]) ? all[key].slice(0, TRIES) : [],
+    good = tries.filter(Boolean).length,
+    done = tries.length >= TRIES;
+  const talk = (text: string) => {
+    setTold(text);
+    last.current = text;
+    say(text);
+  };
+  const write = (list: boolean[]) => {
+    const next = { ...read(MINE), [key]: list };
+    setAll(next);
+    keep(MINE, JSON.stringify(next));
+  };
+  useEffect(() => {
+    setTold('');
+    setHeard('');
+  }, [key]);
+  const score = (l: boolean[]) => {
+    const n = l.filter(Boolean).length;
+    return !l.length ? 'No tries yet.' : l.length < TRIES
+      ? `You did your job in ${n} of ${l.length}.`
+      : `You did your job in ${n} of ${TRIES}. ${n >= ENOUGH_GOOD
+        ? 'You are ready for a scrim.'
+        : 'Talk to your coach: change the job, or run it again.'}`;
+  };
+  const result = (ok: boolean) => {
+    if (done) return talk(score(tries));
+    const next = [...tries, ok];
+    write(next);
+    cheer();
+    talk(next.length >= TRIES ? score(next) : `${ok ? 'Good.' : 'Okay, next one.'} ${next.length} of ${TRIES} done.`);
+  };
+  const undo = () => {
+    if (!tries.length) return;
+    write(tries.slice(0, -1));
+    talk('Taken back.');
+  };
+  const tell = () => {
+    talk(`${job!.name}, ${jobText(orders, me)}`);
+    cheer();
+  };
   const said = (text: string) => {
     if (isEcho(text, last.current)) return; // Boo heard itself
-    setHeard(text); const a = hearPlayer(data, live, orders, text);
-    if (a.kind === 'answer') { talk(a.say); cheer(); } else if (a.kind === 'job') tell(); else if (a.kind === 'good' || a.kind === 'bad') result(a.kind === 'good'); else if (a.kind === 'undo') undo(); else if (a.kind === 'score') talk(score(tries));
+    setHeard(text);
+    const a = hearPlayer(data, live, orders, text);
+    if (a.kind === 'answer') {
+      talk(a.say);
+      cheer();
+    } else if (a.kind === 'job') tell(); else if (a.kind === 'good' || a.kind === 'bad') result(a.kind
+      === 'good'); else if (a.kind === 'undo') undo(); else if (a.kind === 'score') talk(score(tries));
     else talk('I did not understand that. Try "my job", "call one", "what is at B" or "it worked".');
   };
   return <>
-    <p>Boo tells you your job before a try and answers questions between tries. It does not tell you what the others will copy. Use it in a custom game, never in an official match.</p>
-    <div className="filters"><label>Who are you?<select value={job ? me : ''} onChange={(e) => onMe(e.target.value)}><option value="">Choose your name</option>{orders.jobs.map((j) => <option key={j.player} value={j.player}>{j.name}{j.agent ? ` (${nice(j.agent)})` : ''}</option>)}</select></label></div>
+    <p>Boo tells you your job before a try and answers questions between tries. It does not tell you what the others
+      will copy. Use it in a custom game, never in an official match.</p>
+    <div className="filters"><label>Who are you?<select value={job ? me : ''} onChange={(e) => onMe(e.target.value)}>
+      <option value="">Choose your name</option>
+      {orders.jobs.map((j) => <option key={j.player} value={j.player}>{j.name}{j.agent
+        ? ` (${nice(j.agent)})`
+        : ''}</option>)}</select></label></div>
     {job && <>
-      <ol className="tries" aria-label="My tries">{Array.from({ length: TRIES }, (_, i) => <li key={i} className={tries[i] === undefined ? (i === tries.length ? 'now' : '') : tries[i] ? 'good' : 'bad'}><span className="sr">{tries[i] === undefined ? 'not played' : tries[i] ? 'did my job' : 'did not do my job'}</span>{i + 1}</li>)}</ol>
-      <div className={`bubble${done && good >= ENOUGH_GOOD ? ' sure' : ''}`} aria-live="polite"><p className="job">{told || jobText(orders, me)}</p></div>
+      <ol className="tries" aria-label="My tries">{Array.from(
+        { length: TRIES },
+        (_, i) => <li key={i}
+          className={tries[i] === undefined ? (i === tries.length ? 'now' : '') : tries[i] ? 'good' : 'bad'}><span
+          className="sr">{tries[i] === undefined ? 'not played' : tries[i]
+          ? 'did my job'
+          : 'did not do my job'}</span>{i + 1}</li>
+      )}</ol>
+      <div className={`bubble${done && good >= ENOUGH_GOOD ? ' sure' : ''}`} aria-live="polite"><p className="job">{told
+        || jobText(orders, me)}</p></div>
       {heard && <p className="heard"><span>You: "{heard}"</span></p>}
       <div className="actions">
         <button type="button" className="main" onClick={tell}>Say my job</button>
-        {done ? <button type="button" onClick={() => { write([]); setTold(''); }}>Start ten new tries</button> : <><button type="button" onClick={() => result(true)}>I did my job</button><button type="button" onClick={() => result(false)}>I did not</button></>}
+        {done ? <button type="button" onClick={() => {
+          write([]);
+          setTold('');
+        }}>Start ten new tries</button> : <>
+          <button type="button" onClick={() => result(true)}>I did my job</button>
+          <button type="button" onClick={() => result(false)}>I did not</button>
+        </>}
         {tries.length > 0 && <button type="button" onClick={undo}>Undo the last one</button>}
       </div>
       <Mic on={on} hint="What if I see the Alarmbot?" onSaid={said} />
-      <div className="tokens" role="group" aria-label="Or tap">{orders.calls.map((c, i) => c.title.trim() && <button key={i} type="button" className="wide" onClick={() => said(`call ${i + 1}`)}>Call {i + 1}</button>)}{data.maps[orders.map].places.filter((p) => p.kind === 'site').map((p) => <button key={p.name} type="button" className="wide" onClick={() => said(`what is at ${p.name[0]}`)}>What is at {p.name[0]}?</button>)}</div>
-      <p className="small">Your job comes from Eka's match plan on this device. If the coach changed the plan on another device, open their plan link first. Your results stay in this browser. What to do is our suggestion, and the coach can change it.</p>
+      <div className="tokens" role="group" aria-label="Or tap">{orders.calls.map((c, i) => c.title.trim() &&
+        <button key={i} type="button" className="wide" onClick={() => said(`call ${i + 1}`)}>Call {i
+          + 1}</button>)}{data.maps[orders.map].places.filter((p) => p.kind === 'site').map((p) => <button key={p.name}
+        type="button"
+        className="wide"
+        onClick={() => said(`what is at ${p.name[0]}`)}>What is at {p.name[0]}?</button>)}</div>
+      <p className="small">Your job comes from Eka's match plan on this device. If the coach changed the plan on another
+        device, open their plan link first. Your results stay in this browser. What to do is our suggestion, and the
+        coach can change it.</p>
     </>}
   </>;
 }

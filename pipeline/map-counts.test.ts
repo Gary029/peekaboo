@@ -1,19 +1,66 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addRound, ALL, baseMap, cellOf, emptyCounts, forMap, lineups, makeGrid, mapVersion, nameCells, opBand, outline, publishableMap, summarise, type Grid, type Ref } from './map-counts.ts';
+import {
+  addRound,
+  ALL,
+  baseMap,
+  cellOf,
+  emptyCounts,
+  forMap,
+  lineups,
+  makeGrid,
+  mapVersion,
+  nameCells,
+  opBand,
+  outline,
+  publishableMap,
+  summarise,
+  type Grid,
+  type Ref
+} from './map-counts.ts';
 import type { Cast, OpSample, Round } from './types.ts';
 
 // Made-up rounds: no GRID data is used here.
 const g: Grid = { x0: 0, y0: 0, cell: 100, cols: 4, rows: 3 };
-const cast = (t: number, player: string, ability: string, x: number, y: number, team = 'A', agent = `ag-${player}`): Cast => ({ t, team, player, agent, ability, x, y });
-const op = (t: number, player: string, x: number, y: number, team = 'A'): OpSample => ({ t, team, player, agent: `ag-${player}`, x, y });
+const cast = (
+  t: number,
+  player: string,
+  ability: string,
+  x: number,
+  y: number,
+  team = 'A',
+  agent = `ag-${player}`
+): Cast => ({ t, team, player, agent, ability, x, y });
+const op = (t: number, player: string, x: number, y: number, team = 'A'): OpSample => ({
+  t,
+  team,
+  player,
+  agent: `ag-${player}`,
+  x,
+  y
+});
 const round = (n: number, casts: Cast[] = [], operator: OpSample[] = []): Round => ({
-  series: 's', session: 1, game: 'g', map: 'testmap', date: '2030-01-01', round: n,
-  attack: { team: 'A', name: 'Alpha', loadout: 0, agents: ['ag-a1', 'ag-a2'] }, defend: { team: 'B', name: 'Beta', loadout: 0, agents: ['ag-b1'] },
-  winner: 'A', winType: null, plant: null, end: 90, kills: [], casts, operator,
+  series: 's',
+  session: 1,
+  game: 'g',
+  map: 'testmap',
+  date: '2030-01-01',
+  round: n,
+  attack: { team: 'A', name: 'Alpha', loadout: 0, agents: ['ag-a1', 'ag-a2'] },
+  defend: { team: 'B', name: 'Beta', loadout: 0, agents: ['ag-b1'] },
+  winner: 'A',
+  winType: null,
+  plant: null,
+  end: 90,
+  kills: [],
+  casts,
+  operator,
 });
 const add = (c: ReturnType<typeof emptyCounts>, r: Round, teams: Set<string>) => addRound(c, r, g, teams, lineups([r]));
-const cells = (m: Map<number, Ref[]> | undefined) => [...m ?? []].sort((a, b) => a[0] - b[0]).flatMap(([c, refs]) => [c, refs.length]);
+const cells = (m: Map<number, Ref[]> | undefined) => [...m ?? []].sort((a, b) => a[0] - b[0]).flatMap(([c, refs]) => [
+  c,
+  refs.length
+]);
 const near = [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1]; // left half is place 0, right half is place 1
 
 test('cells run from the top-left, with high y at the top, and points outside are dropped', () => {
@@ -26,7 +73,14 @@ test('cells run from the top-left, with high y at the top, and points outside ar
 
 test('an ability counts once per cell per round, and once per round in the total', () => {
   const c = emptyCounts();
-  add(c, round(1, [cast(-10, 'a1', 'trap', 50, 50), cast(5, 'a1', 'trap', 350, 250), cast(6, 'a2', 'trap', 350, 250, 'A', 'ag-a2')]), new Set(['A']));
+  add(
+    c,
+    round(
+      1,
+      [cast(-10, 'a1', 'trap', 50, 50), cast(5, 'a1', 'trap', 350, 250), cast(6, 'a2', 'trap', 350, 250, 'A', 'ag-a2')]
+    ),
+    new Set(['A'])
+  );
   add(c, round(2, [cast(3, 'a1', 'trap', 50, 50), cast(4, 'a1', 'smoke', 50, 50)]), new Set(['A']));
   assert.deepEqual(cells(c.abilities.get('A|testmap|attack|a1|ag-a1|trap')), [3, 1, 8, 2]);
   assert.deepEqual(summarise(c.abilities.get('A|testmap|attack|a1|ag-a1|trap')!, near).total, [2, 1]);
@@ -47,7 +101,22 @@ test('only wanted teams are counted, each on its own side', () => {
 test('an Operator counts once per player per time band, and buy-phase samples are left out', () => {
   assert.deepEqual([opBand(-1), opBand(0), opBand(19.9), opBand(20), opBand(39.9), opBand(40)], [null, 0, 0, 1, 1, 2]);
   const c = emptyCounts();
-  add(c, round(1, [], [op(-2, 'a1', 350, 250), op(8, 'a1', 50, 50), op(2, 'a1', 150, 50), op(25, 'a1', 50, 50), op(28, 'a1', 350, 50), op(70, 'a1', 50, 50)]), new Set(['A']));
+  add(
+    c,
+    round(
+      1,
+      [],
+      [
+        op(-2, 'a1', 350, 250),
+        op(8, 'a1', 50, 50),
+        op(2, 'a1', 150, 50),
+        op(25, 'a1', 50, 50),
+        op(28, 'a1', 350, 50),
+        op(70, 'a1', 50, 50)
+      ]
+    ),
+    new Set(['A'])
+  );
   assert.deepEqual(cells(c.operator.get('A|testmap|attack|a1|ag-a1|0')), [9, 1]); // first sample in the band, at 2 s
   assert.deepEqual(cells(c.operator.get('A|testmap|attack|a1|ag-a1|1')), [8, 1]);
   assert.deepEqual(cells(c.operator.get('A|testmap|attack|a1|ag-a1|2')), [8, 1]);
@@ -73,7 +142,15 @@ test('a player is seen in a round through casts, Operator samples or kills', () 
 
 test('the outline keeps busy cells only, and the grid covers the points', () => {
   const r = round(1, [cast(1, 'a1', 'x', 50, 50), cast(1, 'a1', 'x', 60, 60), cast(1, 'a1', 'x', 350, 250)]);
-  r.kills.push({ t: 1, killer: null, killerTeam: null, victim: 'a2', victimTeam: 'A', at: { x: 55, y: 55 }, from: null });
+  r.kills.push({
+    t: 1,
+    killer: null,
+    killerTeam: null,
+    victim: 'a2',
+    victimTeam: 'A',
+    at: { x: 55, y: 55 },
+    from: null
+  });
   assert.deepEqual(outline([r], g, 2), [8]);
   const grid = makeGrid([{ x: 120, y: -30 }, { x: 980, y: 410 }], 100, 0);
   assert.deepEqual(grid, { x0: 100, y0: -100, cell: 100, cols: 9, rows: 6 });
@@ -89,7 +166,11 @@ test('a round where the player did nothing still counts as played', () => {
 
 test('a place counts a round once, and counts the games behind it', () => {
   const c = emptyCounts(), two = { ...round(1, [cast(2, 'a1', 'trap', 150, 50)]), game: 'h' };
-  add(c, round(1, [cast(1, 'a1', 'trap', 50, 50), cast(2, 'a1', 'trap', 150, 50), cast(3, 'a1', 'trap', 350, 50)]), new Set(['A']));
+  add(
+    c,
+    round(1, [cast(1, 'a1', 'trap', 50, 50), cast(2, 'a1', 'trap', 150, 50), cast(3, 'a1', 'trap', 350, 50)]),
+    new Set(['A'])
+  );
   add(c, two, new Set(['A']));
   const s = summarise(c.abilities.get('A|testmap|attack|a1|ag-a1|trap')!, near);
   assert.deepEqual(s.cells, [8, 1, 1, 9, 2, 2, 11, 1, 1]);
