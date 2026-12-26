@@ -98,17 +98,10 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
         ? ` (${nice(j.agent)})`
         : ''}</option>)}</select></label></div>
     {job && <>
-      <ol className="tries" aria-label="My tries">{Array.from(
-        { length: TRIES },
-        (_, i) => <li key={i}
-          className={tries[i] === undefined ? (i === tries.length ? 'now' : '') : tries[i] ? 'good' : 'bad'}><span
-          className="sr">{tries[i] === undefined ? 'not played' : tries[i]
-          ? 'did my job'
-          : 'did not do my job'}</span>{i + 1}</li>
-      )}</ol>
       <div className={`bubble${done && good >= ENOUGH_GOOD ? ' sure' : ''}`} aria-live="polite"><p className="job">{told
         || jobText(orders, me)}</p></div>
       {heard && <p className="heard"><span>You: "{heard}"</span></p>}
+      <Mic on={on} hint="They rush B, what do I do?" onSaid={said} />
       <div className="actions">
         <button type="button" className="main" onClick={tell}>Say my job</button>
         {done ? <button type="button" onClick={() => {
@@ -120,7 +113,14 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
         </>}
         {tries.length > 0 && <button type="button" onClick={undo}>Undo the last one</button>}
       </div>
-      <Mic on={on} hint="They rush B, what do I do?" onSaid={said} />
+      <ol className="tries" aria-label="My tries">{Array.from(
+        { length: TRIES },
+        (_, i) => <li key={i}
+          className={tries[i] === undefined ? (i === tries.length ? 'now' : '') : tries[i] ? 'good' : 'bad'}><span
+          className="sr">{tries[i] === undefined ? 'not played' : tries[i]
+          ? 'did my job'
+          : 'did not do my job'}</span>{i + 1}</li>
+      )}</ol>
       <div className="tokens" role="group" aria-label="Or tap">{['Who goes in first?', 'Who trades me?', 'What if it does not come?'].map((q) =>
         <button key={q} type="button" className="wide" onClick={() => said(q)}>{q}</button>)}{orders.calls.map((c, i) => c.title.trim() &&
         <button key={i} type="button" className="wide" onClick={() => said(`call ${i + 1}`)}>Call {i

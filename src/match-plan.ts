@@ -312,6 +312,8 @@ export type Job = {
 const TRADES: (AgentType | null)[] = ['Duelist', 'Initiator', 'Sentinel', 'Controller', null];
 /** More than this for one side is too much to remember in a match. */
 export const JOB_WORDS = 28;
+/** A player must always know which calls they lead, so that may take a few words more. */
+export const LEAD_WORDS = 40;
 export const SIDES = ['On attack', 'On defence'] as const;
 export const NO_CALL = 'no call yet';
 /** "melya: Toxic screen from Garage (they defend)" is about the Toxic screen. */
@@ -389,9 +391,12 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
       a = `${head(SIDES[0], x)}${own(x) ?? `${r.text}${r.trade}`}`;
       // The call they lead comes before the others, so it is never the one that does not fit.
       for (const y of [...more].sort((m, n) => Number(n.who === p) - Number(m.who === p))) {
-        const s = role(y), text = own(y) ?? (s.kind === r.kind && (r.kind === 'first' ? !y.breaks : r.kind !== 'in' || y.entry === x.entry) ? `the same${y.site ? ` at ${y.site}` : ''}.` : s.text);
+        const s = role(y), text = own(y) ?? (!own(x) && s.kind === r.kind && (r.kind === 'first' ? !y.breaks : r.kind !== 'in' || y.entry === x.entry) ? `the same${y.site ? ` at ${y.site}` : ''}.` : s.text);
         const line = ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: ${text}`;
-        if (words(a + line) <= JOB_WORDS) a += line;
+        // Too long: a short line is better than a call the player does not know about.
+        const short = ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: go to ${y.site ?? 'the site we choose'}.`;
+        if (words(a + line) <= JOB_WORDS) a += line; else if (words(a + short) <= JOB_WORDS + (y.who === p ? 6 : 0)) a += short;
+        else if (y.who === p) a += ` You lead call ${y.i + 1} too.`;
       }
     }
     const site = at[p.player], group = order.filter((o) => at[o.player] === site), y = defend.find((o) => o.who === p) ?? defend[0],

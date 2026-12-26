@@ -21,6 +21,7 @@ export type Orders = {
   /** What their players do more often than others: first fights, the Operator, where they start. */ people?: UsualPerson[];
   /** The sites they planted at. */ sites?: UsualLine[];
   /** What they do in and after pistol rounds. */ pistol?: string[];
+  /** What saving and buying did for all teams after a lost pistol. */ lostPistol?: string;
   /** What they buy after a lost round, in one or two sentences. */ money?: string | null
 };
 export type Ask = { kind: 'good' | 'bad' | 'undo' | 'job' | 'score' | 'none' } | { kind: 'answer'; say: string };
@@ -56,12 +57,13 @@ function thingIn(said: string, from: string[]): string | null {
   const w = flat(said), t = plain(said);
   return from.filter((a) => w.includes(flat(nice(a)))).sort((a, b) => b.length - a.length)[0]
     ?? SHORT.find(([r, a]) => r.test(t) && from.includes(a))?.[1]
-    ?? (/\bwall\b/.test(t) ? from.find((a) => abilityKind(a) === 'wall') : /\bsmokes?\b/.test(t) ? from.find((a) => SMOKES.has(a))
+    ?? (/\bwall\b/.test(t) ? from.find((a) => abilityKind(a) === 'wall') : /\bflash\w*\b/.test(t) ? from.find((a) => abilityKind(a) === 'flash')
+      : /\bsmok\w*\b/.test(t) ? from.find((a) => SMOKES.has(a))
       : /\btraps?\b/.test(t) ? from.find((a) => abilityKind(a) === 'trap') : undefined) ?? null;
 }
 const list = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] ?? '');
 /** The site in "they rush B" or "can we go C". On its own "a" is a small word, so it must follow a verb or end the question. */
-const letterIn = (t: string) => t.match(/\b(?:rush|push|attack|hit|go|goes|going|come|coming|stack|stacking|on|at|to|take|towards?|execute|ing|es|in) (?:on |at |to |up |in )?(a|b|c)(?: site)?\b(?! (?:lot|few|bit|smoke|wall|flash|trap|cam))/)?.[1].toUpperCase() ?? null;
+const letterIn = (t: string) => t.match(/\b(?:rush\w*|push\w*|attack\w*|hit\w*|go|goes|going|come|coming|stack\w*|on|at|to|take|towards?|execut\w*|in) (?:on |at |to |up |in )?(a|b|c)(?: site)?\b(?! (?:lot|few|bit|smoke|wall|flash|trap|cam))/)?.[1].toUpperCase() ?? null;
 
 export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, me = '',
   spike: SpikeData | null = null): Ask {
@@ -87,7 +89,21 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
       return l ? [`${s}, ${/^[A-Z][a-z]/.test(l) ? l[0].toLowerCase() + l.slice(1) : l}`] : [];
     }) : parts(mine?.text ?? '').filter((x) => find.test(x)),
     answer = (say: string): Ask => ({ kind: 'answer', say });
-  if (/\bwho (is |can |will )?(trad|back|cover|help)\w* (me|for me)\b/.test(t)) {
+  // What they did, per side. An opponent's name or agent in the question means it is about them, not about us.
+  const moves = (['defend', 'attack'] as const).flatMap((side) => (live.moves[`${o.team}|${o.map}|${side}`]
+    ?? []).map((m) => ({ m, side }))), words = flat(said);
+  const top = (l: typeof moves) => [...l].sort((a, b) => b.m.n / b.m.rounds - a.m.n / a.m.rounds).slice(0, 2).map(({
+    m,
+    side
+  }) => `${moveText(d, o.map, m)} when they ${side}, ${m.n} of ${m.rounds} rounds`).join(', and ');
+  const theirSide = asked === SIDES[0] ? 'attack' : asked ? 'defend' : null, onSide = (l: typeof moves) => {
+    const s = l.filter((x) => x.side === theirSide);
+    return s.length ? s : l;
+  }, foe = [...new Set(moves.map((x) => x.m.player))].find((p) => words.includes(flat(d.players[p] ?? p)));
+  // A question about "me" needs to know who is asking.
+  if (!mine && /\b(i|me|my)\b/.test(t) && !/\bmy job\b|\bi doing\b|\bi (?:am )?ready\b/.test(t) && /\b(who|what|where|when|how|which|do|am|should|can)\b/.test(t)
+    && !/\bi (see|hear|meet|face|spot|expect)\b|\bi do $|\b(watch|look) out\b|\bi (watch for|expect)\b/.test(t) && !heardResult(said)) return answer('Which player are you? Choose your name on My page, then ask again.');
+  if (/\bwho (is |can |will |goes |comes |plays )?(going |coming |playing )?((trad|back|cover|help)\w*|behind|with|next to) (me|for me)\b/.test(t)) {
     const said = each(/ trades you\.$/).join(' '),
       other = mine && !own.length && o.jobs.find((j) => j !== mine && new RegExp(`\\btrade ${mine.name}\\b`, 'i').test(j.text));
     return answer(said || (other ? `${other.name} trades you.` : mine?.post && asked === SIDES[1] ? `You are alone at ${mine.post}, so stay alive and call for help.`
@@ -107,9 +123,41 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
       it = /\b(it|that|they|this)\b/.test(t) && !a, i = a ? things.indexOf(a) : it ? mine?.call ?? 0 : -1, no = splitDo(o.calls[i]?.detail ?? '')[1];
     return answer(no ? `${no[0].toUpperCase()}${no.slice(1)}` : 'The plan has no call about that. Play your normal game, and say it early.');
   }
+  // "What do we do against their wall?": the call about it.
+  if (/\b(against|beat|counter|deal with|play around|break|handle)\b/.test(t) && !/\bcall\b/.test(t)) {
+    const about = o.calls.map((c) => d.abilities.find((r) => r[0] === o.team && flat(c.title).includes(flat(nice(r[5]))))?.[5] ?? ''),
+      a = thingIn(said, about.filter(Boolean));
+    if (a) return answer(callText(o, about.indexOf(a)));
+    if (thingIn(said, [...new Set(d.abilities.map((r) => r[5]))])) return answer('The plan has no call about that. Play your normal game, and say it early.');
+  }
+  if (foe && !/\b(op|operator|awp|sniper)\b/.test(t)) {
+    const all = onSide(moves.filter((x) => x.m.player === foe)), a = thingIn(said, [...new Set(all.map((x) => x.m.ability))]),
+      stands = a ? [] : o.people?.filter((x) => x.kind === 'stand' && x.player === foe) ?? [];
+    return answer(stands.length ? `${stands.map((x) => usualTitle(d, x).replace(': ', ' ')).join('. ')}.` : `Expect ${top(a ? all.filter((x) => x.m.ability === a) : all)}.`);
+  }
+  // "Where does Viper wall on attack?": their Viper, unless the player who asks plays Viper.
+  const foeAgent = [...new Set(moves.map((x) => x.m.agent))].find((a) => a !== mine?.agent && new RegExp(`\\b${plain(a).trim()}\\b`).test(t));
+  if (foeAgent && /\b(where|when|what)\b/.test(t) && !/\b(i|my|we|our)\b/.test(t)) {
+    const all = onSide(moves.filter((x) => x.m.agent === foeAgent)), a = thingIn(said, [...new Set(all.map((x) => x.m.ability))]);
+    return answer(`Expect ${top(a ? all.filter((x) => x.m.ability === a) : all)}.`);
+  }
+  // "Am I alone on B?", "who holds C?"
+  if (/\bam i alone\b|\bwho (?:else )?(?:is |are )?(?:hold\w*|play\w*|on|at)\b/.test(t) && !/\b(op|operator|smok\w*|they|their)\b/.test(t)) {
+    const l = letterIn(t) ?? t.match(/\b(?:holds?|holding|plays?|playing) (a|b|c)\b/)?.[1].toUpperCase(), site = sites.find((s) => s[0] === l),
+      at = site ?? mine?.post, five = at ? holds(at) : [], mates = five.filter((j) => j !== mine).map((j) => j.name);
+    if (at && mine?.post === at) return answer(mates.length ? `No, ${list(mates)} ${mates.length > 1 ? 'hold' : 'holds'} ${at} with you on defence.` : `Yes, on defence you hold ${at} alone. Stay alive and call for help.`);
+    if (at) return answer(`On defence, ${list(mates) || 'nobody'} ${mates.length > 1 ? 'hold' : 'holds'} ${at}.${/\bi\b/.test(t) && mine?.post ? ` The plan has you at ${mine.post}.` : ''}`);
+  }
+  // "Do I go first?"
+  if (mine && /\b(do|am|should|where|when) .*\bi\b.*\b(first|entry|entries|entrying|in front)\b/.test(t)) {
+    const l = attack.filter((x) => mine.first?.includes(x.i)).map((x) => `on call ${x.i + 1}${x.site ? ` at ${x.site}` : ''}`),
+      others = o.jobs.flatMap((j) => { const c = attack.filter((x) => j !== mine && j.first?.includes(x.i)).map((x) => `call ${x.i + 1}`); return c.length ? [`${j.name} goes first on ${list(c)}.`] : []; });
+    return answer(l.length ? `Yes, you go first ${list(l)}.` : `No. ${others.join(' ') || 'The plan has no call for our attack yet.'}`);
+  }
+  if (/\bpistol\b/.test(t) && /\bwe\b/.test(t) && /\b(los\w*|save|buy|after|eco|force)\b/.test(t) && o.lostPistol) return answer(o.lostPistol);
   // "They rush B": the player's own job at that moment, with a place and a teammate.
-  if (/\bthey(?:re| are)? (?:all )?(rush|push|attack|come|coming|hit|go|going|execute)\w*\b/.test(t)) {
-    const l = letterIn(t), site = sites.find((s) => s[0] === l);
+  if (/^ (?:a|b|c) rush\b|^ (?:if )?rush(?:ing)? (?:on |at )?(?:a|b|c)\b/.test(t) || /\bthey(?:re| are)? (?:all )?(?:just )?(rush|push|attack|come|coming|hit|go|going|execute)\w*\b/.test(t)) {
+    const l = letterIn(t) ?? t.match(/^ (a|b|c) rush/)?.[1].toUpperCase(), site = sites.find((s) => s[0] === l);
     if (l && !site) return answer(`There is no ${l} on ${d.maps[o.map].name}.`);
     if (site && mine?.post) {
       const has = ours(mine), pick = (...k: string[]) => has.find((a) => k.includes(abilityKind(a)) && (k[0] !== 'smoke' || SMOKES.has(a)) && jobFor(mine.text, SIDES[1]).includes(nice(a)))
@@ -141,7 +189,7 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
     return answer(x ? `Yes, that is call ${x.i + 1}. ${callText(o, x.i)}` : `No call goes to ${l} now. The plan has ${list(attack.filter((y) => y.site).map((y) => y.site!)) || 'no site yet'}. Ask your coach to change it.`);
   }
   // Somebody fell: what all teams' rounds say, and who steps up.
-  if (/\b(first blood|we (?:lose|lost)|dies|die|dead|is down)\b/.test(t)) {
+  if (/\b(first blood|we (?:lose|lost)|dies|die|dead|is down)\b/.test(t) && !/\b(pistol|round|half|map|match|game|site|spike)\b/.test(t)) {
     const pct = (k: string, us: 0 | 1) => { const [n, won] = live.alive.before[k]; return `${Math.round(100 * (us ? won : n - won) / n)}%`; },
       after = named?.first?.length ? o.jobs.find((j) => j !== named && jobFor(j.text, SIDES[0]).includes(`Trade ${named.name}.`)) : null;
     return answer(`${after ? `${after.name} goes in first then. ` : ''}Stay together and trade at once. Four against five won ${pct('4v5', 1)} on attack and ${pct('5v4', 0)} on defence, all teams.`);
@@ -149,6 +197,10 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
   if (/\b(eco|econ|economy|save|saving|buy|money)\b/.test(t) && /\b(they|their|them)\b/.test(t)) return answer(o.money
     || 'We have too few of their rounds to say what they buy.');
   if (/\blurk/.test(t)) return answer('Our data does not show who plays alone. Ask your coach.');
+  if (/\b(do|have|has|got) they\b.*\b(op|operator|awp|sniper)\b|\bthey (have|got|play|use)\b.*\b(op|operator|awp|sniper)\b/.test(t) && !/\bif\b/.test(t)) {
+    const p = o.people?.filter((x) => x.kind === 'op') ?? [];
+    return answer(p.length ? `Yes. ${p.map((x) => usualTitle(d, x).replace(': ', ' ')).join('. ')}.` : 'Nobody stands out with the Operator here.');
+  }
   if (/\bif\b.*\b(op|operator|awp|sniper)\b/.test(t)) {
     const i = o.calls.findIndex((c) => /Operator/.test(c.title));
     return answer(i >= 0 ? callText(o, i) : 'Do not cross the open view alone. Smoke or flash it first, and say where it is.');
@@ -168,10 +220,13 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
       if (r) for (let i = 0; i < r[7].length; i += 3) if (r[7][i + 1] > n) [at, n] = [r[7][i], r[7][i + 1]];
       return at < 0 ? [] : [`on ${side === 'attack' ? 'attack' : 'defence'} from ${d.maps[o.map].places[at].name}`];
     });
-    return answer([...l.slice(0, 2), !l.length && ['flash', 'scout'].includes(abilityKind(tool)) ? 'On attack, use it just before the first player goes in.' : '',
+    return answer([...l.slice(0, 2), !l.length && tool !== 'spycam' && ['flash', 'scout'].includes(abilityKind(tool)) ? `On attack, use ${nice(tool)} just before ${named?.first?.length ? named.name : 'the first player'} goes in.` : '',
       stood.length ? `Until now you used it most ${list(stood)}.` : l.length ? ''
       : `The plan has nothing about your ${nice(tool)}. Ask your coach.`, mine.tell.includes(nice(tool)) ? 'They can read that, so change it sometimes.' : ''].filter(Boolean).join(' '));
   }
+  // "Do I flash for yunie?" with an agent that has no flash, or no such line.
+  if (mine && named && /\b(do|should|can) i\b/.test(t)) return answer(each(new RegExp(`\\b${named.name}\\b`)).join(' ')
+    || `The plan does not link you and ${named.name} there. Ask your coach.`);
   if (named && /\b(what|where|does|doing|job|do|is)\b/.test(t) && !/\b(trad|cover|back|smok)/.test(t)) return answer(
     `${named.name}: ${asked ? jobFor(named.text, asked) : named.text.replace('\n', ' ')}`);
   if (/\bwhere .*\bi\b.*\b(stand|hold|play|be|go)\b/.test(t) && mine?.post && !asked?.includes('attack')) return answer(
@@ -185,7 +240,7 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
   if (/\b(where|when|what|who|have) .*\b(smok(?:es?|ing)|wall)\b/.test(t) && !/\b(they|see|their)\b/.test(t)) {
     const kinds = new Set(d.abilities.filter((r) => ['smoke', 'wall'].includes(abilityKind(r[5]))).map((r) => nice(r[5])));
     const smokes = (text: string) => parts(text).filter((l) => /^smoke /i.test(l) || (/^(Use|Keep|Put) /.test(l) && [...kinds].some((k) => l.includes(k)))),
-      line = smokes(own.length ? own.map((s) => jobFor(mine!.text, s)).join('\n') : mine?.text ?? ''), other = o.jobs.find((j) => j !== mine && smokes(j.text).length);
+      line = own.length ? own.flatMap((s) => smokes(jobFor(mine!.text, s)).slice(0, 1).map((x) => `${s}, ${x[0].toLowerCase()}${x.slice(1)}`)) : smokes(mine?.text ?? ''), other = o.jobs.find((j) => j !== mine && smokes(j.text).length);
     if (!line.length) return answer(other ? `${list(o.jobs.filter((j) => j !== mine && smokes(j.text).length).map((j) => j.name))} can smoke.` : 'The plan has no smoke. Agree it with your coach.');
     // Where they stood most often for a smoke, from our own rounds. We do not know where it landed.
     const stood = (['attack', 'defend'] as const).flatMap((side) => {
@@ -213,6 +268,8 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
       team: o.team, map: o.map }, { ...fresh(we ? 'defend' : 'attack'), plant: '?' }).say.split(/(?<=[.!?]) +/)[0]}`);
   }
   if (mine && asked && /\b(what|job|do)\b/.test(t)) return answer(jobFor(mine.text, asked));
+  // "What should I watch out for?"
+  if (/\b(watch out|look out|watch for|careful|expect|worry|danger\w*)\b/.test(t) && moves.length && !/\b(at|on|near) (a|b|c)\b/.test(t)) return answer(`Expect ${top(onSide(moves))}.`);
   if (/\bshould i\b/.test(t)) return answer('The plan does not say that. Ask your coach.');
   const r = heardResult(said);
   if (r) return { kind: r };
@@ -220,12 +277,6 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
   if (/\bmy job\b|\bwhat (do|should) i do $|\bremind me\b|\b(next|new) (try|round)\b|\bagain\b|\brepeat\b|\bunderstand\b|\bready\b/.test(t)) return { kind: 'job' };
   if (/\bhow (am|are|many)\b|\bscore\b|\bam i doing\b/.test(t)) return { kind: 'score' };
   // "What if I see the Alarmbot?": first a call about it, then where they use it.
-  const moves = (['defend', 'attack'] as const).flatMap((side) => (live.moves[`${o.team}|${o.map}|${side}`]
-    ?? []).map((m) => ({ m, side }))), words = flat(said);
-  const top = (l: typeof moves) => [...l].sort((a, b) => b.m.n / b.m.rounds - a.m.n / a.m.rounds).slice(0, 2).map(({
-    m,
-    side
-  }) => `${moveText(d, o.map, m)} when they ${side}, ${m.n} of ${m.rounds} rounds`).join(', and ');
   const thing = [...new Set(moves.map((x) => x.m.ability))].filter((a) => words.includes(flat(nice(a)))).sort((
     a,
     b
@@ -238,14 +289,11 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
         === thing))}. The plan has no call for it, so ask your coach.`
     };
   }
-  const who = [...new Set(moves.map((x) => x.m.player))].find((p) => words.includes(flat(d.players[p] ?? p)));
-  if (who) {
-    const stands = o.people?.filter((x) => x.kind === 'stand' && x.player === who) ?? [];
-    return answer(stands.length ? `${stands.map((x) => usualTitle(d, x).replace(': ', ' ')).join('. ')}.`
-      : `Expect ${top(moves.filter((x) => x.m.player === who))}.`);
+  if (foeAgent) return answer(`Expect ${top(moves.filter((x) => x.m.agent === foeAgent))}.`);
+  if (/\bmid\b/.test(t)) {
+    const mid = moves.filter((x) => x.m.rounds >= FEW && /^Mid\b/.test(d.maps[o.map].places[x.m.place].name));
+    return answer(mid.length ? `In the middle, expect ${top(mid)}.` : 'I know no habit of theirs in the middle.');
   }
-  const agent = [...new Set(moves.map((x) => x.m.agent))].find((a) => new RegExp(`\\b${plain(a).trim()}\\b`).test(t));
-  if (agent) return answer(`Expect ${top(moves.filter((x) => x.m.agent === agent))}.`);
   const { place, site } = hear(d, o.map, fresh('defend'), said).now;
   if (place !== null || site) {
     const name = (i: number) => d.maps[o.map].places[i].name,

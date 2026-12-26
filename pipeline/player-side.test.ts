@@ -60,7 +60,7 @@ test('Boo answers who trades, who smokes, and what they do on attack', () => {
     };
   assert.match(by('marceline', 'who trades me?'), /[^ ]+ trades you\.$/);
   assert.equal(by('gia', 'who trades me on defence'), 'You are alone at B Site, so stay alive and call for help.');
-  assert.match(by('gia', 'where do I smoke?'), /^Smoke A Site with Dark cover\..* you often stand at .* They can read that/);
+  assert.match(by('gia', 'where do I smoke?'), /^On attack, smoke A Site with Dark cover\. On defence, .* you often stand at .* They can read that/);
   assert.equal(by('leelee', 'where do I smoke'), 'gia can smoke.');
   assert.match(by('gia', 'what if it doesn\'t come'), /^Say "no /);
   assert.match(by('gia', 'who has the operator'), /holds the Operator|Nobody stands out/);
@@ -82,6 +82,29 @@ test('Boo answers who trades, who smokes, and what they do on attack', () => {
   assert.equal(by('gia', 'what do I do on defence?'), job.text.split('\n')[1]);
   assert.equal(by('gia', 'what do I do on attack'), job.text.split('\n')[0]);
   assert.equal(by('gia', 'what can they read about me'), job.tell);
+});
+// The questions that simulated players and coaches asked and got a wrong answer to (26 December 2026).
+test('questions about them, us and me are kept apart', () => {
+  const x = { ...o, people: read('usual')[`${o.team}|haven`].people, lostPistol: 'After a lost pistol' },
+    by = (name: string, s: string) => {
+      const a = hearPlayer(d, live, x, s, x.jobs.find((j) => j.name === name)?.player ?? '');
+      return a.kind === 'answer' ? a.say : a.kind;
+    };
+  for (const s of ['where does melya wall on attack', 'where does viper wall on attack']) assert.match(by('sarie', s), /^Expect melya's Toxic screen at A Garden when they attack/, s);
+  assert.equal(by('gia', 'am i alone on b?'), 'Yes, on defence you hold B Site alone. Stay alive and call for help.');
+  assert.match(by('sarie', 'they\'re rushing C'), /^You hold C Site/);
+  for (const s of ['they\'re hitting B', 'B rush what do i do']) assert.match(by('gia', s), /^You hold B Site/, s);
+  for (const s of ['do i go first', 'where do i entry', 'am i entry']) {
+    assert.match(by('marceline', s), /^Yes, you go first on call \d/, s);
+    assert.match(by('gia', s), /^No\. .* goes first on call/, s);
+  }
+  assert.match(by('marceline', 'do they have an op'), /^Yes\. edith/);
+  for (const s of ['what if we lose pistol', 'should we save after pistol']) assert.match(by('sarie', s), /^After a lost pistol/, s);
+  assert.match(by('gia', 'do i flash for yunie'), /Paranoia just before yunie goes in/);
+  assert.match(by('gia', 'What do we do against their Viper wall?'), /^Call \d\. We expect melya: Toxic screen/);
+  // Nobody chosen: Boo asks, and does not say that nobody trades you.
+  for (const s of ['who trades me?', 'do i go first']) assert.match(by('nobody', s), /^Which player are you\?/, s);
+  assert.match(by('nobody', 'who holds C'), /yunie and sarie/);
 });
 test('Boo answers the short questions a player really asks', () => {
   const u = read('usual')[`${o.team}|haven`], x = { ...o, people: u.people, sites: u.sites }, me = o.jobs[0].player,

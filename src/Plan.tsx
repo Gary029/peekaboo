@@ -10,7 +10,7 @@ import { findUsual, usualProof, usualTitle } from './usual.ts';
 import { hasServer, list, LocalOnly, open, remove, save, type Plan, type Saved } from './plans.ts';
 import { chatText, drillSteps, watchCsv, type Sheet } from './exports.ts';
 import { saveFile } from './save-file.ts';
-import { pistolLines } from './pistol-logic.ts';
+import { lostPistolSay, pistolLines } from './pistol-logic.ts';
 import type { PistolData } from '../pipeline/pistol.ts';
 import type { LiveData } from '../pipeline/live.ts';
 import type { SurprisesData } from '../pipeline/surprise-types.ts';
@@ -270,7 +270,7 @@ export function PlanView({
   });
   // Boo reads the same calls and jobs to our players, with the coach's own words.
   const orders = JSON.stringify({ team, map, calls, jobs, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
-    pistol: pistol && data.maps[map] ? pistolLines(data, pistol, team, map) : [] });
+    pistol: pistol && data.maps[map] ? pistolLines(data, pistol, team, map) : [], lostPistol: pistol ? lostPistolSay(pistol) : undefined });
   useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
   const setJob = (player: string, text: string | null) => {
     setSay('');

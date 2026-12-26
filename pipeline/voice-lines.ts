@@ -5,6 +5,7 @@ import { nice } from '../src/cards.ts';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import type { LookBackFile } from '../src/look-back-logic.ts';
 import { jobsFor, ourFive, pickCalls } from '../src/match-plan.ts';
+import { lostPistolSay } from '../src/pistol-logic.ts';
 import { callText, hearPlayer } from '../src/player-side.ts';
 import { about, clipId, saidMove, spoken } from '../src/spoken.ts';
 import type { LiveData } from './live.ts';
@@ -14,7 +15,8 @@ const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `.
 
 export const QUESTIONS = ['who trades me', 'who do I trade', 'where do I smoke', 'what if it does not come', 'who has the operator', 'they rush A', 'they rush B', 'they rush C', 'what if the wall does not come', 'who goes in first', 'which site', 'who dies', 'what if they stack A', 'who trades me on attack',
   'what do I do on attack', 'what do I do on defence', 'who leads', 'who leads call one', 'what is the plan', 'where do they plant',
-  'they planted C', 'how do they retake', 'what can they read about me', 'who trades me on defence', 'what should I do in the pistol', 'should I peek'];
+  'they planted C', 'how do they retake', 'what can they read about me', 'who trades me on defence', 'what should I do in the pistol', 'should I peek',
+  'am I alone', 'do I go first', 'do they have an op', 'what if we lose pistol', 'what should I watch out for', 'who holds A', 'who holds B', 'who holds C'];
 
 export function voiceLines(): Map<string, string> {
   const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike: SpikeData = read('spike'),
@@ -50,6 +52,7 @@ export function voiceLines(): Map<string, string> {
     The plan has no call for it, so ask your coach. When they attack. When they defend.
     I did not catch that. Please say it another way. Nobody leads a call yet. The plan has no calls yet.
     Nothing about you is clear here. We have too few of their plants here. The plan names nobody for you. Stay close to your team.
+    Which player are you? Choose your name on My page, then ask again. The plan has no call about that. Play your normal game, and say it early.
     I did not understand that. Try "my job", "who trades me", "call one" or "it worked".
     Maybe A: 60% to 70%. Maybe B: 60% to 70%. Maybe C: 60% to 70%. The signs do not agree: A or B. Wait for one more sign. Do not rotate yet.`.replace(/\s+/g, ' '));
   add('And');
@@ -60,7 +63,8 @@ export function voiceLines(): Map<string, string> {
     const ours = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, ours, last, spike);
     for (const j of jobsFor(d, live, team, map, calls, ours)) say(`${j.name}, ${j.text}`);
     const orders = {
-      team, map, calls, jobs: jobsFor(d, live, team, map, calls, ours), people: usual[key]?.people ?? [], sites: usual[key]?.sites
+      team, map, calls, jobs: jobsFor(d, live, team, map, calls, ours), people: usual[key]?.people ?? [], sites: usual[key]?.sites,
+      lostPistol: lostPistolSay(read('pistol'))
     };
     calls.forEach((_, i) => say(callText(orders, i)));
     // What our players ask most. An answer from the plan is said with the same voice.

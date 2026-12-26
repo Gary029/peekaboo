@@ -423,10 +423,13 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
           </tr>)}</tbody>
         </table></div> : <p className="small">Nobody held an Operator in 3 or more rounds here.</p>)}
 
-      {enough && ready && !(filtered && current?.error) && top.length > 0 && <SoWhat coach={`${leader || (top[0][1][0] / rounds
-      >= 0.3
-        ? `${g.places[top[0][0]].name} is the place to plan for: ${top[0][1][0]} of ${rounds} rounds.`
-        : `No single place stands out. The most common is ${g.places[top[0][0]].name}, in only ${top[0][1][0]} of ${rounds} rounds.`)} ${team
+      {enough && ready && !(filtered && current?.error) && top.length > 0 && <SoWhat coach={`${leader || (() => {
+        // Their own spawn is no place to plan for.
+        const out = top.find(([p]) => g.places[p].kind !== 'spawn'), at = out && `${g.places[out[0]].name}`;
+        return !out ? 'They used it only in their own spawn.' : out === top[0] && out[1][0] / rounds >= 0.3
+          ? `${at} is the place to plan for: ${out[1][0]} of ${rounds} rounds.`
+          : `${out === top[0] ? 'No single place stands out. The most common' : 'Outside their own spawn, the most common place'} is ${at}, in ${out === top[0] ? 'only ' : ''}${out[1][0]} of ${rounds} rounds.`;
+      })()} ${team
       === CLOUD9_GC ? 'An opponent can see this too.' : 'Check it before you commit.'}`} />}
 
       <div className="mapwrap">

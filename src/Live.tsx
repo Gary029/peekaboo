@@ -77,7 +77,7 @@ export function LiveView(p: Props) {
   </section>;
 }
 
-function Follow({ orders, data, live, usual, spike, check, model, modelCheck, match: { team, map }, on, cheer }: Props & {
+function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck, match: { team, map }, on, cheer }: Props & {
   on: boolean;
   cheer: () => void
 }) {
@@ -129,10 +129,10 @@ function Follow({ orders, data, live, usual, spike, check, model, modelCheck, ma
     setHeard({ said: s, got: h.heard, guess: h.guess });
     keep(h.now);
     // A question about the opponent, not about the round: the match plan and the counts answer it.
-    if (!h.heard.length && orders) {
-      const a = hearPlayer(data, live, orders, s, '', spike);
+    if (orders && h.heard.every((x) => /^(I count only their abilities|I need a place)/.test(x))) {
+      const a = hearPlayer(data, live, orders, s, me, spike);
       if (a.kind === 'answer') {
-        setHeard({ said: s, got: ['A question about them'] });
+        setHeard({ said: s, got: ['A question for the match plan'] });
         setTold({ say: a.say, facts: [], clear: false });
         cheer();
         if (loud.current) aloud(a.say);
@@ -375,7 +375,7 @@ const readTries = (): Record<string, boolean[]> => {
   } catch { return {}; }
 };
 
-function Training({ orders, spike, data, live, usual, match: { team, map }, on, cheer }: Props & { on: boolean; cheer: () => void }) {
+function Training({ me, orders, spike, data, live, usual, match: { team, map }, on, cheer }: Props & { on: boolean; cheer: () => void }) {
   const has = (s: 'attack' | 'defend') => (live.moves[`${team}|${map}|${s}`]?.length ?? 0)
       > 0, [side, setSide] = useState<'attack' | 'defend'>(has('defend') ? 'defend' : 'attack'),
     key = `${team}|${map}|${side}`;
@@ -435,7 +435,7 @@ function Training({ orders, spike, data, live, usual, match: { team, map }, on, 
       setRan(false);
       setT(-5);
     } else {
-      const a = orders ? hearPlayer(data, live, orders, text, '', spike) : null,
+      const a = orders ? hearPlayer(data, live, orders, text, me, spike) : null,
         s = a?.kind === 'answer' ? a.say : 'I did not understand that. Say "start", "it worked" or "it did not work", or ask where they use an ability.';
       setTold(s);
       aloud(s);

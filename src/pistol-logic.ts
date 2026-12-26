@@ -90,3 +90,9 @@ export function pistolLines(d: MapData, p: PistolData, team: string, map: string
     ? [...lines, `After a lost pistol they saved in ${own.halves - own.bought} of ${own.halves} halves.`]
     : lines;
 }
+
+/** For our own side: what saving and buying after a lost pistol did for all teams. */
+export function lostPistolSay(p: PistolData): string {
+  const { saved, bought } = p.all, of = (a: typeof saved, k: 'win2' | 'win3') => pct(a[k] / a.halves);
+  return `After a lost pistol, teams that bought won round two ${of(bought, 'win2')} of the time, and teams that saved ${of(saved, 'win2')}. Round three: ${of(bought, 'win3')} and ${of(saved, 'win3')}. Your coach decides.`;
+}

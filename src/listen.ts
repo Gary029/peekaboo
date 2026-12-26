@@ -116,10 +116,17 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
       }
     }
     if (/\bi (?:am|just|have)? ?(?:dead|died)\b/.test(t)) less('us', 1);
+    // "We are three, they are four": both sides in one sentence, so it is not a number at a site.
+    const both = t.match(/\bwe are ([1-5])\b.*\bthey are ([1-5])\b(?! (?:at|on|near|in))/), turned = t.match(/\bthey are ([1-5])\b.*\bwe are ([1-5])\b(?! (?:at|on|near|in))/);
+    if (both ?? turned) {
+      now.us = +(both ? both[1] : turned![2]);
+      now.them = +(both ? both[2] : turned![1]);
+      t = t.replace(/\b(?:we|they) are [1-5]\b/g, ' ');
+    }
   }
   const lost = { ours: Math.max(0, before.us - now.us), theirs: Math.max(0, before.them - now.them) };
   if (now.us !== before.us || now.them !== before.them || alive) heard.push(`${now.us} of us, ${now.them} of them`);
-  t = t.replace(/\b[1-5] ?(?:v|vs|versus|on|against) ?[1-5]\b/, ' ');
+  t = t.replace(/\b[1-5] ?(?:v|vs|versus|on|against) ?[1-5]\b/, ' ').replace(/\s+/g, ' ');
   const left = t.match(/\b(?:([01]):([0-5]\d)|(\d{1,3}) (?:seconds?|secs?))( left| to go| remaining)?/) ?? t.match(
     /\b(1) minutes?(?: (\d{1,2}))?()( left)?/);
   if (left) {
@@ -176,7 +183,7 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
   let place: number | null = null, letter: string | null = null, group: string | null = null;
   // "Three at A", "two players near B main", "nobody on C": where the attackers stand. Our own players are not counted.
   if (now.side === 'attack' && !/\bnot\b|n[’']t\b|\b(?:dont|didnt|isnt|arent)\b/.test(t)) {
-    const near = '(?:near|on|at|to|towards?|into|in|inside|outside|around|rushing|pushing|holding|going)',
+    const near = '(?:near|on|at|to|towards?|into|in|inside|outside|around|rushing|pushing|holding|going|showing)',
       who = '(?: (?:of them|players?|people|guys|enem(?:y|ies)|opponents?|attackers?|more))?',
       doing = '(?: (?:are|is|left|going|coming|running|rushing|standing|waiting|moving|all))*';
     // Other ways to say the same: "A is empty", "3 A 2 C", "they faked A and went B".
@@ -207,7 +214,7 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
           (_, x, l) => ` ${count(x)} at ${l}`)
         .replace(new RegExp(`(?:^ a|\\b([bc])) (?:rush|split|hit|exec(?:ute)?|push|take|fast)\\b(?! (?:on|at|to))`),
           (_, l) => ` ${count(undefined)} at ${l ?? 'a'}`)
-        .replace(new RegExp(`\\b(${n})(?: (?:are|is))? (${all})(?: site)? $`), '$1 at $2 ');
+        .replace(new RegExp(`\\b(${n})(?: (?:are|is))? (${all})(?: site)?(?: now| fast)* $`), '$1 at $2 ');
     }
     const spots = [
       ...names.map((x) => ({
@@ -221,7 +228,7 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
         letter: l as string | null,
         name: l,
         at: `${near} (?:site )?(?:${SOUND[l.toLowerCase()]
-        ?? l.toLowerCase()})(?! (?:time|moment|\\w+ (?:${THINGS})|${THINGS})\\b)`
+        ?? l.toLowerCase()})(?! (?:time|moment|\\w+ (?:${THINGS})|(?:${THINGS})(?!s? (?:on|at|near)\\b))\\b)`
       }))
     ];
     for (const x of spots) for (let m; (m =

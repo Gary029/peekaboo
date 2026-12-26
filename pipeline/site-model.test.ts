@@ -171,6 +171,17 @@ test('the answer never points away from the counts under it', () => {
   assert.deepEqual(faked.stand, { A: 0, B: 3 });
   assert.deepEqual(hear(d, 'haven', fresh('attack'), 'they faked a flash and went B').now.stand, { B: 4 }, 'a flash is not A');
 });
+test('the newest place wins, and both numbers in one sentence are heard', () => {
+  const d = read('map'), after = (...said: string[]) => said.reduce<Now>((n, s) => hear(d, 'haven', n, s).now, fresh('attack'));
+  const c = after('4 on A', 'they\'re all C, 4v5');
+  assert.deepEqual([c.stand.A, c.stand.C, c.us, c.them], [0, 5, 4, 5]);
+  assert.deepEqual(after('3 at A', 'all B now').stand, { A: 0, B: 5 });
+  assert.equal(after('viper wall up garage, 3 showing C').stand.C, 3);
+  const both = after('three at C, smoke on C');
+  assert.deepEqual([both.stand.C, both.near.C], [3, 1]);
+  const down = after('spike down C, we are 3 they are 4');
+  assert.deepEqual([down.us, down.them, down.plant], [3, 4, 'C']);
+});
 test('positions use their own weights, and count without a model', () => {
   const d = read('map'),
     told = putAt({ ...fresh('attack'), t: 15 }, 'B', 3),

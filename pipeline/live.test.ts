@@ -8,7 +8,7 @@ import { fresh, likely, nowLikely, tell, type Now } from '../src/live-logic.ts';
 import { findHabits, nice } from '../src/cards.ts';
 import { abilityKind } from '../src/ability-kinds.ts';
 import { siteIn } from '../src/sites.ts';
-import { joinDo, joinLead, jobsFor, JOB_WORDS, lastTime, NO_CALL, OURS, ourFive, pickCalls, seenSoFar, splitDo, splitLead, WE } from '../src/match-plan.ts';
+import { joinDo, joinLead, jobsFor, JOB_WORDS, LEAD_WORDS, lastTime, NO_CALL, OURS, ourFive, pickCalls, seenSoFar, splitDo, splitLead, WE } from '../src/match-plan.ts';
 import { mapOrder, practicePlan, scrims } from '../src/practice-plan.ts';
 import { castOf, script } from '../src/training.ts';
 import { didBetter, type Answer } from '../src/answers.ts';
@@ -262,7 +262,7 @@ test('every job says an action, and somebody trades each leader', () => {
       const [attack, defence, ...more] = j.text.split('\n');
       assert.ok(attack.startsWith('On attack') && defence.startsWith('On defence') && !more.length, j.text);
       for (const l of [attack, defence]) {
-        assert.ok(l.split(' ').length <= JOB_WORDS, l);
+        assert.ok(l.split(' ').length <= (/you lead/i.test(l) ? LEAD_WORDS : JOB_WORDS), l);
         assert.ok(l.includes(`, ${NO_CALL}: `) || /^On \w+, (lead )?call \d(?: \([^)]+\))?: \S+ /.test(l), l);
       }
     }
@@ -295,6 +295,17 @@ test('a call on attack names a site, two calls name two sites, and everybody has
     assert.ok(to.every((s) => s && sites.includes(s)));
     assert.equal(new Set(to).size, Math.min(to.length, sites.length), `${team} ${map}: ${to}`);
     for (const s of sites) assert.ok(jobs.some((j) => j.post === s), `${map} ${s} is empty`);
+  }
+});
+test('a player who leads two calls reads about both', () => {
+  for (const [team, map] of pairs) {
+    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five, {}, read('spike'));
+    for (const lead of five) {
+      const all = calls.map((c) => ({ ...c, detail: joinDo(joinLead(lead, splitLead(five, splitDo(c.detail)[0])[1]), splitDo(c.detail)[1]) })),
+        job = jobsFor(d, live, team, map, all, five).find((j) => j.player === lead.player)!.text;
+      const lines = all.flatMap((c, i) => (c.title.trim() && !/\(they attack\)|on attack$/.test(c.title) ? [i + 1] : []));
+      for (const n of lines) assert.match(job, new RegExp(`call ${n}\\b`, 'i'), `${team} ${map} ${lead.name}`);
+    }
   }
 });
 test('a coach who names players gives them that job, as written', () => {
