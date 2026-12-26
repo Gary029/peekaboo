@@ -4,17 +4,19 @@
 import * as THREE from 'three';
 import type { AbilityKind } from './ability-kinds.ts';
 
-/** Seconds an ability effect lasts at normal speed. */
+/** Seconds an ability effect lasts on screen. Long enough to notice it, find the player and read the name. */
 export const LIFE: Record<AbilityKind, number> = {
-  smoke: 2,
-  flash: 1.1,
-  wall: 1.9,
-  trap: 1.4,
-  scout: 1.8,
-  burn: 1.7,
-  other: 1.4
+  smoke: 3,
+  flash: 2,
+  wall: 2.8,
+  trap: 2.4,
+  scout: 2.6,
+  burn: 2.6,
+  other: 2.2
 };
-export const KNOCK = 1.4, WIPE = 2.6, PLANT = 0.8, FUSE = 5, BLAST = 2.6, AFTER = 1.2;
+/** How long the map keeps moving after somebody goes out while the clock stands still. */
+export const REST = 3;
+export const KNOCK = 2.2, WIPE = 2.6, PLANT = 0.8, FUSE = 5, BLAST = 2.6, AFTER = 1.2;
 export const STORY = PLANT + FUSE + BLAST + AFTER;
 
 const keep = <T, >(make: () => T) => {
@@ -226,12 +228,17 @@ export function abilityMark(kind: AbilityKind, team: string): THREE.Group {
   return g;
 }
 
-/** Stars that circle a player who just went out. */
-export function dizzy(age: number): THREE.Group {
-  const { g, add } = group(), s = 0.17 * pop(age, 0.25, 0.6);
+/** A player just went out: one ring in the team's colour runs outwards, dust rises, and stars circle above. */
+export function knockedOut(team: string, age: number): THREE.Group {
+  const { g, add } = group(), s = 0.26 * pop(age, 0.2, 0.7), wave = part(age, 0, 0.55), r = 0.5 + 1.5 * out(wave);
+  if (wave < 1) add('ring', paint(team, 0.7), 0, 0.12, 0, [r, r, 2.4 * (1 - wave)], FLAT);
+  for (let i = 0; i < 7; i++) {
+    const b = part(age, 0.06, 0.6), [x, z] = round(i, 7, 0.55 + 0.7 * out(b));
+    if (b > 0 && b < 1) add('puff', paint('#d9cff2', 0.12), x, 0.2 + 0.45 * b, z, 0.3 * out(b * 4) * (1 - b * b));
+  }
   for (let i = 0; i < 4; i++) {
     const [x, z] = round(i, 4, 0.6, age * 5);
-    add('star', paint('#ffd23f', 0.6), x, 1.15, z, s);
+    add('star', paint('#ffd23f', 0.6), x, 1.3, z, s);
   }
   return g;
 }

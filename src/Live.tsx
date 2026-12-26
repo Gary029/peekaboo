@@ -7,6 +7,7 @@ import { readable } from './callouts.ts';
 import type { MapData, UsualData } from './data.ts';
 import { hear } from './listen.ts';
 import { fresh, lettersFor, putAt, tell, type Now, type Told } from './live-logic.ts';
+import { Loading } from './Loading.tsx';
 import { Mascot } from './Mascot';
 import { ENOUGH_GOOD, script, TRIES } from './training.ts';
 import { Mic } from './Mic.tsx';
@@ -92,7 +93,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     guess?: string
   } | null>(null), [text, setText] = useState(''), [sound, setSound] = useState(true);
   const [where, setWhere] = useState<'here' | 'pack' | 'away'>('away'), [ears, setEars] = useState<'' | 'mic' | 'tab'>(
-    ''), [note, setNote] = useState(''), [ai, setAi] = useState(false), [thinking, setThinking] = useState(false);
+    ''), [note, setNote] = useState(''), [packing, setPacking] = useState(false), [ai, setAi] = useState(false), [thinking, setThinking] = useState(false);
   const stop = useRef<(() => void) | null>(null),
     latest = useRef(now),
     set = useRef(0),
@@ -232,7 +233,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     <p className="rule"><b>For watching only.</b> Use it on their other matches or on a recording. Riot's event rules do
       not allow devices like this in the match area, and players and coaches may not use a stream of their own match.
     </p>
-    <div className={`bubble${told.clear ? ' sure' : ''}`} aria-live="polite"><p>{thinking ? 'Thinking…' : told.say}</p>
+    <div className={`bubble${told.clear ? ' sure' : ''}`} aria-live="polite"><p>{thinking ? <Loading line text="Thinking…" /> : told.say}</p>
     </div>
     {heard && <p className="heard"><span>You: "{heard.said}"</span> {heard.got.length ? heard.got.map((h) =>
       <b key={h}>{h}</b>) : null}</p>}
@@ -270,14 +271,15 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
           if (!e.target.checked) hush();
         }} /> Boo speaks (use headphones)</label>}
     </div>
-    <p className="small" role="status">{note || (!canListen() ? 'This browser cannot listen, so type or tap.' : where
+    <p className="small" role="status">{packing ? <Loading pack text="Downloading the language pack…" /> : note || (!canListen() ? 'This browser cannot listen, so type or tap.' : where
     === 'here'
       ? 'Your voice stays on this device.'
       : 'Your browser may send the sound to its maker, such as Google or Apple, to turn it into words. Peekaboo does not keep it.')}
-      {where === 'pack' && !note && <>{' '}
+      {where === 'pack' && !note && !packing && <>{' '}
         <button type="button" className="link" onClick={() => {
-          setNote('Downloading the language pack…');
+          setPacking(true);
           void getPack().then((ok) => {
+            setPacking(false);
             setNote(ok ? '' : 'The pack could not be installed.');
             if (ok) setWhere('here');
           });
