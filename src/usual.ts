@@ -19,11 +19,14 @@ export const findUsual = (u: UsualData, id: string) => {
   return u[`${team}|${map}`]?.people.find((p) => usualId(team, map, p) === id);
 };
 
+/** "often" only when it is at least half of the rounds. A lower number can still be far above other teams. */
+export const howOften = (p: UsualPerson) => (p.n / p.rounds >= 0.5 ? 'often' : 'sometimes');
+
 export function usualTitle(d: MapData, p: UsualPerson): string {
   const who = d.players[p.player] ?? p.player;
-  return p.kind === 'first' ? `${who}: often takes the first fight on ${sideName(p.side)}` : p.kind === 'op'
-    ? `${who}: often holds the Operator on ${sideName(p.side)}`
-    : `${who}: often starts at ${p.what} on ${sideName(p.side)}`;
+  return p.kind === 'first' ? `${who}: ${howOften(p)} takes the first fight on ${sideName(p.side)}` : p.kind === 'op'
+    ? `${who}: ${howOften(p)} holds the Operator on ${sideName(p.side)}`
+    : `${who}: ${howOften(p)} starts at ${p.what} on ${sideName(p.side)}`;
 }
 
 export function usualProof(p: UsualPerson): string {

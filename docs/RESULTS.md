@@ -6,6 +6,7 @@ Each test learns from earlier matches and is checked on later ones. The numbers 
 | --- | --- |
 | Can we tell where a player will use an ability? | 7.9% lower error (log loss) than the league average, on 44,364 plays (printed only) |
 | Do ability habits come back? | 1,223 habits: 67% of rounds before, 57% in the next match, 30% for other teams |
+| Would the list have helped in the last match? | 19 habits listed the day before, in 24 pairs of opponent and map: 9 came back, 3 did not, and 7 could not be tested, because the player had under 5 such rounds in that match. A small test, shown in the app for each opponent |
 | Do players keep taking the first fight? | Barely. 207 habits: 47% of rounds before, 31% in the next match, 26% for others on the same agent |
 | Is Boo's small model better than counting? | Yes, on all four maps. In 349 later matches it named a site in 40% of moments and was right 79% of the time. Counting alone: 24% and 73%. Only rounds with a plant are in this test, and every ability and kill was known |
 | Does it help to tell Boo where they stand? | Yes. With only their biggest group told ("three at A"), Boo named a site in 54% of the same moments and was right 79% of the time; with all attackers told, 50% and 81%. Told five seconds late: 53% and 77%. Ten seconds late it helped no more than nothing, so Boo forgets positions after five seconds. Without the trained model, counting the group alone gives 45% and 76% |

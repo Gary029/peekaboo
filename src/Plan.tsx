@@ -326,7 +326,7 @@ export function PlanView({
                   'gun|') ? 'From Boo' : 'Write my own'}</option>
                 {theirs.length > 0 && <optgroup label="Clear habits">{theirs.map((x) => <option key={x.id}
                   value={x.id}>{label(x)}</option>)}</optgroup>}
-                {people.length > 0 && <optgroup label="What players often do">{people.map((x, k) => <option key={k}
+                {people.length > 0 && <optgroup label="What players do more than others">{people.map((x, k) => <option key={k}
                   value={`p${k}`}>{usualTitle(data, x)}</option>)}</optgroup>}
                 {soFar.length > 0 && <optgroup label="Seen so far, not proven">{soFar.map((x) => <option key={x.id}
                   value={x.id}>{label(x)}</option>)}</optgroup>}

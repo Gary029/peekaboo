@@ -12,7 +12,11 @@ Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1. It 
 
 In VALORANT, two teams of five play short rounds. One team attacks and tries to plant a bomb (the spike) at a place called a site; the other defends. Each player has abilities, such as smoke or a trap. A player who always uses the same one in the same place can be read.
 
-Elab0rate, who plays for a team named ":3", used the ability Shear from the place Mid Shops in **32 of 40** attacking rounds on the map Pearl. Players of other teams did that in 34% of rounds. The three scouts turn that into work:
+Elab0rate, who plays for a team named ":3", used the ability Shear from the place Mid Shops in **32 of 40** attacking rounds on the map Pearl. Players of other teams with the same agent did that in 53 of 155 rounds (34%).
+
+**Would we have seen it coming?** Yes. Before the match of 31 May it was 23 of 28 rounds. In that match it was 9 of 12. The app shows this test for each opponent's latest match, [misses included](docs/RESULTS.md).
+
+The three scouts turn the habit into work:
 
 | Scout | Job | With this habit |
 | --- | --- | --- |
@@ -22,7 +26,7 @@ Elab0rate, who plays for a team named ":3", used the ability Shear from the plac
 
 | | |
 | --- | --- |
-| ![The match plan with three calls](docs/one-page/screens/plan.jpg) | ![Boo answers "three at B"](docs/one-page/screens/live.jpg) |
+| ![The match plan with three calls](docs/images/plan.jpg) | ![Boo answers "three at B"](docs/images/live.jpg) |
 | ![The 3D map with one ability](docs/one-page/screens/map.jpg) | ![One player's own page](docs/one-page/screens/me.jpg) |
 
 The pictures are from our own copy. Two things need private files and look a little different in yours: Boo's odds come from its model (yours uses counts), and the map lists the rounds behind each number.
@@ -44,17 +48,31 @@ Open http://localhost:5173, choose **:3** and **Pearl**, and follow the example 
 2. **Practise it:** the match plan is already filled in. Change any word.
 3. **Talk to Boo:** type `three at A, 30 seconds in`. This copy has no trained model, so Boo answers from the counts.
 
+Pearl was not in the map pool in December 2026. For a map that was, choose **FlyQuest Red** and **Haven**.
+
 A message about port 8787 in the terminal is normal: the optional server is not running.
 
 ## For the judges
 
 | Criterion | Where to look |
 | --- | --- |
-| Technological Implementation | Junie built two of the four maps, seven tasks in all, and [reviewed other code six times](docs/reviews). A Claude agent in JetBrains Air built the first map view and the look-back. WebStorm is the project home. Claude Code wrote most of the other code. See the [task files](docs/tasks) and [six mistakes we caught](AI_SHOWCASE.md) |
+| Technological Implementation | How we used JetBrains tools, below, and [six mistakes we caught](AI_SHOWCASE.md) |
 | Design | One choice of opponent and map drives every screen. All 3D art is ours, made in code |
 | Potential Impact | Habits are tested on later matches, below |
 | Quality of the Idea | One habit goes from a number, to a plan, to a practice round against bots that copy the real opponent |
 | Presentation | The [one-page PDF](docs/one-page/Peekaboo-one-page.pdf). The video is on its way |
+
+### How we used JetBrains tools
+
+| Tool | What it did | Proof |
+| --- | --- | --- |
+| **Junie** | Seven coding tasks, such as the code for the maps Split and Pearl. Also six reviews, mostly of code by Claude Code | [Task files](docs/tasks), [reviews](docs/reviews) |
+| **JetBrains Air** | A Claude agent in Air built the first map view and the look-back test | [Task 1](docs/tasks/01-map-view.md), [task 9](docs/tasks/09-look-back.md) |
+| **WebStorm** | Run buttons, the list of agent sessions, and the formatter that laid out all the code | [.run](.run), [.idea](.idea) |
+
+Claude Code wrote most of the other code and checked what Junie and Air made. Junie checked Claude Code. The [build log](docs/BUILD_LOG.md) says who did what.
+
+![Five Junie tasks in WebStorm, with the cost of each](docs/images/junie-sessions.jpg)
 
 ## Does it hold up?
 
@@ -71,7 +89,7 @@ Everything learns from earlier matches and is tested on later ones. We used 857 
 | Which site will they plant on? (349 later matches) | Names a site | Right when it does |
 | --- | --- | --- |
 | Counting past rounds | 24% | 73% |
-| Boo's small AI model | **40%** | **79%** |
+| Boo's small model (logistic regression) | **40%** | **79%** |
 | Counting, also told where their biggest group stands | 45% | 76% |
 | The model, told the same | **54%** | **79%** |
 

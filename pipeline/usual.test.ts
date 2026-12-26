@@ -1,7 +1,7 @@
 import { countMixes } from '../src/agent-types.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { usualCard, usualId, findUsual, usualProof } from '../src/usual.ts';
+import { howOften, usualCard, usualId, findUsual, usualProof } from '../src/usual.ts';
 import type { MapData, UsualPerson } from '../src/data.ts';
 import { gapOf, usually, usualOf } from './usual.ts';
 import type { Kill, Round } from './types.ts';
@@ -110,4 +110,10 @@ test('a card points to its line, and fits the screen and the server', () => {
     assert.ok(c.title.length <= 80 && c.detail.length <= 300 && c.habit.length <= 200);
     assert.match(usualProof(p), /20 of 40 rounds \(50%\).*20%/);
   }
+});
+
+test('"often" needs at least half of the rounds', () => {
+  const person = (n: number, rounds: number) => ({ n, rounds }) as UsualPerson;
+  assert.equal(howOften(person(8, 16)), 'often');
+  assert.equal(howOften(person(5, 16)), 'sometimes');
 });

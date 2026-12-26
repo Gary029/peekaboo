@@ -10,7 +10,7 @@ Our answer: **one agent builds, another one checks, and a sample of the numbers 
 | --- | --- | --- |
 | **JetBrains Air** | The first map of ability and Operator positions, and "Would this have helped?", which puts a past match next to what Peekaboo would have said the day before. Both by a Claude agent working in Air from a written task | [Task 1](docs/tasks/01-map-view.md), [task 9](docs/tasks/09-look-back.md) |
 | **Junie** (JetBrains, command line) | Two of the four maps, Boo's unusual times and guns, Pe's team spending, what other teams did against a habit in Eka, the counts behind the spike screen, own rounds in every habit, and the patch and line-up filters on the map. After each task it recounted a sample of its numbers with separate code | [Task 2](docs/tasks/02-split-and-pearl.md), [task 3](docs/tasks/03-four-maps-on-screen.md), [task 4](docs/tasks/04-guns-timing-spending.md), [task 5](docs/tasks/05-what-worked-against-it.md), [task 6](docs/tasks/06-patch-and-line-up-filters.md), [task 7](docs/tasks/07-spike.md), [task 8](docs/tasks/08-own-rounds-everywhere.md) |
-| **WebStorm** | The project home: shared run buttons for the app, tests, build and data server, and one list of Junie's sessions with their cost | [.run](.run), [.idea](.idea) |
+| **WebStorm** | The project home: shared run buttons for the app, tests, build and data server, and one list of Junie's sessions with their cost. Its formatter laid out all 183 code files, and a comparison of the compiled code showed that only the layout changed | [.run](.run), [.idea](.idea) |
 | **Claude Code** | Most of the other code, the task files, and the review of what Air and Junie made | [Build log](docs/BUILD_LOG.md) |
 
 ## What made it work

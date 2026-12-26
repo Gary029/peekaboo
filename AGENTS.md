@@ -39,13 +39,13 @@ Tests for `src/` are in `pipeline/*.test.ts`, next to the tests for the scripts.
 **What Boo understands or answers, such as "three at A":**
 1. `src/listen.ts` turns the sentence into facts. 2. `src/site-model.ts` holds the odds and forgets positions after five seconds. 3. `tell` in `src/live-logic.ts` writes the answer. 4. Add cases: sentences and odds in `pipeline/site-model.test.ts`, answers in `pipeline/live.test.ts`. 5. Run `scripts/live-browser-check.py`.
 
-**Add a map** (needs the match data):
-1. Places in `pipeline/places.ts`. 2. The name in `MAPS` in `pipeline/map-counts.ts`. 3. If Riot rebuilt the map, also `mapVersion` there and the patch check in `src/own-rounds.ts`. 4. The map list in `scripts/four-maps-browser-check.py`. 5. Run `npm run add:data`: it makes the map's shape, sites, counts and Boo's model, in the right order. 6. Follow [the data skill](.junie/skills/add-match-data/SKILL.md) to check the result, and name the map in the README and `docs/RESULTS.md`. A new way of saying a site goes in `src/listen.ts`.
+**Add a map:** follow [docs/ADD_A_MAP.md](docs/ADD_A_MAP.md). It needs the match data.
 
 **Add a new agent or gun:** `src/agent-types.ts` and `src/ability-kinds.ts`, or `src/gun-kinds.ts`.
 
 ## Rules
 - Never commit GRID match data, or an extract, cache or database made from it. Extracts go to `PEEKABOO_DERIVED_DIR`, outside this repository. The trained model in `public/model/` is private too.
+- Keep lines under 120 characters where you can. The style is in `.editorconfig` and `.idea/codeStyles`, made for WebStorm: use its Reformat Code. In JSX, write a space before a tag as `{' '}`, or formatting removes it.
 - Never skip the git hooks with `--no-verify`.
 - Read match data from `STL_DATA_DIR`. Stream the `.zst` files; do not unpack them to disk.
 - Do not edit `public/results/` by hand. The scripts make it. New result files hold totals, scores, sample sizes and short round lists only. The rounds behind a count (`evidence.json`) stay private.

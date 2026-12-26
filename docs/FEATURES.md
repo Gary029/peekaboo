@@ -6,6 +6,7 @@ The short version is in the [README](../README.md). How the numbers are made is 
 
 - **Pe** (know it) shows what an opponent's players usually do: who takes the first fight, where they start, who holds the Operator
   and where they use abilities, next to what other teams do. It also shows how the team spends. The same screen shows what Cloud9 GC gives away.
+  *Would this have helped?* puts the opponent's latest match next to the habits Peekaboo would have listed the day before, misses included.
 - **Eka** (practise it) writes a match plan: what happened last time, at most three "if we see this, we do that" calls, and one job for each Cloud9 GC player. A practice plan says which map to start with, what to practise and when to play a scrim. The coach can change every word.
 - **Boo** (spot it) lists opponent rounds where a player broke their own pattern: a rare place, a rare time or a rare gun.
 

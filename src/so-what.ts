@@ -2,6 +2,7 @@
 import type { tryMany } from './round.ts';
 import { nice, type Habit } from './cards.ts';
 import type { MapData, UsualPerson, WatchRound } from './data.ts';
+import { howOften } from './usual.ts';
 import type { SpendingData } from '../pipeline/spending.ts';
 
 export type Answer = { coach: string; player?: string };
@@ -30,12 +31,12 @@ export function peAnswer(d: MapData, ours: boolean, habits: Habit[], people: Usu
     first: `${who(
       d,
       p.player
-    )} often takes the first fight on ${sideName(p.side)}. Never meet them alone.`,
+    )} ${howOften(p)} takes the first fight on ${sideName(p.side)}. Never meet them alone.`,
     op: `${who(
       d,
       p.player
-    )} often has the Operator on ${sideName(p.side)}. Ask where they are before you cross a long view.`,
-    stand: `${who(d, p.player)} often starts at ${p.what} on ${sideName(p.side)}. Agree who checks it.`
+    )} ${howOften(p)} has the Operator on ${sideName(p.side)}. Ask where they are before you cross a long view.`,
+    stand: `${who(d, p.player)} ${howOften(p)} starts at ${p.what} on ${sideName(p.side)}. Agree who checks it.`
   }[p.kind];
   return {
     coach: h ? `Plan around one thing first: ${who(
