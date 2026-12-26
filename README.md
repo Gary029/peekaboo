@@ -14,7 +14,7 @@ In VALORANT, two teams of five play short rounds. One team attacks and tries to 
 
 Elab0rate, who plays for a team named ":3", used the ability Shear from the place Mid Shops in **32 of 40** attacking rounds on the map Pearl. Players of other teams with the same agent did that in 53 of 155 rounds (34%).
 
-**Would we have seen it coming?** Yes. Before the match of 31 May it was 23 of 28 rounds. In that match it was 9 of 12. The app shows this test for each opponent's latest match, [misses included](docs/RESULTS.md).
+**Would we have seen it coming?** This one, yes: 23 of 28 rounds before the match of 31 May, and 9 of 12 in it. Not always: the same player's Razorvine at B Link fell from 17 of 30 to 2 of 8. For FlyQuest Red on Haven, 4 of 5 listed habits came back in their latest match. The app shows this for each opponent, and [the results page](docs/RESULTS.md) has the total.
 
 The three scouts turn the habit into work:
 
@@ -48,7 +48,7 @@ Open http://localhost:5173, choose **:3** and **Pearl**, and follow the example 
 2. **Practise it:** the match plan is already filled in. Change any word.
 3. **Talk to Boo:** type `three at A, 30 seconds in`. This copy has no trained model, so Boo answers from the counts.
 
-Pearl was not in the map pool in December 2026. For a map that was, choose **FlyQuest Red** and **Haven**.
+Pearl was not in the map pool in December 2026. Haven was: the app opens on **FlyQuest Red** and **Haven**.
 
 A message about port 8787 in the terminal is normal: the optional server is not running.
 
