@@ -2,7 +2,7 @@
 
 ![Peekaboo, with its three scouts: Pe knows it, Eka practises it, Boo spots it](docs/images/hero.jpg)
 
-**Peekaboo is a VALORANT scouting app for Cloud9 GC. It finds what an opponent usually does and turns it into a match plan the team can practise.**
+**Peekaboo is a scouting app for Cloud9 GC, Cloud9's team in the VALORANT Game Changers league. It finds what an opponent usually does and turns it into a match plan the team can practise.**
 
 [![checks](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml/badge.svg)](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml)
 Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1. It works on your computer today; an online version is coming.
@@ -10,18 +10,22 @@ Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1. It 
 
 ## The idea in one example
 
-One :3 player used the same ability from the same place in **32 of 40** attacking rounds on Pearl. Other teams did that in 34% of rounds. The three scouts turn that into work:
+In VALORANT, two teams of five play short rounds. One team attacks and tries to plant a bomb (the spike) at a place called a site; the other defends. Each player has abilities, such as smoke or a trap. A player who always uses the same one in the same place can be read.
+
+Elab0rate, who plays for a team named ":3", used the ability Shear from the place Mid Shops in **32 of 40** attacking rounds on the map Pearl. Players of other teams did that in 34% of rounds. The three scouts turn that into work:
 
 | Scout | Job | With this habit |
 | --- | --- | --- |
 | **Pe** | Know it | Finds the habit and compares it with other teams |
 | **Eka** | Practise it | Makes it Call 1 of the match plan: "if we see this, we do that", with a job for each player |
-| **Boo** | Spot it | Listens in training ("three at A, 30 seconds in") and says what usually came next. Also lists the rounds where a player broke the pattern |
+| **Boo** | Spot it | Listens in training, or while you watch their other matches ("three at A, 30 seconds in"), and says what usually came next. Also lists the rounds where a player broke the pattern |
 
 | | |
 | --- | --- |
 | ![The match plan with three calls](docs/one-page/screens/plan.jpg) | ![Boo answers "three at B"](docs/one-page/screens/live.jpg) |
 | ![The 3D map with one ability](docs/one-page/screens/map.jpg) | ![One player's own page](docs/one-page/screens/me.jpg) |
+
+The pictures are from our own copy. Two things need private files and look a little different in yours: Boo's odds come from its model (yours uses counts), and the map lists the rounds behind each number.
 
 There is more: a practice round with bots, playstyles, pistol rounds, retakes, and loading your own scrim notes. See [all features](docs/FEATURES.md).
 
@@ -36,37 +40,42 @@ npm run dev
 
 Open http://localhost:5173, choose **:3** and **Pearl**, and follow the example above:
 
-1. **Know it:** the habit is in the list. Press it to see the count behind it.
+1. **Know it:** find "Elab0rate: Shear from Mid Shops" and press **See it on the map**.
 2. **Practise it:** the match plan is already filled in. Change any word.
-3. **Spot it:** open the live match and type `three at A, 30 seconds in`.
+3. **Talk to Boo:** type `three at A, 30 seconds in`. This copy has no trained model, so Boo answers from the counts.
+
+A message about port 8787 in the terminal is normal: the optional server is not running.
 
 ## For the judges
 
 | Criterion | Where to look |
 | --- | --- |
-| Technological Implementation | Junie, JetBrains Air and WebStorm each did a real job, with [task files](docs/tasks), [code reviews by Junie](docs/reviews) and [six mistakes we caught](AI_SHOWCASE.md) |
+| Technological Implementation | Junie built two of the four maps, seven tasks in all, and [reviewed other code six times](docs/reviews). A Claude agent in JetBrains Air built the first map view and the look-back. WebStorm is the project home. Claude Code wrote most of the other code. See the [task files](docs/tasks) and [six mistakes we caught](AI_SHOWCASE.md) |
 | Design | One choice of opponent and map drives every screen. All 3D art is ours, made in code |
 | Potential Impact | Habits are tested on later matches, below |
-| Quality of the Idea | The usual, the practice and the surprise in one place, and bots built from the real opponent |
+| Quality of the Idea | One habit goes from a number, to a plan, to a practice round against bots that copy the real opponent |
 | Presentation | The [one-page PDF](docs/one-page/Peekaboo-one-page.pdf). The video is on its way |
 
 ## Does it hold up?
 
-Everything learns from earlier matches and is tested on later ones. The match files cover 857 official matches.
+Everything learns from earlier matches and is tested on later ones. We used 857 official matches. The files are licensed, so this repository has only the counts made from them.
+
+**Before** is how often the player did it in earlier matches. **Next match** is how often they did it again. **Other teams** is how often others do the same: a habit is only useful when it stays above that.
 
 | Question | Before | Next match | Other teams |
 | --- | --- | --- | --- |
 | Do ability habits come back? (1,223 habits) | 67% of rounds | **57%** | 30% |
 | Does the same player hold the Operator? (530) | 32% | **22%** | 4% |
-| Do players keep taking the first fight? (207) | 47% | **31%** | 26%, so barely |
+| Do players keep taking the first fight? (207) | 47% | **31%** | 26%. Barely a habit |
 
 | Which site will they plant on? (349 later matches) | Names a site | Right when it does |
 | --- | --- | --- |
-| Counting only | 24% | 73% |
-| Boo's small AI model | 40% | 79% |
-| The model, told where their biggest group stands | **54%** | **79%** |
+| Counting past rounds | 24% | 73% |
+| Boo's small AI model | **40%** | **79%** |
+| Counting, also told where their biggest group stands | 45% | 76% |
+| The model, told the same | **54%** | **79%** |
 
-The site test has only rounds with a plant, and every ability and kill was known. **What we cannot say:** that this wins rounds, or that a coach likes it. No Cloud9 coach has tried it yet. Riot's event rules do not allow Boo in official matches; it is for training and for watching. [All results, including the weak ones](docs/RESULTS.md).
+Boo stays quiet when it is not sure, so "names a site" is how often it gives an answer. This test has only rounds with a plant, and every ability and kill was known. **What we cannot say:** that this wins rounds, or that a coach likes it. No Cloud9 coach has tried it yet. Riot's event rules do not allow Boo in official matches; it is for training and for watching. [All results, including the weak ones](docs/RESULTS.md).
 
 ## How it is built
 

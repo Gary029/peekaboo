@@ -2,7 +2,7 @@
 
 Peekaboo is a VALORANT scouting app for Cloud9 GC. Gary chose the idea, the features and the look. AI agents wrote the code. A coach may act on these numbers, so the main question was not "can AI write this?" but "how do we know it is right?"
 
-Our answer: **one agent builds, another one checks, and the numbers are counted again with separate code.**
+Our answer: **one agent builds, another one checks, and a sample of the numbers is counted again with separate code.**
 
 ## Who did what
 
@@ -21,7 +21,7 @@ Our answer: **one agent builds, another one checks, and the numbers are counted 
 
 **3. Junie can ask the app.** Peekaboo has a small MCP server. [Junie's settings](.junie/mcp/mcp.json) connect to it, so in task 3 Junie compared its own round counts with the ones the app gives. They matched.
 
-**4. Every number is counted twice.** The [recount skill](.junie/skills/recount/SKILL.md) asks for a throwaway script that shares no code with the app, because a shared mistake would hide.
+**4. Numbers are counted again.** After a task, a sample of its numbers is counted a second time. The [recount skill](.junie/skills/recount/SKILL.md) asks for a throwaway script that shares no code with the app, because a shared mistake would hide.
 
 **5. Junie reviews Claude too.** A read-only [Junie agent](.junie/agents/data-reviewer.md) read code that Claude Code wrote and could not change it. The findings and our answers are in [docs/reviews](docs/reviews).
 
@@ -32,7 +32,7 @@ Our answer: **one agent builds, another one checks, and the numbers are counted 
 - **The map missed almost a third of ability uses.** The map made in Air counted only the first use in each round, but 31% of uses were spread over several squares. The review found it, and all 17,165 square counts then matched a separate recount.
 - **A tidy change that would have moved old numbers.** Junie left old Pearl rounds out of everything, as asked. That also took them out of a general table of win chances that Lotus and Haven use. The review put them back, and every Lotus and Haven result stayed the same.
 - **A button that opened the wrong map.** "Open the map" always showed the same team. Junie fixed it, and the review then found two cases it had missed.
-- **A pause that looked like a surprise.** Boo said a player used a smoke "194 seconds before the round". The match was paused. Uses before the round starts are no longer shown, and the next task file warned Junie to look for values that cannot be real play.
+- **A pause that looked like a surprise.** Boo said a player used a smoke "194 seconds before the round". The match was paused. Boo no longer lists uses from before the round starts, and the next task file warned Junie to look for values that cannot be real play.
 
 It worked the other way too. One of our tests makes commits with the hooks turned off, in a throwaway folder, and our rules forbid that. Junie noticed, ran the other tests and said so. In its last task a helper agent did run that test, and Junie reported that as well.
 
