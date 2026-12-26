@@ -26,6 +26,7 @@ Playwright's own Chromium freezes on the browser's speech feature. Switch `Speec
 | Pe: habits | `src/Pe.tsx`, `src/usual.ts`, `src/cards.ts` (the rule for a habit) |
 | Eka: match plan and practice plan | `src/Plan.tsx`, `src/MatchPlan.tsx`, `src/match-plan.ts`, `src/practice-plan.ts` |
 | Boo: unusual rounds | `src/Boo.tsx`, `pipeline/watch.ts`, `pipeline/surprises.ts` |
+| Boo: what the voice says | `src/spoken.ts`, `src/voice.ts`, `pipeline/voice-lines.ts`. After new words, counts or places run `npm run voice` (a test lists what is missing) |
 | Boo: voice and odds | `src/Live.tsx`, `src/listen.ts`, `src/live-logic.ts`, `src/site-model.ts` |
 | Training and one player's page | `src/training.ts`, `src/player-side.ts`, `src/my-page.ts` |
 | Map and 3D | `src/MapView.tsx`, `src/Map3D.tsx`, `src/map-effects.ts`, `src/toys.ts`, `src/mochi.js` |

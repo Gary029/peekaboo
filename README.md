@@ -14,7 +14,7 @@ In VALORANT, two teams of five play short rounds. One team attacks and tries to 
 
 Elab0rate, who plays for a team named ":3", used the ability Shear from the place Mid Shops in **32 of 40** attacking rounds on the map Pearl. Players of other teams with the same agent did that in 53 of 155 rounds (34%).
 
-**Would we have seen it coming?** This one, yes: 23 of 28 rounds before the match of 31 May, and 9 of 12 in it. Not always: the same player's Razorvine at B Link fell from 17 of 30 to 2 of 8. For FlyQuest Red on Haven, 4 of 5 listed habits came back in their latest match. The app shows this for each opponent, and [the results page](docs/RESULTS.md) has the total.
+**Would we have seen it coming?** This one, yes: 23 of 28 rounds before the match of 31 May, and 9 of 12 in it. Not always: the same player's Razorvine at B Link fell from 17 of 30 to fewer than 5 of 8. For FlyQuest Red on Haven, 4 of 5 listed habits came back in their latest match. The app shows this for each opponent, and [the results page](docs/RESULTS.md) has the total.
 
 The three scouts turn the habit into work:
 
@@ -123,4 +123,4 @@ Check it yourself: `npm test`, then `npm run build`. Working on the code, or an 
 
 ## Licence and credits
 
-The code is under the [MIT licence](LICENSE). It does not cover the match data, which is provided by GRID, is licensed, and is [not in this repository](docs/DATA.md). Place names come from [valorant-api.com](https://valorant-api.com). No VALORANT pictures or models are used. This project is not endorsed by Riot Games.
+The code is under the [MIT licence](LICENSE). It does not cover the match data, which is provided by GRID, is licensed, and is [not in this repository](docs/DATA.md). Place names come from [valorant-api.com](https://valorant-api.com). No VALORANT pictures or models are used. Boo's voice was recorded with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), an open voice model (Apache-2.0). This project is not endorsed by Riot Games.

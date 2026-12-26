@@ -4,7 +4,7 @@ import sys
 from playwright.sync_api import sync_playwright
 
 width, shots = int(sys.argv[1]) if len(sys.argv) > 1 else 1280, sys.argv[2] if len(sys.argv) > 2 else None
-FAKE = '''window.spoken = []; window.SpeechRecognition = class { static async available() { return window.pack ?? 'available'; } processLocally = false; start(t) { window.rec = this; window.local = this.processLocally; } stop() { this.onend?.(); } };
+FAKE = '''window.AudioContext = undefined; window.spoken = []; window.SpeechRecognition = class { static async available() { return window.pack ?? 'available'; } processLocally = false; start(t) { window.rec = this; window.local = this.processLocally; } stop() { this.onend?.(); } };
 SpeechRecognition.prototype.processLocally = false;
 window.hearing = (s) => rec.onresult({resultIndex: 0, results: [Object.assign([{transcript: s}], {isFinal: true})]});
 Object.defineProperty(window, 'speechSynthesis', {value: {speak: u => spoken.push(u.text), cancel() {}, getVoices: () => [], pending: false}});'''

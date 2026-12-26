@@ -5,6 +5,7 @@ import type { MapData } from './data.ts';
 import { hear } from './listen.ts';
 import { fresh, moveText } from './live-logic.ts';
 import { splitDo, type Job } from './match-plan.ts';
+import { spoken } from './spoken.ts';
 
 /** What Eka's match plan says right now, with the coach's own words. */
 export type Orders = {
@@ -81,6 +82,6 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string):
 /** True when the microphone probably heard Boo: nearly all words are in what Boo just said. */
 export function isEcho(said: string, boo: string): boolean {
   const w = plain(said).trim().split(' '),
-    b = new Set(plain(boo).trim().split(' '));
+    b = new Set(plain(`${boo} ${spoken(boo).join(' ')}`).trim().split(' ')); // the voice uses shorter words than the page
   return w.length >= 4 && w.filter((x) => b.has(x)).length / w.length >= 0.8;
 }

@@ -42,6 +42,7 @@
     "check:pistol": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/pistol-check.ts",
     "export:live": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-live.ts",
     "check:live": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/live-check.ts",
+    "voice": "python scripts/make-voice.py",
     "train:site": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-site-model.ts",
     "check:site": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/site-model-check.ts",
     "check:gear": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/gear-check.ts",
