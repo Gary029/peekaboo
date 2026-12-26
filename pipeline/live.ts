@@ -1,6 +1,7 @@
 // The counts behind the match plan and the live helper: which site follows early signs, who wins with how many alive, past meetings,
 // and what each opponent does with timing. Pure functions. Only counts are published.
 import { cellOf, turn } from './map-counts.ts';
+import { hideFew } from '../src/last-match.ts';
 import { ASKED } from '../src/live-logic.ts';
 import { siteOf, type PistolInput, type PistolMap } from './pistol.ts';
 import type { Round } from './types.ts';
@@ -152,7 +153,7 @@ export function meetings(rounds: Round[], us: string, them: string): Meeting[] {
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** What a player uses, where and when. `t`: middle half of the times, in seconds. `vs`: the same against us. */
+/** What a player uses, where and when. `t`: middle half of the times, in seconds. `vs`: the same against us, null for 1 to 4 because that is one or two matches. */
 export type Move = {
   player: string;
   agent: string;
@@ -161,7 +162,7 @@ export type Move = {
   n: number;
   rounds: number;
   t: [number, number, number];
-  vs: [n: number, rounds: number]
+  vs: [n: number | null, rounds: number]
 };
 export const MOVE_ROUNDS = 8, MOVE_SHARE = 0.25;
 
@@ -211,7 +212,7 @@ export function movesOf(
         n: t.length,
         rounds: all,
         t: [q(0.25), q(0.5), q(0.75)] as [number, number, number],
-        vs: [u.vs, vs] as [number, number]
+        vs: [hideFew(u.vs), vs] as [number | null, number]
       }
     ];
   }).sort((a, b) => b.n / b.rounds - a.n / a.rounds);

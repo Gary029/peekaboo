@@ -171,8 +171,11 @@ function Game({
     setView(v);
     try { localStorage.setItem('peekaboo.view', v); } catch { /* only this visit */ }
   };
+  // The big mascots are the welcome. Once somebody has chosen a screen, they make room for it.
+  const [chose, setChose] = useState(() => location.hash.length > 1);
   const go = (to: Screen) => {
     setScreen(to);
+    setChose(true);
     history.replaceState(null, '', `${location.pathname}${location.search}#${to}`);
     const kind = SCOUTS.find((s) => s.to === to)?.kind;
     if (kind) setCheer((c) => ({ ...c, [kind]: c[kind] + 1 }));
@@ -235,7 +238,7 @@ function Game({
       the bots. The other screens use the match files only.</label>}
     {mine.error && <p className="small pool" role="alert">Your saved rounds are not counted. {mine.error} Load the file
       again under "Add your matches".</p>}
-    <nav className="roster" aria-label="Choose a scout">
+    <nav className={`roster${chose ? ' small' : ''}`} aria-label="Choose a scout">
       {SCOUTS.map((s) => (
         <button key={s.kind}
           type="button"
@@ -336,6 +339,7 @@ function Game({
         check={check}
         answers={answers}
         answersCheck={answersCheck}
+        lookBack={lookBack}
         match={match}
         onMatch={choose}
         add={add}
@@ -405,10 +409,11 @@ function App() {
     usual: UsualData;
     spending: SpendingData;
     surprises: SurprisesData;
-    live: LiveData
+    live: LiveData;
+    lookBack: LookBackFile | null
   } | null>(null), [liveCheck, setLiveCheck] = useState<LiveCheck | null>(null), [check, setCheck] = useState<Check | null>(
     null), [usualCheck, setUsualCheck] = useState<UsualCheck | null>(null), [gearCheck, setGearCheck] = useState<GearCheck | null>(
-    null), [lookBack, setLookBack] = useState<LookBackFile | null>(null), [error, setError] = useState('');
+    null), [error, setError] = useState('');
   const [answers, setAnswers] = useState<AnswersData | null>(null), [answersCheck, setAnswersCheck] = useState<AnswersCheck | null>(
     null);
   const [model, setModel] = useState<SiteModel | null>(null), [modelCheck, setModelCheck] = useState<ModelCheck | null>(
@@ -435,20 +440,21 @@ function App() {
       get('usual'),
       get('spending'),
       get('surprises'),
-      get('live')
-    ]).then(([data, watch, usual, spending, surprises, live]) => setResults({
+      get('live'),
+      get('look-back').catch(() => null)
+    ]).then(([data, watch, usual, spending, surprises, live, lookBack]) => setResults({
       data,
       watch,
       usual,
       spending,
       surprises,
-      live
+      live,
+      lookBack
     }), (e) => setError(String(e.message ?? e)));
     get('habit-check').then(setCheck, () => {});
     get('usual-check').then(setUsualCheck, () => {});
     get('gear-check').then(setGearCheck, () => {});
     get('answers').then(setAnswers, () => {});
-    get('look-back').then(setLookBack, () => {});
     get('answers-check').then(setAnswersCheck, () => {});
   }, []);
   return (
@@ -467,8 +473,7 @@ function App() {
           check={check}
           usualCheck={usualCheck}
           answers={answers}
-          answersCheck={answersCheck}
-          lookBack={lookBack} />
+          answersCheck={answersCheck} />
         : <p className="wait">{error
           ? `The results could not be loaded (${error}). On your own computer, run npm run export:map, export:watch and export:usual first.`
           : 'Loading results…'}</p>}

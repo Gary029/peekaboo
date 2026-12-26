@@ -6,15 +6,16 @@ The short version is in the [README](../README.md). How the numbers are made is 
 
 - **Pe** (know it) shows what an opponent's players usually do: who takes the first fight, where they start, who holds the Operator
   and where they use abilities, next to what other teams do. It also shows how the team spends. The same screen shows what Cloud9 GC gives away.
+  Each habit also shows the player's last match, so an old habit is easy to spot.
   *Would this have helped?* puts the opponent's latest match next to the habits Peekaboo would have listed the day before, misses included.
-- **Eka** (practise it) writes a match plan: what happened last time, at most three "if we see this, we do that" calls, and one job for each Cloud9 GC player. A practice plan says which map to start with, what to practise and when to play a scrim. The coach can change every word.
+- **Eka** (practise it) writes a match plan: what happened last time, at most three "if we see this, we do that" calls, and one job for each Cloud9 GC player. A practice plan says which map to start with, what to practise and when to play a scrim. The coach can change every word and who leads each call.
 - **Boo** (spot it) lists opponent rounds where a player broke their own pattern: a rare place, a rare time or a rare gun.
 
 ## The other tools
 
 A map view, in 2D or 3D with measured ground height, shows where abilities and the Operator are used. Filter it by side, player, agent, ability, patch or the exact five agents.
 
-**Talk to Boo:** say what you see ("two abilities near A, 30 seconds in") and Boo answers aloud with what usually followed in past rounds, or says that it is still open. *Live match* mode is for watching the opponent's other matches or a recording. Riot's event rules do not allow devices like this in the match area. *Training* mode reads a script of the opponent's round to the teammates who copy them, ten tries, with each ability about as often as in real rounds. Our own players have their side too: they choose their name, hear their job from the match plan, ask questions ("what if I see the Alarmbot?") and say after each try if they did it. 
+**Talk to Boo:** say what you see ("two abilities near A, 30 seconds in") and Boo answers aloud with what usually followed in past rounds, or says that it is still open. *Watch a match* mode is for watching the opponent's other matches or a recording. Riot's event rules do not allow devices like this in the match area. *Training* mode reads a script of the opponent's round to the teammates who copy them, ten tries, with each ability about as often as in real rounds. Our own players have their side too: they choose their name, hear their job from the match plan, ask questions ("what if I see the Alarmbot?") and say after each try if they did it. 
 
 **How Boo works out the odds:** they come from a small machine-learning model (logistic regression, 14 KB, in the browser). Boo says which signs it leaned on and shows the plain counts beside it. The data licence keeps the trained file out of this repository: `npm run train:site` makes it from the match data, and without it Boo uses the counts.
 

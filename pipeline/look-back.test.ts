@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lineupBefore, latestGame, lookBack } from './look-back.ts';
+import { geometry, lineupBefore, latestGame, lookBack, newest } from './look-back.ts';
+import { few, lastLine } from '../src/last-match.ts';
 import { verdict } from '../src/look-back-logic.ts';
 import type { Cast, Round } from './types.ts';
 
@@ -55,7 +56,7 @@ const history = (): Round[] => [
   ...['B', 'C', 'D'].flatMap((t, i) => game(`${t}-1`, `2030-01-0${2 + i}`, t, `${t.toLowerCase()}1`, 12, 1)),
 ];
 const run = (rounds: Round[]) => lookBack(rounds, rounds, 'A', 'testmap', PLACES, NAMES, PLAYERS, ['trapwire']);
-const said = (rounds: Round[]) => run(rounds)?.habits.map(({ after: _, ...h }) => h);
+const said = (rounds: Round[]) => run(rounds)?.habits.map(({ after: _, word: __, ...h }) => h);
 
 test('the latest match is looked back on, and the habit found before it uses the app rule', () => {
   const rounds = [...history(), ...game('a-3', '2030-02-01', 'A', 'a1', 12, 3)];
@@ -72,9 +73,10 @@ test('the latest match is looked back on, and the habit found before it uses the
     before: { uses: 20, rounds: 24, matches: 2, seen: 2 },
     others: +(3 / 36).toFixed(3),
     othersRounds: 36,
-    after: { uses: 3, rounds: 12 }
-  });
-  assert.equal(verdict(e.habits[0]), 'Did not', '25% is above other teams, but far below the 83% before');
+    after: { uses: null, rounds: 12 },
+    word: 'Did not'
+  }, 'three uses in one match are hidden, and the word is kept: 25% is above other teams, but far below the 83% before');
+  assert.equal(few(e.habits[0].after!.uses), '1 to 4');
 });
 
 test('"came back" means closer to the player before than to other teams', () => {
@@ -107,7 +109,7 @@ test('a match that runs past midnight never counts its own first rounds as "befo
   const e = run([...history(), ...late])!;
   assert.equal(e.date, '2030-02-01');
   assert.deepEqual(e.habits[0].before, { uses: 20, rounds: 24, matches: 2, seen: 2 });
-  assert.deepEqual(e.habits[0].after, { uses: 3, rounds: 12 });
+  assert.deepEqual(e.habits[0].after, { uses: null, rounds: 12 });
 });
 
 test('a later match by other teams cannot change what was said before', () => {
@@ -141,12 +143,24 @@ test('the same player on an older team is not one of the "other teams"', () => {
 test('after is null when the player did not play that agent on that side, and "not tested" under five rounds', () => {
   const missing = run([...history(), ...game('a-3', '2030-02-01', 'A', 'a9', 12, 0)])!;
   assert.equal(missing.habits[0].after, null);
-  assert.equal(verdict(missing.habits[0]), 'Not tested');
+  assert.equal(missing.habits[0].word, 'Not tested');
   const short = run([...history(), ...game('a-3', '2030-02-01', 'A', 'a1', 4, 4)])!;
-  assert.deepEqual(short.habits[0].after, { uses: 4, rounds: 4 });
-  assert.equal(verdict(short.habits[0]), 'Not tested');
+  assert.deepEqual(short.habits[0].after, { uses: null, rounds: 4 });
+  assert.equal(short.habits[0].word, 'Not tested');
   const miss = run([...history(), ...game('a-3', '2030-02-01', 'A', 'a1', 12, 0)])!;
-  assert.equal(verdict(miss.habits[0]), 'Did not');
+  assert.equal(miss.habits[0].word, 'Did not');
+});
+
+test("today's habit shows the latest match with five rounds, and says when it was missing", () => {
+  const h = {
+    id: '', team: 'A', map: 'testmap', side: 'defend', player: 'a1', agent: 'cy', ability: 'trapwire', place: 0,
+    n: 20, games: 2, rounds: 24, played: 2, usual: 0.08, others: 36, gap: 0.7
+  };
+  const all = [...history(), ...game('a-3', '2030-02-01', 'A', 'a1', 12, 0), ...game('a-4', '2030-03-01', 'A', 'a1', 3, 3)],
+    l = newest(all, geometry(all, PLACES), h)!;
+  assert.deepEqual(l, { date: '2030-02-01', n: 0, rounds: 12, back: false });
+  assert.match(lastLine(l), /1 Feb 2030\): 0 of 12 rounds\. They may have stopped/);
+  assert.equal(newest(all, geometry(all, PLACES), { ...h, player: 'nobody' }), null);
 });
 
 test('the line-up is the one of the last match before the day, not the match itself', () => {

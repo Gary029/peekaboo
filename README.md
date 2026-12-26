@@ -76,7 +76,7 @@ Claude Code wrote most of the other code and checked what Junie and Air made. Ju
 
 ## Does it hold up?
 
-Everything learns from earlier matches and is tested on later ones. We used 857 official matches. The files are licensed, so this repository has only the counts made from them.
+Everything learns from earlier matches and is tested on later ones. We used 857 official matches. The files are licensed and are not in this repository. It has counts made from them, and short lists of rounds to watch.
 
 **Before** is how often the player did it in earlier matches. **Next match** is how often they did it again. **Other teams** is how often others do the same: a habit is only useful when it stays above that.
 
@@ -93,7 +93,7 @@ Everything learns from earlier matches and is tested on later ones. We used 857 
 | Counting, also told where their biggest group stands | 45% | 76% |
 | The model, told the same | **54%** | **79%** |
 
-**How the match data is protected:** the licence allows total results, but no match data. So the practice bots' files hide every number under 5: a small number in one match can point to a single round. You can still choose which matches the bots learn from. The gaps are filled with what players of that agent usually do, so the bots are a little less exact. [The rule, the cost and the other files](docs/DATA.md#what-we-hide-in-the-bot-files). The organisers have not reviewed this.
+**How the match data is protected:** the licence allows total results, but no match data. So the practice bots' files hide every number under 5: a small number in one match can point to a single round. The same goes for a habit in a player's last match. Boo's lists do name single rounds, with the date and the opponent so people can find them, but nothing about how the round went on except who won it. You can still choose which matches the bots learn from. The gaps are filled with what players of that agent usually do, so the bots are a little less exact. [The rule, the cost and the other files](docs/DATA.md#what-we-hide-in-the-bot-files). The organisers have not reviewed this.
 
 Boo stays quiet when it is not sure, so "names a site" is how often it gives an answer. This test has only rounds with a plant, and every ability and kill was known. **What we cannot say:** that this wins rounds, or that a coach likes it. No Cloud9 coach has tried it yet. Riot's event rules do not allow Boo in official matches; it is for training and for watching. [All results, including the weak ones](docs/RESULTS.md).
 

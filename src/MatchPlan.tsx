@@ -1,7 +1,7 @@
 // Part of Eka: our last games, the calls and the jobs.
 import type { ReactNode } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
-import { splitDo, joinDo, type Job, type Last } from './match-plan.ts';
+import { joinDo, joinLead, splitDo, splitLead, WE, type Job, type Last, type Ours } from './match-plan.ts';
 import { moveText } from './live-logic.ts';
 import type { Card } from './cards.ts';
 import type { MapData } from './data.ts';
@@ -43,8 +43,9 @@ export function LastTime({ data, last, map, name, rounds }: {
 }
 
 /** One call: what we see, what we do, and what if it does not come. */
-export function Call({ n, card, proof, more, pick, onChange, children }: {
+export function Call({ n, card, five, proof, more, pick, onChange, children }: {
   n: number;
+  five: Ours[];
   card: Card;
   proof: string;
   more: string;
@@ -52,7 +53,7 @@ export function Call({ n, card, proof, more, pick, onChange, children }: {
   onChange: (c: Partial<Card>) => void;
   children?: ReactNode
 }) {
-  const [we, no] = splitDo(card.detail);
+  const [all, no] = splitDo(card.detail), [lead, we] = splitLead(five, all);
   return <fieldset className="card stop">
     <legend>Call {n}</legend>
     {pick}
@@ -61,14 +62,20 @@ export function Call({ n, card, proof, more, pick, onChange, children }: {
       maxLength={80}
       onChange={(e) => onChange({ title: e.target.value.replace(/\n/g, ' ') })} /></label>
     {proof && <p className="proofline">{proof}{more && <span> {more}</span>}</p>}
+    <label>Who leads<select value={lead?.player ?? ''}
+      onChange={(e) => onChange({
+        detail: joinDo(joinLead(five.find((p) => p.player === e.target.value), we), no)
+      })}>
+      <option value="">Nobody yet</option>
+      {five.map((p) => <option key={p.player} value={p.player}>{p.name}</option>)}</select></label>
     <label>We do<textarea rows={4}
       value={we}
-      maxLength={280}
-      onChange={(e) => onChange({ detail: joinDo(e.target.value, no) })} /></label>
+      maxLength={WE}
+      onChange={(e) => onChange({ detail: joinDo(joinLead(lead, e.target.value), no) })} /></label>
     <label>If it does not come<textarea rows={2}
       value={no}
       maxLength={120}
-      onChange={(e) => onChange({ detail: joinDo(we, e.target.value) })} /></label>
+      onChange={(e) => onChange({ detail: joinDo(all, e.target.value) })} /></label>
     {children}
   </fieldset>;
 }

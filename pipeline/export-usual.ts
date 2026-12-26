@@ -6,6 +6,7 @@ import { CLOUD9_GC, type UsualData } from '../src/data.ts';
 import { ownSpawn } from '../src/cards.ts';
 import { mapData } from './bot-data.ts';
 import { loadUsual } from './usual-data.ts';
+import { lastMatch, MIN_LAST } from '../src/last-match.ts';
 import { countMixes } from '../src/agent-types.ts';
 import { gapOf, MIN_GAMES, MIN_GAP, MIN_ROUNDS, usually, type Seen, type Usual } from './usual.ts';
 
@@ -18,6 +19,13 @@ const line = (u: Usual) => ({
   played: u.played,
   usual: round(u.usual)
 });
+/** The latest match with at least five rounds of it. */
+const newest = (rows: Seen[], u: Usual) => {
+  const games = [...Map.groupBy(rows, (s) => s.game).values()].filter((g) => g.length >= MIN_LAST),
+    day = (g: Seen[]) => g.reduce((a, s) => (s.date < a ? s.date : a), g[0].date),
+    g = games.sort((a, b) => day(b).localeCompare(day(a)))[0];
+  return g && lastMatch(day(g), g.filter((s) => s.choice === u.choice).length, g.length, u.n / u.rounds, u.usual);
+};
 const by = Map.groupBy(seen, (s) => `${s.kind}|${s.map}|${s.side}`);
 for (const team of Object.keys(mapData.teams)) for (const map of
   Object.keys(mapData.maps).filter((m) => !m.includes('-before-'))) {
@@ -42,7 +50,7 @@ for (const team of Object.keys(mapData.teams)) for (const map of
       if (base.length < 50) return [];
       const u = usually(rows, base).find((x) => kind !== 'stand' || !ownSpawn(side, x.choice));
       if (!u || u.games < MIN_GAMES || gapOf(u) < MIN_GAP) return [];
-      return [{ kind, side, player: rows[0].who, agent: rows[0].agent, ...line(u), gap: round(gapOf(u)) }];
+      return [{ kind, side, player: rows[0].who, agent: rows[0].agent, ...line(u), gap: round(gapOf(u)), last: newest(rows, u) }];
     });
   };
   const mine = comps.filter((c) => c.team === team && c.map === map && [

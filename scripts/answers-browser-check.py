@@ -36,6 +36,9 @@ with sync_playwright() as p:
             panel = card.locator('.answers')
             assert panel.is_visible()
             assert panel.locator('li').count() == len(choice['answers'])
+            better = [a for a in choice['answers'] if a['with']['wins'] / a['with']['rounds'] > a['without']['wins'] / a['without']['rounds']]
+            assert panel.get_by_role('button', name='Add to card').count() == len(better), (width, choice)
+            choice['better'] = len(better)
             assert 'not a promise' in page.locator('#plan').inner_text()
             assert ('also counts other teams' in panel.inner_text()) == choice['pooled']
             assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), (width, choice)
@@ -46,7 +49,7 @@ with sync_playwright() as p:
             page.locator('.brief').evaluate("(e) => e.style.width = ''")
             page.set_viewport_size({'width': width, 'height': 900})
             page.emulate_media(media='screen')
-        choice = candidates[0]
+        choice = next(x for x in candidates if x['better'])
         versus.get_by_label('Opponent').select_option(value=choice['team'])
         versus.get_by_label('Map').select_option(value=choice['map'])
         card = page.locator('#plan .card.stop').first
@@ -59,7 +62,7 @@ with sync_playwright() as p:
         page.get_by_role('button', name='Save plan').click()
         page.locator('#plan .say').get_by_text(re.compile('saved', re.I)).wait_for()
         saved = page.evaluate("JSON.parse(localStorage.getItem('peekaboo.plans'))[0]")
-        assert saved['cards'][0]['detail'].startswith(after + '\nIf not: ')
+        assert after + '\nIf not: ' in saved['cards'][0]['detail'] and ' leads. ' in saved['cards'][0]['detail']
         assert not re.search(r'\b\d+\s+of\s+\d+\b', saved['cards'][0]['detail'])
         assert not errors, errors
         print(f'passed answer browser checks: {width}px, {len(candidates)} habits')

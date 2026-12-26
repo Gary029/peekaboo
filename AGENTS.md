@@ -49,7 +49,7 @@ Tests for `src/` are in `pipeline/*.test.ts`, next to the tests for the scripts.
 - Never skip the git hooks with `--no-verify`.
 - Read match data from `STL_DATA_DIR`. Stream the `.zst` files; do not unpack them to disk.
 - Do not edit `public/results/` by hand. The scripts make it. New result files hold totals, scores, sample sizes and short round lists only. The rounds behind a count (`evidence.json`) stay private.
-- Bot files hide every number under 5 (`HIDE` in `src/bots.ts`) and hold no walks of a single match. Never lower the limit, publish exact counts for one match, or remove `pipeline/bot-files.test.ts` without asking the owner. [Why](docs/DATA.md#what-we-hide-in-the-bot-files).
+- Bot files hide every number under 5 (`HIDE` in `src/bots.ts`) and hold no walks of a single match. Any other count from one player's single match goes through `hideFew` in `src/last-match.ts`. Never publish a GRID match id or a second-by-second line of one round. Never lower the limit, publish exact counts for one match, or remove `pipeline/bot-files.test.ts` without asking the owner. [Why](docs/DATA.md#what-we-hide-in-the-bot-files).
 - Lotus before patch 12.05 and Pearl before patch 11.08 are separate maps. Never add their rounds to the current ones.
 - Every number on screen shows its sample size. Below the minimum, show "not enough data".
 - Test on matches played later than the ones learned from.

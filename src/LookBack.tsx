@@ -1,6 +1,7 @@
 // Part of Pe: "Would this have helped?" on a past match.
 import { nice } from './cards.ts';
-import { verdict, type LookBackFile, type Verdict } from './look-back-logic.ts';
+import { few } from './last-match.ts';
+import { type LookBackFile, type Verdict } from './look-back-logic.ts';
 
 const rounds = (n: number) => `${n.toLocaleString('en-GB')} ${n === 1 ? 'round' : 'rounds'}`;
 const pct = (v: number) => `${Math.round(100 * v)}%`;
@@ -21,7 +22,7 @@ export function LookBack({ file, team, map, name, mapName }: {
 }) {
   const e = file.entries[`${team}|${map}`];
   if (!e) return null;
-  const words = e.habits.map(verdict),
+  const words = e.habits.map((h) => h.word),
     came = words.filter((w) => w === 'Came back').length,
     missed = words.filter((w) => w === 'Did not').length,
     untested = words.length - came - missed;
@@ -52,9 +53,9 @@ export function LookBack({ file, team, map, name, mapName }: {
                         ? 'match'
                         : 'matches'}</small></p>
                       <p><span>In the match:</span> {h.after
-                        ? <>{h.after.uses} of {rounds(h.after.rounds)}{' '}<small>{h.after.rounds < file.minAfter
+                        ? <>{few(h.after.uses)} of {rounds(h.after.rounds)}{' '}<small>{h.after.rounds < file.minAfter
                           ? 'not enough data'
-                          : pct(h.after.uses / h.after.rounds)}</small></>
+                          : h.after.uses !== null && pct(h.after.uses / h.after.rounds)}</small></>
                         : <small>did not play {nice(h.agent)} on {h.side === 'attack' ? 'attack' : 'defence'}</small>}
                       </p>
                     </div>

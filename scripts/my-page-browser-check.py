@@ -56,7 +56,7 @@ with sync_playwright() as p:
     assert 'Watch the Garage door first.' in live.locator('.bubble:visible').text_content()
 
     # How the AI works: closed at first, and the numbers are the ones from the test file.
-    live.get_by_role('button', name='Live match').click()
+    live.get_by_role('button', name='Watch a match').click()
     how = live.locator('.how:visible'); assert how.locator('dl').is_hidden()
     how.locator('summary').click()
     right = json.loads((results / 'site-model-check.json').read_text(encoding='utf-8'))['model']['right'] if 'small AI model' in how.text_content() else json.loads((results / 'live-check.json').read_text(encoding='utf-8'))['right']

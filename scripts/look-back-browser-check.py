@@ -6,10 +6,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-def word(h):
-    a = h['after']
-    if a is None or a['rounds'] < 5: return 'Not tested'
-    return 'Came back' if a['uses'] / a['rounds'] > (h['before']['uses'] / h['before']['rounds'] + h['others']) / 2 else 'Did not'
+few = lambda n: '1 to 4' if n is None else n  # small numbers from one match are hidden in the file
 
 
 width = int(sys.argv[1]) if len(sys.argv) > 1 else 1280
@@ -35,13 +32,13 @@ with sync_playwright() as p:
             if not e['habits']:
                 assert 'Peekaboo had nothing clear to say before this match.' in text, (t, m)
                 continue
-            words = [word(h) for h in e['habits']]
+            words = [h['word'] for h in e['habits']]
             assert f"{words.count('Came back')} of {len(words)} came back" in text, (t, m, text)
             assert box.locator('.lookback-rows li').count() == len(e['habits']), (t, m)
             assert box.locator('.lookback-word').all_text_contents() == words, (t, m)
             for h in e['habits']:
                 assert f"Before: {h['before']['uses']} of {h['before']['rounds']} rounds" in text, (t, m, h)
-                if h['after']: assert f"In the match: {h['after']['uses']} of {h['after']['rounds']} round" in text, (t, m, h)
+                if h['after']: assert f"In the match: {few(h['after']['uses'])} of {h['after']['rounds']} round" in text, (t, m, h)
             assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, t, m)
     assert shown == len(data), (shown, len(data))
     # Keyboard only: reach the map choice with Tab and change it with the arrow keys; the look-back follows.

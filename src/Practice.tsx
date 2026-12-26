@@ -159,7 +159,13 @@ function useMatches(t: BotTeam) {
       const n = new Set(o);
       if (!n.delete(id)) n.add(id);
       return n;
-    })
+    }),
+    only: (id: string) => {
+      setFrom('');
+      setTo('');
+      setOff(new Set(t.matches.map((m) => m.id).filter((x) => x !== id)));
+    },
+    every: () => setOff(new Set())
   };
 }
 
@@ -186,7 +192,11 @@ function Matches({ name, m }: { name: string; m: ReturnType<typeof useMatches> }
       checked={!m.off.has(x.id)}
       onChange={() => m.toggle(x.id)} /> {day(x.date)}, vs {x.foe} ({x.rounds} rounds{x.id.startsWith('own|')
       ? ', yours'
-      : ''})</label></li>)}</ul>
+      : ''})</label>{m.all.length > 1 && <button type="button"
+        className="link"
+        aria-label={`Only the match on ${day(x.date)} vs ${x.foe}`}
+        onClick={() => m.only(x.id)}>Only this one</button>}</li>)}</ul>
+    {m.off.size > 0 && <button type="button" className="link" onClick={m.every}>Use all matches again</button>}
     {!m.inside.length && <p className="small">No matches between these dates.</p>}
   </details>;
 }
@@ -336,7 +346,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
   // While the clock stands still, the newest player to go out still falls, and a team wipe still plays.
   const [after, setAfter] = useState(0), lastAt = outs[last];
   useEffect(() => {
-    setAfter(0);
+    if (after) setAfter(0); // only when needed: setting it on every tick makes React count an endless loop
     if (lastAt === undefined || playing || t !== lastAt) return;
     const from = performance.now();
     let f = requestAnimationFrame(function tick(at) {
@@ -569,7 +579,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
           onPick={who === 'plan' ? goTo : undefined}
           label={`${g.name} in 3D.${who === 'plan'
             ? ` Click the ground to send player ${token + 1} there.`
-            : ''} The list beside the map tells what happens.`} /> : <svg viewBox={`0 0 ${g.cols} ${g.rows}`}
+            : ''} The list below the map tells what happens.`} /> : <svg viewBox={`0 0 ${g.cols} ${g.rows}`}
           className={who === 'plan' ? 'draw' : ''}
           role={who === 'plan' ? 'application' : 'img'}
           tabIndex={who === 'plan' ? 0 : -1}
@@ -577,7 +587,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
           onKeyDown={keys}
           onBlur={() => setCursor(null)}
           aria-label={`${g.name} from above.${who === 'plan' ? ` Click to send player ${token
-          + 1} there. Or move with the arrow keys and press Enter.` : ''} The list beside the map tells what happens.`}>
+          + 1} there. Or move with the arrow keys and press Enter.` : ''} The list below the map tells what happens.`}>
           {ground}
           {labels.map((p) => <text key={p.name} x={p.x} y={p.y} className={`place ${p.kind}`}>{p.text}</text>)}
           {who === 'plan' && t === 0 && plan.map((s, i) => <polyline key={i}
@@ -622,6 +632,10 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         </div>
         {wiped && <p className="wiped" role="status">{wiped.out === 'foe' ? data.teams[match.team] : 'Cloud9 GC'}: all
           out!</p>}
+        <h3 className="part">What happened</h3>
+        <ol className="log" ref={list} tabIndex={0} aria-label="Calls and meetings so far">{past.map((l, i) =>
+          <li key={i} className={l.boo ? 'boo' : l.foe === null ? 'met' : l.foe ? 'foe' : 'us'}>
+            <b>{Math.floor(l.t)} s</b> {l.text}{l.boo && ' (rare play)'}</li>)}</ol>
         <p className="small">Pink: {data.teams[match.team]}. Blue: Cloud9 GC. {view === '3d'
           ? 'Effects and small marks show where a player stood when using an ability. They do not show where it landed or how far it reached. Point at a mark, or tap it, to see what it was.'
           : 'Diamonds show where a player stood when using an ability.'} Walls are approximate, so real routes can take
@@ -780,10 +794,6 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
             onReset={() => setPicks({})} />
         </>}
 
-        <h3>What happened</h3>
-        <ol className="log" ref={list} tabIndex={0} aria-label="Calls and meetings so far">{past.map((l, i) =>
-          <li key={i} className={l.boo ? 'boo' : l.foe === null ? 'met' : l.foe ? 'foe' : 'us'}>
-            <b>{Math.floor(l.t)} s</b> {l.text}{l.boo && ' (rare play)'}</li>)}</ol>
         <Ask spec={spec}
           own={[...theirM.on, ...(who === 'bots' ? ourM.on : [])].some((m) => m.id.startsWith('own|'))} />
         {many && <div className="many" role="status">

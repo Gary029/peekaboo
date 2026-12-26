@@ -16,6 +16,7 @@ import { Toy } from './Toy.tsx';
 import type { StyleCheck, StyleFile } from './style-labels.ts';
 import { Spending } from './Spending.tsx';
 import { LookBack } from './LookBack.tsx';
+import { lastLine } from './last-match.ts';
 import type { LookBackFile } from './look-back-logic.ts';
 import type { Check } from './Plan';
 import type { SpendingData } from '../pipeline/spending.ts';
@@ -24,10 +25,10 @@ import { agentName, usualCard, usualId, usualProof, usualTitle } from './usual.t
 const pct = (v: number) => Math.round(100 * v);
 /** The clearest few stay open. The rest is one tap away. */
 const FIRST = 3;
-const Few = ({ items, what }: { items: ReactNode[]; what: string }) => <>
+const Few = ({ items, one, many }: { items: ReactNode[]; one: string; many: string }) => <>
   <ol className="habits">{items.slice(0, FIRST)}</ol>
   {items.length > FIRST && <details className="more">
-    <summary>{items.length - FIRST} more {what}</summary>
+    <summary>{items.length - FIRST} more {items.length - FIRST === 1 ? one : many}</summary>
     <ol className="habits">{items.slice(FIRST)}</ol>
   </details>}
 </>;
@@ -80,7 +81,7 @@ export function PeView({
       {p.kind === 'op' && <Toy kind="sniper" />}
       <h4>{usualTitle(data, p)}</h4>
       <Bars us={label} share={p.n / p.rounds} usual={p.usual} />
-      <p>{usualProof(p)}</p>
+      <p>{usualProof(p)}{p.last && <><br />{lastLine(p.last)}</>}</p>
       {!ours && <div className="actions">
         <button type="button" onClick={() => onCard(usualCard(data, team, map, p))}>Practise an answer</button>
       </div>}
@@ -91,7 +92,7 @@ export function PeView({
       <li key={h.id}>
         <h4>{data.players[h.player] ?? h.player}: {nice(h.ability)} from {g.places[h.place].name}</h4>
         <Bars us={label} share={h.n / h.rounds} usual={h.usual} />
-        <p>{proof(data, h)}</p>
+        <p>{proof(data, h)}{lookBack?.last[h.id] && <><br />{lastLine(lookBack.last[h.id])}</>}</p>
         {w && a && <p><b className="tag">{a.word}</b> Won {w.with[0]} of {w.with[1]} rounds with it,
           and {w.without[0]} of {w.without[1]} without. {a.why}</p>}
         <div className="actions">
@@ -117,9 +118,11 @@ export function PeView({
       {people.length + habits.length === 0 && <p className="none">No clear habit found for {name} on {g.name}. That can
         mean too few rounds, new players, or that they play like everyone else.</p>}
       {people.length > 0 && <><h3 className="part">Players</h3><Few items={people.map(person)}
-        what="players' habits" /></>}
+        one="player habit"
+        many="player habits" /></>}
       {habits.length > 0 && <><h3 className="part">Abilities</h3><Few items={habits.map(ability)}
-        what="abilities" /></>}
+        one="ability habit"
+        many="ability habits" /></>}
       {standing && <Standouts data={data} file={standing} team={team} ours={ours} onMe={onMe} />}
       {styles && <Playstyle data={data}
         team={team}

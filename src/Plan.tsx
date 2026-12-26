@@ -1,4 +1,6 @@
 // Screen: Practise it, where a plan is changed, saved and printed.
+import { lastLine } from './last-match.ts';
+import type { LookBackFile } from './look-back-logic.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { watchText, type MatchUp } from './Boo';
@@ -69,6 +71,7 @@ export function PlanView({
   check,
   answers,
   answersCheck,
+  lookBack,
   match,
   onMatch,
   add,
@@ -89,6 +92,7 @@ export function PlanView({
   check: Check | null;
   answers: AnswersData | null;
   answersCheck: AnswersCheck | null;
+  lookBack: LookBackFile | null;
   match: MatchUp;
   onMatch: (m: MatchUp) => void;
   add: { card: Card; count: number } | null;
@@ -108,7 +112,7 @@ export function PlanView({
       map,
       notes: '',
       cards: slots([
-        ...pickCalls(data, usual, live, team, map, ourFive(data, live, map)),
+        ...pickCalls(data, usual, live, team, map, ourFive(data, live, map), lookBack?.last),
         ...(ours ? [draft(data, 'hide', ours)] : [])
       ])
     };
@@ -230,13 +234,16 @@ export function PlanView({
   const habitOf = (c: Card) => (c.kind === 'hide' ? ours : [...theirs, ...soFar]).find((x) => x.id === c.habit);
   const evidence = (c: Card) => {
     const h = habitOf(c);
-    if (h) return h.id.startsWith('seen|') ? seenProof(h) : proof(data, h);
+    if (h) {
+      const last = lookBack?.last[h.id];
+      return h.id.startsWith('seen|') ? seenProof(h) : `${proof(data, h)}${last ? ` ${lastLine(last)}` : ''}`;
+    }
     const r = c.habit.startsWith('round|') && watch?.lists[`${team}|${map}`]?.find((x) => x.id === c.habit);
     if (r) return `Seen against ${r.foe}, round ${r.round}. This place: ${watchText(data, map, r).before}`;
     const s = surpriseEvidence(surprises, team, map, c.habit);
     if (s) return s;
     const u = c.habit.startsWith('usual|') && findUsual(usual, c.habit);
-    if (u) return usualProof(u);
+    if (u) return `${usualProof(u)}${u.last ? ` ${lastLine(u.last)}` : ''}`;
     return c.habit ? 'This habit is no longer in the latest results.' : '';
   };
   const extra = (c: Card) => {
@@ -319,7 +326,7 @@ export function PlanView({
         <div className="cards">
           {calls.map((c, i) => {
             const h = habitOf(c);
-            return <Call key={i} n={i + 1} card={c} proof={evidence(c)} more={extra(c)} onChange={(x) => edit(i, x)}
+            return <Call key={i} n={i + 1} five={five} card={c} proof={evidence(c)} more={extra(c)} onChange={(x) => edit(i, x)}
               pick={theirs.length + soFar.length + people.length > 0 && <label>From the counts<select value={chosen(c)}
                 onChange={(e) => choose(i, e.target.value)}>
                 <option value="">{c.habit.startsWith('round|') || c.habit.startsWith('time|') || c.habit.startsWith(

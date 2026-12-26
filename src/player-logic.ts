@@ -51,9 +51,9 @@ export function standouts(five: Named[]): Pick4[] {
     {
       key: 'top',
       title: 'Top player',
-      who: a && a.row.net!.gap > 0 ? a.name : null,
-      text: !a ? nobody : a.row.net!.gap <= 0
-        ? 'Nobody is above others on the same agents.'
+      who: a && a.row.net!.gap > a.row.net!.error ? a.name : null,
+      text: !a ? nobody : a.row.net!.gap <= a.row.net!.error
+        ? 'Nobody is clearly above others on the same agents.'
         : `Kills minus deaths: ${hundred(a.row.net!.own)} in 100 rounds. Others on the same agents: ${hundred(a.row.net!.others)}.${near
           ? ` Close with ${b.name}.`
           : ''}`,

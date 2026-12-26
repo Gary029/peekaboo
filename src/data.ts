@@ -1,5 +1,6 @@
 // Shapes of the result files, and small helpers to read them.
 import type { TypeMix } from './agent-types.ts';
+import type { LastMatch } from './last-match.ts';
 
 export type Place = { name: string; kind: string; col: number; row: number };
 export type MapInfo = {
@@ -35,7 +36,6 @@ export type WatchRound = {
   id: string; side: 'attack' | 'defend'; player: string; agent: string; ability: string; place: number; t: number;
   date: string; foe: string; number: number; patch: string; round: number; also: number[]; won: boolean;
   chance: number; own: number; uses: number; games: number; others: number; usual: number; usualShare: number;
-  line: [seconds: number, chance: number][]; turn: { t: number; by: number };
 };
 type Won = [won: number, rounds: number];
 export type WatchData = {
@@ -51,7 +51,8 @@ export type UsualPerson = UsualLine & {
   side: 'attack' | 'defend';
   player: string;
   agent: string;
-  gap: number
+  gap: number;
+  last?: LastMatch
 };
 export type UsualData = Record<string, {
   sites: UsualLine[];

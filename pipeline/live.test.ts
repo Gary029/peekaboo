@@ -5,9 +5,11 @@ import test from 'node:test';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import { hear } from '../src/listen.ts';
 import { fresh, likely, nowLikely, tell, type Now } from '../src/live-logic.ts';
-import { joinDo, jobsFor, lastTime, ourFive, pickCalls, splitDo } from '../src/match-plan.ts';
+import { joinDo, joinLead, jobsFor, lastTime, ourFive, pickCalls, splitDo, splitLead, WE } from '../src/match-plan.ts';
 import { mapOrder, practicePlan, scrims } from '../src/practice-plan.ts';
 import { castOf, script } from '../src/training.ts';
+import { didBetter, type Answer } from '../src/answers.ts';
+import { worth } from '../src/usual.ts';
 import {
   countAlive,
   countLooks,
@@ -185,6 +187,39 @@ test('a plan has at most three calls, says who leads, and gives every player a s
   assert.ok(known >= 20, `${known}`);
   assert.deepEqual(splitDo(joinDo('go', 'wait')), ['go', 'wait']);
   assert.deepEqual(splitDo('go'), ['go', '']);
+});
+test('rewriting a call keeps its leader, and the leader keeps the job', () => {
+  const team = id('FlyQuest Red'), five = ourFive(d, live, 'haven'), [c, ...more] = pickCalls(d, usual, live, team,
+    'haven', five), [all, no] = splitDo(c.detail), [lead, we] = splitLead(five, all);
+  assert.ok(lead && !we.includes('leads'));
+  const own = { ...c, detail: joinDo(joinLead(lead, 'My own words.'), no) };
+  assert.deepEqual(splitLead(five, splitDo(own.detail)[0]), [lead, 'My own words.']);
+  const job = jobsFor(d, live, team, 'haven', [own, ...more], five).find((j) => j.player === lead.player)!;
+  assert.match(job.text, /[Ll]ead/);
+  const other = five.find((p) => p !== lead)!, moved = { ...own, detail: joinDo(joinLead(other, 'My own words.'), no) };
+  assert.equal(splitLead(five, moved.detail)[0], other);
+  assert.deepEqual(splitLead(five, 'Nobody leads here.'), [null, 'Nobody leads here.']);
+  for (const [t, m] of pairs) {
+    const ours = ourFive(d, live, m);
+    for (const x of pickCalls(d, usual, live, t, m, ours)) assert.ok(splitLead(ours, splitDo(x.detail)[0])[1].length <= WE);
+  }
+});
+test('a habit kind that came back more often weighs more, and one player gets at most two calls', () => {
+  assert.ok(worth({ gap: 0.42 }) > worth({ gap: 0.42, kind: 'op' }));
+  assert.ok(worth({ gap: 0.4 }, { date: '', n: 0, rounds: 12, back: false }) < worth({ gap: 0.3 }), 'missing last time');
+  assert.ok(worth({ gap: 0.2, kind: 'stand' }) > worth({ gap: 0.3, kind: 'first' }));
+  for (const [t, m] of pairs) {
+    const names = pickCalls(d, usual, live, t, m, ourFive(d, live, m)).map((c) => c.title.split(':')[0]);
+    if (new Set(names).size > 1) assert.ok(names.every((n) => names.filter((x) => x === n).length <= 2));
+  }
+});
+test('an answer that did worse is not offered', () => {
+  const a = (w: number, o: number): Answer => ({
+    kind: 'timing', timing: 'before-15', with: { wins: w, rounds: 10 }, without: { wins: o, rounds: 10 }
+  });
+  assert.equal(didBetter(a(6, 4)), true);
+  assert.equal(didBetter(a(4, 6)), false);
+  assert.equal(didBetter(a(5, 5)), false);
 });
 test('the practice plan fills the hours, starts with a map in the pool, and plays scrims after preparing', () => {
   const out = new Set(['split', 'pearl']);

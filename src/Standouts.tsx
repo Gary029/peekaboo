@@ -21,11 +21,11 @@ export function Standouts({ data, file, team, ours, onMe }: {
   return <div className="standouts">
     <h3 className="part">Who stands out</h3>
     <ul className="picks">{standouts(five).map((x) => {
-      const type = typeOf(x.who);
+      const type = typeOf(x.who), luck = x.key === 'ace' ? c.aces < 0.2 : x.key === 'last' && c.last < 0.2;
       return <li key={x.key}>{type && <Toy kind={type} />}<p className="kind">{x.title}</p><h4>{x.who
-        ?? 'Nobody clearly'}</h4><p>{x.text}</p>{x.who && <p><b>{ours ? 'Talk about it:' : 'Your plan:'}</b> {ours
-        ? x.talk
-        : x.plan}</p>}</li>;
+        ?? 'Nobody clearly'}</h4><p>{x.text}</p>{x.who && <p>{luck && !ours
+        ? 'Good to know, but close to chance. Do not plan around it.'
+        : <><b>{ours ? 'Talk about it:' : 'Your plan:'}</b> {ours ? x.talk : x.plan}</>}</p>}</li>;
     })}</ul>
     <details>
       <summary>All five players, and how sure this is</summary>

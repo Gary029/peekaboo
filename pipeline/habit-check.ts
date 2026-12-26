@@ -18,6 +18,7 @@ import {
 } from './map-counts.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';
+import { lastMatch, MIN_LAST } from '../src/last-match.ts';
 import { blended, DEFENCE_ONLY, isHabit, ownSpawn } from '../src/cards.ts';
 import type { Round, SeriesResult } from './types.ts';
 
@@ -43,7 +44,16 @@ const add = (s: Sum, rounds: number, places: Map<number, number>) => {
     s.places.set(p, [v[0] + n, v[1] + 1]);
   }
 };
-type Test = { before: number; forecast: number; usual: number; n: number; rounds: number; placed: boolean };
+/** `last`: was it there in the match before this one? Null when that match had under five rounds of it. */
+type Test = {
+  last: boolean | null;
+  before: number;
+  forecast: number;
+  usual: number;
+  n: number;
+  rounds: number;
+  placed: boolean
+};
 const tests: Test[] = [];
 for (const map of MAPS) {
   const rounds = all.filter((r) => r.map === map).map((r) => forMap(
@@ -56,6 +66,7 @@ for (const map of MAPS) {
   ]), 400), played = lineups(rounds);
   for (const [, rs] of Map.groupBy(rounds, (r) => r.map)) {
     const near = nameCells(g, outline(rs, g, 25), PLACES[map].map(turn)).near;
+    const newest = new Map<string, { rounds: number; places: Map<number, number> }>();
     const own = new Map<string, Sum>(), league = new Map<string, Sum>(), byTeam = new Map<string, Sum>();
     const games = [...Map.groupBy(rs, (r) => r.game).values()].sort((a, b) => a[0].date.localeCompare(b[0].date));
     for (const game of games) {
@@ -89,7 +100,9 @@ for (const map of MAPS) {
         for (const [p, [n, seen]] of s.places) {
           if (ownSpawn(f.side, PLACES[map][p].name)) continue;
           const usual = ((l.places.get(p)?.[0] ?? 0) - (t?.places.get(p)?.[0] ?? 0)) / others;
+          const l1 = newest.get(f.mine);
           if (isHabit(n, s.rounds, seen, usual)) tests.push({
+            last: l1 ? lastMatch('', l1.places.get(p) ?? 0, l1.rounds, n / s.rounds, usual).back : null,
             before: n / s.rounds,
             forecast: blended(n, s.rounds, usual),
             usual,
@@ -99,6 +112,7 @@ for (const map of MAPS) {
           });
         }
       }
+      for (const f of found) if (f.rounds >= MIN_LAST) newest.set(f.mine, f);
       for (const f of found) for (const s of [get(own, f.mine), get(league, f.everyone), get(byTeam, f.team)]) add(
         s,
         f.rounds,
@@ -126,7 +140,9 @@ const report = (name: string, ts: Test[]) => {
 const table = [
   report('all habits', tests),
   report('placed', tests.filter((t) => t.placed)),
-  report('smokes and recon', tests.filter((t) => !t.placed))
+  report('smokes and recon', tests.filter((t) => !t.placed)),
+  report('in the last match', tests.filter((t) => t.last === true)),
+  report('not in the last match', tests.filter((t) => t.last === false))
 ];
 console.table(table);
 const mean = (f: (t: Test) => number) => +(tests.reduce((s, t) => s + f(t), 0) / tests.length).toFixed(3);

@@ -59,7 +59,7 @@ export function LiveView(p: Props) {
       <div><h2 id="live-title">Boo listens</h2><p>Tell Boo what happens. Boo answers with what usually came next in past
         rounds.</p>
         <div className="modes" role="group" aria-label="Mode">
-          <button type="button" aria-pressed={p.mode === 'live'} onClick={() => p.onMode('live')}>Live match</button>
+          <button type="button" aria-pressed={p.mode === 'live'} onClick={() => p.onMode('live')}>Watch a match</button>
           <button type="button"
             aria-pressed={p.mode === 'training'}
             onClick={() => p.onMode('training')}>Training
@@ -126,6 +126,8 @@ function Follow({ data, live, spike, check, model, modelCheck, match: { team, ma
     setHeard({ said: s, got: h.heard });
     keep(h.now);
     if (h.ask) return reply(h.now);
+    // The last answer was about something else, so it does not stay on top as if it fits.
+    if (!h.heard.length) setTold({ ...told, say: 'I did not catch that. Please say it another way.', facts: [], clear: false });
     if (!ai) return;
     const mine = ++turn.current;
     setThinking(true);

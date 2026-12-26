@@ -71,49 +71,10 @@ export const chance = (own: number, ownAll: number, everyone: number, everyoneAl
   (own + K * ((everyone + 0.5) / (everyoneAll + 0.5 * places))) / (ownAll + K);
 export const surprise = (p: number) => -Math.log2(p);
 
-/** Attack's chance of winning, by players alive and whether the spike is planted, counted over every round given. */
-export type WinTable = Map<string, [won: number, seen: number]>;
-type Moment = { t: number; attack: number; defend: number; planted: boolean };
-
-export function moments(r: Round): Moment[] {
-  const alive = { [r.attack.team]: 5, [r.defend.team]: 5 },
-    out: Moment[] = [{ t: 0, attack: 5, defend: 5, planted: false }];
-  const events = [
-    ...r.kills.map((k) => ({ t: k.t, dead: k.victimTeam })),
-    ...(r.plant ? [{ t: r.plant.t, dead: '' }] : [])
-  ].filter((e) => e.t >= 0 && e.t <= (r.end ?? Infinity)).sort((a, b) => a.t - b.t);
-  let planted = false;
-  for (const e of events) {
-    if (e.dead) alive[e.dead] = Math.max(0, (alive[e.dead] ?? 0) - 1); else planted = true;
-    out.push({ t: e.t, attack: alive[r.attack.team], defend: alive[r.defend.team], planted });
-  }
-  return out;
-}
-
-const state = (m: Moment) => `${m.attack}|${m.defend}|${m.planted}`;
-
-export function winTable(rounds: Round[]): WinTable {
-  const out: WinTable = new Map();
-  for (const r of rounds) if (r.winner) for (const s of new Set(moments(r).map(state))) {
-    const v = out.get(s) ?? [
-      0,
-      0
-    ];
-    out.set(s, [v[0] + Number(r.winner === r.attack.team), v[1] + 1]);
-  }
-  return out;
-}
-
-/** One side's chance of winning through the round, as `[seconds, chance]`, ending on the result. */
-export function winLine(r: Round, table: WinTable, side: 'attack' | 'defend'): [number, number][] {
-  const line = moments(r).map((m): [number, number] => {
-    const [w, n] = table.get(state(m)) ?? [0, 0],
-      a = (w + 1) / (n + 2);
-    return [Math.round(m.t), +(side === 'attack' ? a : 1 - a).toFixed(2)];
-  });
-  line.push([Math.round(Math.max(r.end ?? 0, line.at(-1)![0])), Number(r.winner === r[side].team)]);
-  return line;
-}
+/** A name for one published round, from what the page already shows. GRID's own match numbers stay private. */
+export const roundName = (kind: string, x: {
+  date: string; foe: string; number: number; round: number; player: string
+}, what: string) => [kind, x.date, x.foe.replaceAll('|', ' '), x.number, x.round, x.player, what].join('|');
 
 /** At most a few from each person, in the same order, so one busy player does not fill the list. */
 export function fair<T>(list: T[], who: (x: T) => string, limit: number, each = 3): T[] {

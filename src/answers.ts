@@ -46,6 +46,9 @@ export function eligibleAnswers(entry: AnswerHabit | undefined): Answer[] {
     .sort((a, b) => b.with.rounds - a.with.rounds).slice(0, 3);
 }
 
+/** Won a bigger share with it than without it. That does not prove it helps, so it only decides what we offer. */
+export const didBetter = (a: Answer) => a.with.wins / a.with.rounds > a.without.wins / a.without.rounds;
+
 const timing = {
   'before-15': 'First kill before 15 s',
   '15-30': 'First kill from 15 to under 30 s',

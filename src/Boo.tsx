@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nice, type Card } from './cards.ts';
 import { type MapData, type WatchData, type WatchRound } from './data.ts';
+import { Bars } from './Bars.tsx';
 import { BooSurprises, Operator } from './BooSurprises.tsx';
 import { SoWhat } from './SoWhat.tsx';
 import { booAnswer } from './so-what.ts';
@@ -18,7 +19,7 @@ export const day = (iso: string) => new Date(`${iso}T00:00Z`).toLocaleDateString
 );
 const when = (t: number) => (t < 0 ? `${-t} s before the round started` : `${t} s into the round`);
 const rarity = (v: number) => (v < 0.01 ? 'under 1%' : `about ${pct(v)}`);
-const SORTS = { rare: 'Most unusual', turn: 'Biggest turn', new: 'Newest' };
+const SORTS = { rare: 'Most unusual', new: 'Newest' };
 export type GearCheck = {
   timeSurprises: { tests: number; back: number };
   gunSurprises: { tests: number; back: number }
@@ -54,42 +55,6 @@ const Meter = ({ chance }: { chance: number }) => <span className="meter"
   aria-label={`Boo meter ${boos(chance)} of 5`}>{[1, 2, 3, 4, 5].map((i) => <i key={i}
   className={i <= boos(chance) ? 'on' : ''} />)}</span>;
 
-/** The side's chance of winning through the round. Boo pops up where the unusual play happened. */
-function Heartbeat({ r, team }: { r: WatchRound; team: string }) {
-  const W = 600,
-    H = 200,
-    L = 56,
-    R = 12,
-    T = 34,
-    B = 28,
-    from = Math.min(0, r.t),
-    to = Math.max(r.line.at(-1)![0], r.t + 1);
-  const x = (t: number) => L + ((t - from) / (to - from)) * (W - L - R), y = (v: number) => T + (1 - v) * (H - T - B);
-  let path = `M${x(from)},${y(r.line[0][1])}`;
-  r.line.forEach(([t, v]) => { path += `H${x(t)}V${y(v)}`; });
-  const at = y(r.line.filter(([t]) => t <= Math.max(0, r.t)).at(-1)![1]),
-    px = x(r.t),
-    ticks = (to < 40 ? [0, 10, 20, 30] : [0, 30, 60, 90, 120]).filter((t) => t <= to);
-  return (
-    <svg className="heartbeat"
-      viewBox={`0 0 ${W} ${H}`}
-      role="img"
-      aria-label={`${team}'s chance of winning started at ${pct(r.line[0][1])}. The round was ${r.won
-        ? 'won'
-        : 'lost'}.`}>
-      {[0, 0.5, 1].map((v) => <g key={v}>
-        <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className="grid" />
-        <text x={L - 8} y={y(v)} className="axis end">{pct(v)}</text>
-      </g>)}
-      {ticks.map((t) => <text key={t} x={x(t)} y={H - 8} className="axis mid">{t} s</text>)}
-      <path d={path} className="beat" />
-      <line x1={px} x2={px} y1={at} y2={T - 8} className="pop" />
-      <circle cx={px} cy={at} r={6} className="dot" />
-      <text x={Math.min(W - 40, Math.max(L + 18, px))} y={16} className="boo-word">Boo!</text>
-    </svg>
-  );
-}
-
 export function BooView({ data, watch, surprises, gearCheck, match, onShow, onPractise, onScore }: {
   data: MapData;
   watch: WatchData;
@@ -105,7 +70,7 @@ export function BooView({ data, watch, surprises, gearCheck, match, onShow, onPr
   const { team, map } = match, name = data.teams[team], where = data.maps[map].name;
   const list = [...watch.lists[`${team}|${map}`] ?? []].sort((a, b) => (sort === 'new'
     ? b.date.localeCompare(a.date)
-    : sort === 'turn' ? Math.abs(b.turn.by) - Math.abs(a.turn.by) : 0)); // the file is already in the first order
+    : 0)); // the file is already in the first order
   const r = list.find((x) => x.id === picked) ?? list[0];
   const extra = surprises.lists[`${team}|${map}`] ?? [],
     groups = (['place', 'time', 'gun'] as const).filter((g) => g === 'place' ? list.length : extra.some((x) => x.kind
@@ -171,19 +136,13 @@ export function BooView({ data, watch, surprises, gearCheck, match, onShow, onPr
                   <dt>How unusual</dt>
                   <dd>{rarity(r.chance)} <Meter chance={r.chance} /></dd>
                   <p>Used here {t.before} Other teams: {r.others < 0.01 ? 'under 1%' : pct(r.others)}.</p></div>
-                <div>
-                  <dt>Biggest turn</dt>
-                  <dd>{r.turn.by
-                    ? `${r.turn.by > 0 ? '+' : '−'}${Math.round(Math.abs(r.turn.by) * 100)} points`
-                    : 'None'}</dd>
-                  <p>{r.turn.by
-                    ? `${r.turn.t} s into the round, in ${name}'s chance of winning. We cannot say this play caused it.`
-                    : 'No kill or plant before the end.'}</p></div>
               </dl>
-              <Heartbeat r={r} team={name} />
-              <p className="small">{name}'s chance of winning, from players alive and the spike, counted over every
-                round in the data.{r.also.length > 0
-                  && ` The same play came back in round ${r.also.join(', ')} of this match.`}</p>
+              <Bars us={`Usually: ${data.maps[map].places[r.usual].name}`}
+                them={`This place: ${data.maps[map].places[r.place].name}`}
+                share={r.usualShare}
+                usual={r.own / r.uses} />
+              <p className="small">Where {data.players[r.player] ?? r.player} used it in {r.uses} other uses.{r.also.length
+                > 0 && ` The same play came back in round ${r.also.join(', ')} of this match.`}</p>
               <div className="actions">
                 <button type="button" className="main" onClick={() => onPractise(answer(data, map, r))}>Practise an
                   answer

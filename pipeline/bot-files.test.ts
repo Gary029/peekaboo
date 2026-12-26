@@ -4,6 +4,10 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { ANYONE, HIDE, hideSmall, makeBots, thin, type BotTeam, type League, type Log, type Typical } from '../src/bots.ts';
 
+import type { UsualData } from '../src/data.ts';
+import type { LookBackFile } from '../src/look-back-logic.ts';
+import type { LiveData } from './live.ts';
+
 const dir = join(import.meta.dirname, '../public/results/bots'),
   files = readdirSync(dir).filter((f) => f.endsWith('.json'));
 const every = (v: number[], w: number) => v.filter((_, i) => i % w === w - 1);
@@ -24,6 +28,18 @@ test('no published bot file shows a number under the limit, and a single match h
     });
     assert.ok(small.every((n) => n >= HIDE), f);
   }
+});
+
+test('no count from a player\'s single match is 1 to 4 in the last-match, look-back and "against us" numbers', () => {
+  const file = (n: string) => JSON.parse(readFileSync(join(dir, `../${n}.json`), 'utf8')),
+    back = file('look-back') as LookBackFile, numbers = [
+      ...Object.values(back.last).map((l) => l.n),
+      ...Object.values(back.entries).flatMap((e) => e.habits.map((h) => h.after?.uses ?? null)),
+      ...Object.values(file('usual') as UsualData).flatMap((u) => u.people.map((p) => p.last?.n ?? null)),
+      ...Object.values((file('live') as LiveData).moves).flatMap((m) => m.map((x) => x.vs[0]))
+    ];
+  assert.ok(numbers.length > 100);
+  assert.ok(numbers.every((n) => n === null || n === 0 || n >= HIDE));
 });
 
 const log = (uses: number[], rounds = 12): Log => ({ agent: 'killjoy', rounds, walk: [], spots: [], uses });

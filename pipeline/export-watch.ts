@@ -7,7 +7,7 @@ import { DATA_DIR, DERIVED_DIR, readCsv } from './paths.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';
 import { cellOf, lineups, MAPS, mapVersion, publishableMap } from './map-counts.ts';
-import { chance, fair, nameMaps, playsIn, surprise, winLine, winTable, type Play } from './watch.ts';
+import { chance, fair, nameMaps, playsIn, roundName, surprise, type Play } from './watch.ts';
 import { CLOUD9_GC, type MapData, type WatchData, type WatchRound } from '../src/data.ts';
 import { findHabits, ownSpawn } from '../src/cards.ts';
 import type { Round, SeriesResult } from './types.ts';
@@ -21,7 +21,7 @@ const all = readdirSync(dir).flatMap((f) => (JSON.parse(readFileSync(
   join(dir, f),
   'utf8'
 )) as SeriesResult).rounds.filter((r) => info.has(idOf(r))));
-const table = winTable(all), result: WatchData = { rare: RARE, lists: {}, wins: {} };
+const result: WatchData = { rare: RARE, lists: {}, wins: {} };
 
 for (const m of nameMaps(
   all.filter((r) => MAPS.includes(r.map) && publishableMap(mapVersion(r.map, info.get(idOf(r))!.patch))),
@@ -53,10 +53,6 @@ for (const m of nameMaps(
         const usual = [...Map.groupBy(other, (o) => o.place)].sort((a, b) => b[1].length - a[1].length)[0],
           g = info.get(idOf(p.round))!,
           foe = p.side === 'attack' ? p.round.defend : p.round.attack;
-        const line = winLine(p.round, table, p.side);
-        let turn = { t: 0, by: 0 };
-        for (let i = 1; i < line.length - 1; i++) if (Math.abs(line[i][1] - line[i - 1][1]) > Math.abs(turn.by)) turn =
-          { t: line[i][0], by: line[i][1] - line[i - 1][1] };
         found.push({
           id: `round|${p.round.game}|${p.round.round}|${p.player}|${p.ability}`,
           side: p.side,
@@ -79,8 +75,6 @@ for (const m of nameMaps(
           others: them / everyone.length,
           usual: usual[0],
           usualShare: usual[1].length / other.length,
-          line,
-          turn,
           score: surprise(q),
         });
       }
@@ -92,7 +86,7 @@ for (const m of nameMaps(
         || b.date.localeCompare(a.date)).filter((f) => !rounds.has(key(f)) && rounds.add(key(f))),
       (f) => f.player,
       LIST
-    ).map(({ score: _, ...f }) => f);
+    ).map(({ score: _, ...f }) => ({ ...f, id: roundName('round', f, f.ability) }));
   }
   // Pe: rounds won with and without each Cloud9 GC habit, for the same player, agent and side.
   const played = lineups(m.rounds);

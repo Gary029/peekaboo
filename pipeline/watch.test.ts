@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chance, moments, playsIn, surprise, winLine, winTable, type Named } from './watch.ts';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { chance, playsIn, roundName, surprise, type Named } from './watch.ts';
 import { advice } from '../src/advice.ts';
+import type { WatchData } from '../src/data.ts';
 import type { Cast, Kill, Round } from './types.ts';
 
 // Made-up rounds: no GRID data is used here.
@@ -63,18 +66,15 @@ test('a play is the first use up to 20 s, and smokes on attack are left out', ()
     [['d', 'trapwire', 0, -10], ['a', 'trapwire', 0, 3]]
   );
 });
-test('players alive follow the kills, and kills after the end are ignored', () => {
-  const r = round({ kills: [kill(30, 'A'), kill(10, 'D'), kill(70, 'D')], plant: { t: 20, x: 0, y: 0 } });
-  assert.deepEqual(
-    moments(r).map((m) => [m.t, m.attack, m.defend, m.planted]),
-    [[0, 5, 5, false], [10, 5, 4, false], [20, 5, 4, true], [30, 4, 4, true]]
-  );
-});
-test('the line is seen from one side and ends on the result', () => {
-  const a = round({ kills: [kill(10, 'D')] }), b = round({ winner: 'D' }), table = winTable([a, b]);
-  assert.deepEqual(table.get('5|5|false'), [1, 2]);
-  assert.deepEqual(winLine(a, table, 'attack'), [[0, 0.5], [10, 0.67], [60, 1]]);
-  assert.deepEqual(winLine(a, table, 'defend'), [[0, 0.5], [10, 0.33], [60, 0]]);
+test('a published round is named by its date and opponent, never by a GRID match number', () => {
+  const at = { date: '2026-08-17', foe: 'A|B', number: 2, round: 14, player: '7' };
+  assert.equal(roundName('round', at, 'shear'), 'round|2026-08-17|A B|2|14|7|shear');
+  const dir = join(import.meta.dirname, '../public/results');
+  for (const f of readdirSync(dir, { recursive: true }) as string[]) if (f.endsWith('.json')) assert.doesNotMatch(
+    readFileSync(join(dir, f), 'utf8'), /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-/, f);
+  const { lists } = JSON.parse(readFileSync(join(dir, 'watch.json'), 'utf8')) as WatchData;
+  for (const r of Object.values(lists).flat()) assert.ok(!('line' in r) && !('turn' in r));
+  for (const l of Object.values(lists)) assert.equal(new Set(l.map((r) => r.id)).size, l.length);
 });
 test('Pe\'s advice follows the results with the habit', () => {
   assert.deepEqual(

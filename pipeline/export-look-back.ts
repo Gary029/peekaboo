@@ -7,15 +7,15 @@ import { DATA_DIR, DERIVED_DIR, readCsv } from './paths.ts';
 import { forMap, MAPS, publishableMap, turn } from './map-counts.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';
-import { lookBack } from './look-back.ts';
-import { CLOUD9_GC } from '../src/data.ts';
-import { MIN_AFTER, verdict, type LookBackEntry, type LookBackFile } from '../src/look-back-logic.ts';
+import { lookBack, newest } from './look-back.ts';
+import { findHabits } from '../src/cards.ts';
+import { CLOUD9_GC, type MapData } from '../src/data.ts';
+import type { Grid } from './map-counts.ts';
+import { MIN_AFTER, type LookBackEntry, type LookBackFile } from '../src/look-back-logic.ts';
 import type { Round, SeriesResult } from './types.ts';
 
 const OUT = join(import.meta.dirname, '../public/results/look-back.json');
-const app = JSON.parse(readFileSync(join(import.meta.dirname, '../public/results/map.json'), 'utf8')) as {
-  teams: Record<string, string>
-};
+const app = JSON.parse(readFileSync(join(import.meta.dirname, '../public/results/map.json'), 'utf8')) as MapData;
 const games = readCsv(join(DATA_DIR, 'meta/games.csv')).filter((g) => g.title === 'val' && g.session_valid === 'True');
 const valid = new Set(games.map((g) => `${g.game_id}|${g.session}`)),
   patch = new Map(games.map((g) => [g.game_id, g.patch]));
@@ -27,17 +27,23 @@ const everywhere: Round[] = readdirSync(dir).flatMap((f) => (JSON.parse(readFile
 const players = Object.fromEntries(readCsv(join(DATA_DIR, 'meta/rosters.csv')).filter((r) => r.title
   === 'val').map((r) => [r.player_id, r.player_name]));
 
-const entries: Record<string, LookBackEntry> = {}, rows: Record<string, string | number>[] = [];
+const entries: Record<string, LookBackEntry> = {}, last: LookBackFile['last'] = {}, rows: Record<string, string | number>[] = [];
 for (const map of MAPS) {
   // Only the current version of the map: old Lotus and old Pearl rounds never join the current ones.
   const rounds = everywhere.filter((r) => r.map === map).map((r) => forMap(r, patch.get(r.game)!)).filter((r) => r.map
     === map && publishableMap(r.map));
   const places = PLACES[map].map(turn), names = PLACES[map].map((p) => p.name);
+  // Today's habits use the app's own map squares, so the numbers match the ones on screen.
+  const m = app.maps[map] as MapData['maps'][string] & Grid;
+  for (const team of Object.keys(app.teams)) for (const h of findHabits(app, team, map)) {
+    const l = newest(rounds, { g: m, near: m.near }, h);
+    if (l) last[h.id] = l;
+  }
   for (const team of Object.keys(app.teams).filter((t) => t !== CLOUD9_GC)) {
     const e = lookBack(rounds, everywhere, team, map, places, names, players, [...PLACED]);
     if (!e) continue;
     entries[`${team}|${map}`] = e;
-    const words = e.habits.map(verdict);
+    const words = e.habits.map((h) => h.word);
     rows.push({
       team: e.opponent,
       map,
@@ -49,11 +55,12 @@ for (const map of MAPS) {
     });
   }
 }
-const file: LookBackFile = { minAfter: MIN_AFTER, entries };
+const file: LookBackFile = { minAfter: MIN_AFTER, entries, last };
 const text = JSON.stringify(file);
 if (text.length > 100_000) throw new Error(`look-back.json would be ${text.length} bytes, over 100 KB`);
 writeFileSync(OUT, text);
 console.table(rows);
+console.log(`${Object.keys(last).length} of today's habits have a last match`);
 const sum = (k: string) => rows.reduce((s, r) => s + Number(r[k]), 0);
 console.log(`Wrote ${OUT}: ${(text.length
   / 1024).toFixed(1)} KB, ${rows.length} match-ups, ${sum('habits')} habits: ${sum('came back')} came back, ${sum(

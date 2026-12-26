@@ -1,6 +1,6 @@
 // Boo's time and gun surprises. All input rounds here are already on a single, current map version.
 import { cellOf, lineups, MAPS, mapVersion, turn } from './map-counts.ts';
-import { chance, type Named, fair } from './watch.ts';
+import { chance, type Named, fair, roundName } from './watch.ts';
 import type { Round } from './types.ts';
 import { requireTiming, type GearRound } from './read-gear.ts';
 import type { Band, Sample, Surprise, OperatorCase, SurprisesData } from './surprise-types.ts';
@@ -236,7 +236,10 @@ export function analyseMap(
           if (seen.has(round)) return false;
           seen.add(round);
           return true;
-        }), (x) => `${x.kind}|${x.player}`, LIMIT);
+        }), (x) => `${x.kind}|${x.player}`, LIMIT).map((x) => ({
+        ...x,
+        id: roundName(x.kind, x, x.ability ?? x.gun ?? '')
+      }));
     operator[`${team}|${m.map}`] = cases.sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
   }
   return { lists, operator };

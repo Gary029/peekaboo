@@ -16,7 +16,8 @@ import { findHabits, type Habit } from '../src/cards.ts';
 import type { MapData, Row } from '../src/data.ts';
 import type { Point, Round } from './types.ts';
 
-import type { LookBackEntry, Uses } from '../src/look-back-logic.ts';
+import { hideFew, lastMatch, MIN_LAST, type LastMatch } from '../src/last-match.ts';
+import { verdict, type LookBackEntry, type Uses } from '../src/look-back-logic.ts';
 
 export const CELL = 400, OUTLINE_MIN = 25, MAX_HABITS = 5;
 
@@ -205,16 +206,42 @@ export function lookBack(
   const entry: LookBackEntry = { date: latest.day, opponent: latest.opponent, habits: [] };
   if (!earlier.length) return entry;
   const geo = geometry(earlier, places), lineup = lineupBefore(everywhere, team, latest.day);
-  entry.habits = habitsBefore(earlier, geo, map, placeNames, team, lineup, placed).map((h) => ({
-    side: h.side,
-    player: players[h.player] ?? h.player,
-    agent: h.agent,
-    ability: h.ability,
-    place: placeNames[h.place],
-    before: { uses: h.n, rounds: h.rounds, matches: h.played, seen: h.games },
-    others: +h.usual.toFixed(3),
-    othersRounds: h.others,
-    after: after(game, geo, team, h),
-  }));
+  entry.habits = habitsBefore(earlier, geo, map, placeNames, team, lineup, placed).map((h) => {
+    const did = after(game, geo, team, h), known = {
+      side: h.side,
+      player: players[h.player] ?? h.player,
+      agent: h.agent,
+      ability: h.ability,
+      place: placeNames[h.place],
+      before: { uses: h.n, rounds: h.rounds, matches: h.played, seen: h.games },
+      others: +h.usual.toFixed(3),
+      othersRounds: h.others
+    };
+    return {
+      ...known,
+      after: did && { uses: hideFew(did.uses), rounds: did.rounds },
+      word: verdict({ ...known, after: did })
+    };
+  });
   return entry;
+}
+
+/** One of today's habits in the latest match where the player had at least five rounds of that agent on that side. */
+export function newest(rounds: Round[], geo: Geometry, h: Habit): LastMatch | null {
+  const started = startDays(rounds), games = [...Map.groupBy(
+    rounds.filter((r) => r[h.side as 'attack' | 'defend'].team === h.team),
+    (r) => r.game
+  ).values()].map((g) => ({ g, at: g.reduce((a, r) => (r.date > a ? r.date : a), '') })).sort((a, b) => b.at.localeCompare(
+    a.at));
+  for (const { g } of games) {
+    const did = after(g, geo, h.team, h);
+    if (did && did.rounds >= MIN_LAST) return lastMatch(
+      started.get(g[0].game)!,
+      did.uses,
+      did.rounds,
+      h.n / h.rounds,
+      h.usual
+    );
+  }
+  return null;
 }

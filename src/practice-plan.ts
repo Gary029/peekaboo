@@ -41,9 +41,9 @@ const prep = (map: string, calls: number): Block[] => [
     kind: 'walk',
     minutes: 10,
     what: 'Walk through it',
-    how: `Custom game, no time limit. Go to each place${calls
-      ? ` of the ${calls === 1 ? 'call' : `${calls} calls`}`
-      : 's of the calls in its match plan'} and try the answer slowly.`,
+    how: `Custom game, no time limit. Go to ${calls
+      ? `each place of the ${calls === 1 ? 'call' : `${calls} calls`}`
+      : 'the places in its match plan'} and try the answer slowly.`,
     done: 'Everyone knows where they stand and who leads.'
   },
   {

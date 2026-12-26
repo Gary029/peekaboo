@@ -135,6 +135,15 @@ select, input, textarea {
   margin-inline: -6px;
 }
 
+/* After the first choice, so the screen itself starts higher */
+.roster.small {
+  height: 230px;
+}
+
+.roster.small .big {
+  font-size: 110px;
+}
+
 .roster button {
   position: relative;
   min-width: 0;
@@ -494,56 +503,6 @@ h3 {
 .round dl p {
   margin: 4px 0 0;
   font-size: 14px;
-}
-
-.heartbeat {
-  width: 100%;
-  height: auto;
-  display: block;
-  border-radius: 10px;
-  background: var(--panel);
-}
-
-.heartbeat .grid {
-  stroke: var(--line);
-}
-
-.heartbeat .axis {
-  font-size: 12px;
-  fill: var(--soft);
-  dominant-baseline: middle;
-}
-
-.heartbeat .end {
-  text-anchor: end;
-}
-
-.heartbeat .mid {
-  text-anchor: middle;
-}
-
-.heartbeat .beat {
-  fill: none;
-  stroke: var(--yellow);
-  stroke-width: 3.5;
-  stroke-linejoin: round;
-}
-
-.heartbeat .pop {
-  stroke: var(--hot);
-  stroke-width: 2;
-  stroke-dasharray: 4 3;
-}
-
-.heartbeat .dot {
-  fill: var(--hot);
-}
-
-.heartbeat .boo-word {
-  font: 18px 'Bagel Fat One', Figtree, sans-serif;
-  fill: var(--hot);
-  text-anchor: middle;
-  dominant-baseline: middle;
 }
 
 /* Pe: what a team repeats */
@@ -1346,7 +1305,7 @@ h3 {
   padding: 0 4px 0 0;
   display: grid;
   gap: 4px;
-  height: 210px;
+  height: 170px;
   overflow-y: auto;
   align-content: start;
   font-size: 15px;
@@ -1410,6 +1369,13 @@ details summary {
   padding: 0;
   max-height: 220px;
   overflow-y: auto;
+}
+
+.matches li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
 }
 
 .matches li label {
@@ -1512,7 +1478,7 @@ details summary {
   }
 
   .versus > b {
-    font-size: 16px;
+    font-size: 14px;
     white-space: nowrap;
   }
 
@@ -1525,9 +1491,15 @@ details summary {
     min-width: 0;
   }
 
+  .versus label:last-child {
+    flex: none;
+    width: 88px;
+  }
+
   .versus select {
     width: 100%;
-    padding-inline: 8px 4px;
+    font-size: 15px;
+    padding-inline: 8px 2px;
   }
 
   h1 {
@@ -1537,6 +1509,14 @@ details summary {
   .roster {
     height: 230px;
     margin-inline: 0;
+  }
+
+  .roster.small {
+    height: 138px;
+  }
+
+  .roster.small .big {
+    font-size: 48px;
   }
 
   .roster button {
@@ -1599,25 +1579,26 @@ details summary {
     r: 0.8px;
   }
 
+  /* One row to swipe: the cut-off button shows there is more */
   .extra {
-    gap: 10px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scrollbar-width: thin;
+    min-width: 0;
   }
 
   .extra .tomap {
-    padding-inline: 14px;
+    padding-inline: 10px;
+    flex: none;
+    white-space: nowrap;
   }
 
   .round {
     position: static;
     padding: 14px;
-  }
-
-  .heartbeat .axis {
-    font-size: 18px;
-  }
-
-  .heartbeat .boo-word {
-    font-size: 24px;
   }
 
   .mapwrap .place.area {
