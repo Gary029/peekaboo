@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { MatchUp } from './Boo';
 import { nice, type Card } from './cards.ts';
 import { CLOUD9_GC, type MapData } from './data.ts';
 import { heat, placeLabels } from './MapView';
+import { STORY } from './map-effects.ts';
 import { Map3D, ViewSwitch, type View } from './Map3D';
 import { SoWhat } from './SoWhat.tsx';
 import { afterPlant, decide, ENOUGH, share, spikeCard, steps, type Goal, type Step } from './spike-logic.ts';
@@ -42,6 +43,11 @@ export function SpikeView({ data, spike, match, active, view, onView, onCard }: 
   const clear = uses[0]?.gap >= 0.1, most1 = clear ? uses[0] : [...uses].sort((a, b) => b.n / b.rounds - a.n / a.rounds)[0], say = decide(list, goal, g.name, most1 ? { name: data.players[most1.player] ?? most1.player, what: nice(most1.ability), clear } : null);
   const cells = useMemo(() => Object.entries(attack?.cells ?? {}).map(([c, n]) => ({ cell: Number(c), n })), [attack]), max = Math.max(1, ...cells.map((c) => c.n)), all = attack?.plants ?? 0, enough = all >= ENOUGH;
   const most = [...cells].sort((a, b) => b.n - a.n)[0], solid = useMemo(() => ({ bars: enough ? cells.map(({ cell, n }) => ({ cell, v: n / max, color: heat(n / max), dim: false, tip: `${g.places[g.near[cell]].name}: ${n} of ${all} plants` })) : [], spike: enough && most ? most.cell : null }), [cells, enough, max, all, g]);
+  // Plays planting, the beating spike and the blast once. It is a picture of what a plant is, not one real round.
+  const [story, setStory] = useState<number | null>(null), playing = story !== null;
+  useEffect(() => { setStory(null); }, [match, goal, view, active]);
+  useEffect(() => { if (!playing) return; const from = performance.now(); let f = requestAnimationFrame(function tick(at) { const s = Math.max(0, at - from) / 1000; if (s >= STORY) { setStory(null); return; } setStory(s); f = requestAnimationFrame(tick); }); return () => cancelAnimationFrame(f); }, [playing]);
+  const scene = useMemo(() => (story === null ? solid : { spike: solid.spike, story }), [solid, story]);
   const labels = useMemo(() => placeLabels(g), [g]), sites = Object.entries(attack?.sites ?? {}).sort((a, b) => a[0].localeCompare(b[0])), league = spike.all[map]?.sites ?? {}, t = theirs?.[side];
   return <section id="spike" className="spike-view" aria-labelledby="spike-title">
     <h2 id="spike-title">When the spike goes down</h2>
@@ -65,12 +71,14 @@ export function SpikeView({ data, spike, match, active, view, onView, onCard }: 
     <h3 className="part">Where and when {planter} plant</h3>
     {enough ? <div className="plants">
       <div className="mapwrap"><ViewSwitch view={view} onView={onView} />
-        {view === '3d' ? active && <Map3D map={map} g={g} show={solid} label={`Where ${planter} planted on ${g.name}, in 3D. The list of sites gives the same numbers.`} />
+        {view === '3d' ? active && <Map3D map={map} g={g} show={scene} label={`Where ${planter} planted on ${g.name}, in 3D. The list of sites gives the same numbers.`} />
           : <svg viewBox={`0 0 ${g.cols} ${g.rows}`} role="img" aria-label={`Where ${planter} planted on ${g.name}.`}>
             {g.outline.map((c) => <rect key={c} x={c % g.cols} y={Math.floor(c / g.cols)} width={1} height={1} className="floor" />)}
             {cells.map(({ cell, n }) => <circle key={cell} cx={(cell % g.cols) + 0.5} cy={Math.floor(cell / g.cols) + 0.5} r={0.34 + 0.75 * Math.sqrt(n / max)} fill={heat(n / max)} fillOpacity={0.82} stroke="#1c1029" strokeWidth={0.08}><title>{n} of {all} plants</title></circle>)}
             {labels.map((p) => <text key={p.name} x={p.x} y={p.y} className={`place ${p.kind}`}>{p.text}</text>)}
           </svg>}
+        {view === '3d' && <><div className="actions"><button type="button" onClick={() => setStory(playing ? null : 0)}>{playing ? 'Stop' : 'Plant the spike'}</button></div>
+          <p className="small">Plays a plant and the blast on the square they used most. It is faster than real: a real spike explodes after 45 seconds, and the blast is much bigger.</p></>}
       </div>
       <div>
         <ul className="sites">{sites.map(([s, v]) => <li key={s}><b>{s}</b> {v.plants} of {all} plants <span>won {v.wins} of {v.plants}{league[s]?.plants >= ENOUGH && `, all teams ${pct(league[s].wins / league[s].plants)}`}</span></li>)}</ul>

@@ -112,7 +112,7 @@ The GRID match data is licensed and is never in this repository. Clone
 outside this folder and set `STL_DATA_DIR` to its path. Commits and pushes that contain
 match data are stopped by `scripts/check-no-data.mjs`.
 
-Match data is provided by GRID. This project is not endorsed by Riot Games. Place names come from [valorant-api.com](https://valorant-api.com).
+Match data is provided by GRID. This project is not endorsed by Riot Games. All 3D characters and toy guns are our own designs, made in code (`src/toys.ts`, `src/mochi.js`); no VALORANT pictures or models are used. Place names come from [valorant-api.com](https://valorant-api.com).
 The code is under the [MIT licence](LICENSE). How it was built: [docs/BUILD_LOG.md](docs/BUILD_LOG.md).
 
 If Peekaboo helps you, a star is welcome.

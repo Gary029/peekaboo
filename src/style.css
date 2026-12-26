@@ -85,11 +85,24 @@ h3 { margin: 0; font-size: 21px; line-height: 1.25; overflow-wrap: anywhere; }
 .bars i { position: absolute; left: 10px; top: 4px; font-style: normal; font-size: 14px; font-weight: 800; }
 .tag { display: inline-block; border-radius: 6px; padding: 1px 10px; background: var(--blue); color: var(--ink); }
 .styles { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; } .styles li { border-radius: 14px; padding: 16px; background: var(--ground); min-width: 0; } .styles .team { grid-column: 1 / -1; background: var(--raise); }
+.toy { display: block; width: 96px; height: 96px; } .toy[hidden] { display: none; } .small-toy { width: 44px; height: 44px; flex: none; }
+.styles .toy { margin: -6px 0 2px -8px; } .with-toy .toy { float: right; width: 112px; height: 112px; margin: -10px -6px 0 8px; } .habits .with-toy { display: block; } .pistol-view > .toy { float: right; width: 120px; height: 120px; margin-top: -14px; }
+.crew { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; } .styles .crew li { display: grid; justify-items: center; padding: 0; background: none; text-align: center; } .crew .toy { width: 120px; height: 120px; margin: 0; } .crew span { color: var(--soft); font-size: 14px; }
+.sites .agent { display: flex; align-items: center; gap: 8px; padding-block: 4px; }
 .styles h4 { margin: 0; font-size: 20px; overflow-wrap: anywhere; } .styles p { margin: 6px 0; } .type { color: var(--yellow); }
 
 .spending { width: 100%; max-width: 860px; margin: 12px 0; border-collapse: collapse; border-radius: 14px; overflow: hidden; background: var(--ground); }
 .spending :is(th, td) { padding: 10px 14px; text-align: left; vertical-align: top; } .spending tbody tr { border-top: 2px solid var(--panel); }
 .spending span { display: block; font-size: 14px; font-weight: 400; color: var(--soft); } .spending td b { font-size: 20px; }
+.stage .lookback { margin: 0; padding: 0; background: none; clip-path: none; }
+.lookback-rows { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.lookback-rows li { display: flex; flex-direction: column; border-radius: 14px; padding: 18px; background: var(--ground); min-width: 0; } .lookback-rows p { margin: 6px 0; }
+.lookback-rows h4 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; } .lookback-rows h4 span { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+.lookback-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; } .lookback-pair p { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--raise); font-weight: 800; min-width: 0; }
+.lookback-pair span, .lookback-pair small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+.lookback-sum b { color: var(--yellow); }
+.lookback-word { align-self: flex-start; margin-top: auto !important; border-radius: 6px; padding: 2px 12px; font-weight: 800; }
+.lookback-word.came { background: var(--yellow); color: var(--ink); } .lookback-word.missed { background: var(--pink); color: var(--ink); } .lookback-word.untested { border: 2px solid var(--line); color: var(--soft); }
 @media (max-width: 760px) { .spending { font-size: 14px; } .spending :is(th, td) { padding: 8px 6px; } .spending td b { font-size: 17px; } .spending span { font-size: 12px; } }
 
 /* Eka: practice cards, bright like cards in a hand */
@@ -210,3 +223,8 @@ details summary { cursor: pointer; min-height: 44px; display: list-item; padding
 .tries { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; padding: 0; } .tries li { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; border: 2px solid var(--line); font-weight: 800; } .tries .now { border-color: var(--yellow); } .tries .good { background: var(--blue); color: var(--ink); border-color: var(--blue); } .tries .bad { border-style: dashed; color: var(--soft); text-decoration: line-through; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .bubble .job { font-size: 20px; font-weight: 700; } .mic { margin: 14px 0; } .mic .say-it { flex-wrap: wrap; } .mic .say-it input { flex: 1 1 200px; } .mic .go.on { background: var(--hot); }
+.outs { border: 0; margin: 16px 0; padding: 0; min-width: 0; } .outs legend { font-weight: 700; padding: 0; } .outs .tokens { margin: 8px 0; } .outs [aria-pressed='true'] { text-decoration: line-through; } .outs .foe [aria-pressed='true'] { background: var(--hot); color: var(--ink); box-shadow: 0 4px 0 #b32a50; } .outs .us [aria-pressed='true'] { background: var(--blue); color: var(--ink); }
+.dot.out { opacity: 0.4; } .wiped { font-family: 'Bagel Fat One', Figtree, sans-serif; font-size: 26px; color: var(--yellow); margin: 8px 0; }
+.picks { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; } .picks li, .one-player { border-radius: 14px; padding: 16px; background: var(--ground); min-width: 0; } .picks .toy { float: right; margin: -8px -8px 0 6px; } .picks p { margin: 6px 0; } .picks .kind { color: var(--yellow); font-weight: 800; margin: 0; } .picks h4, .one-player h4 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+.one-player { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; } .one-player > div { flex: 1 1 200px; min-width: 0; } .one-player .toy { width: 130px; height: 130px; } .standouts summary { cursor: pointer; padding: 10px 0; font-weight: 700; } .wide-table { overflow-x: auto; } .wide-table table { border-collapse: collapse; min-width: 640px; } .wide-table :is(th, td) { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--raise); vertical-align: top; font-size: 15px; }
+.tip.long { width: max-content; max-width: 240px; white-space: normal; line-height: 1.35; } .tip.under { transform: translate(-50%, 18px); }

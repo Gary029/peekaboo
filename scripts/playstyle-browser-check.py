@@ -15,7 +15,7 @@ with sync_playwright() as p:
         for m in maps:
             versus.nth(0).select_option(t); versus.nth(1).select_option(m)
             text = page.locator('#pe').text_content()
-            assert page.locator('.styles li').count() == 6 and not any(w in text for w in ('NaN', 'undefined', 'Infinity')), (t, m)
+            assert page.locator('.styles > li').count() == 6 and not any(w in text for w in ('NaN', 'undefined', 'Infinity')), (t, m)
     versus.nth(0).select_option(label='SwimTrek Blue'); versus.nth(1).select_option(label='Haven')
     text = page.locator('.styles').text_content()
     assert 'Operator team' in text and 'First fighter' in text and 'Usual mix on Haven' in text

@@ -2,7 +2,7 @@
 import type { SideName } from './map-counts.ts';
 import type { Round } from './types.ts';
 
-export type StyleMetric = 'first' | 'op' | 'uses' | 'setup';
+export type StyleMetric = 'first' | 'op' | 'uses' | 'setup' | 'net' | 'big';
 /** One number for one player or team in one round. `like` names what it is compared with. `weight` is the part of a round it stands for. */
 export type Mark = { metric: StyleMetric; who: string; team: string; like: string; value: number; weight: number; game: string; date: string };
 /** Abilities placed before the round or used before this many seconds are set-up. Survival, and for teams

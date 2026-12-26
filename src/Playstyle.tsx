@@ -1,5 +1,7 @@
-import { mixText, typeAnswer, typeOf, type TypeMix } from './agent-types.ts';
+import { mixText, typeAnswer, typeOf, TYPES, type TypeMix } from './agent-types.ts';
 import { nice } from './cards.ts';
+import { Toy } from './Toy.tsx';
+import { CREW } from './toys.ts';
 import type { MapData } from './data.ts';
 import { factOf, labelsOf, PLAYER_LABELS, TEAM_LABELS, type Label, type StyleCheck, type StyleFile } from './style-labels.ts';
 
@@ -24,11 +26,12 @@ export function Playstyle({ data, team, map, file, check, types, ours }: { data:
     <h3 className="part">Playstyle</h3>
     <ul className="styles">
       <li className="team"><h4>{name}</h4><Tags found={of(file.teams[team], TEAM_LABELS)} ours={ours} />
+        {mix && <ul className="crew">{TYPES.map((t, i) => mix[0][i] > 0 && <li key={t}><Toy kind={t} /><b>{mix[0][i]} {t}{mix[0][i] > 1 ? 's' : ''}</b><span>{CREW[t]}</span></li>)}</ul>}
         {mix && types && <p>Usual mix on {data.maps[map].name}: <b>{mixText(mix[0])}</b> <span className="small">({mix[1]} of {types.matches} {types.matches === 1 ? 'match' : 'matches'})</span></p>}
         {say && <p>{say}</p>}</li>
       {five.map((p) => { const agents = agentsOf(data, team, map, p), type = agents[0] && typeOf(agents[0]); return (
-        <li key={p}><h4>{data.players[p] ?? p}</h4>{agents[0] && <p className="small">{type && <b className={`type ${type}`}>{type}</b>} {agents.slice(0, 2).map(nice).join(', ')} on {data.maps[map].name}</p>}<Tags found={of(file.players[p], PLAYER_LABELS)} ours={ours} /></li>); })}
+        <li key={p}>{type && <Toy kind={type} />}<h4>{data.players[p] ?? p}</h4>{agents[0] && <p className="small">{type && <b className={`type ${type}`}>{type}</b>} {agents.slice(0, 2).map(nice).join(', ')} on {data.maps[map].name}</p>}<Tags found={of(file.players[p], PLAYER_LABELS)} ours={ours} /></li>); })}
     </ul>
-    <p className="small">From all four maps, next to others on the same agent, map and side. Operator use is next to all players.{check && check.players.labels > 0 && ` This is a tendency, not a promise. We tested ${check.players.labels} player labels on later matches: ${pct(check.players.sameSide)} still leaned the same way, but only ${pct(check.players.sameLabel)} were strong enough for the same label again (by chance: about ${pct(check.players.anyone)}). Team labels were too few to test well.`}</p>
+    <p className="small">Bonk, Peep, Puff and Dome are our own characters, one for each agent type. They are not VALORANT agents. Labels are from all four maps, next to others on the same agent, map and side. Operator use is next to all players.{check && check.players.labels > 0 && ` This is a tendency, not a promise. We tested ${check.players.labels} player labels on later matches: ${pct(check.players.sameSide)} still leaned the same way, but only ${pct(check.players.sameLabel)} were strong enough for the same label again (by chance: about ${pct(check.players.anyone)}). Team labels were too few to test well.`}</p>
   </>;
 }

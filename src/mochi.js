@@ -1,4 +1,5 @@
-// Peekaboo's three mascots. Needs three.js r128.
+// Peekaboo's three mascots, and the four smaller animals for the agent types (bonk, peep, puff, dome). Needs three.js r128.
+// All of them are our own designs. They do not copy any VALORANT agent.
 // Each body is one soft skin over a spine of bones. Ears, arms, wings and tails are skins over a row of bones too,
 // and springs move those bones, so every part starts late and settles softly.
 // const m = Mochi(canvas, 'pe' | 'eka' | 'boo'); m.set(value); m.play();
@@ -7,7 +8,7 @@ window.Mochi=(()=>{
 const {sin,cos,abs,min,max,PI,sqrt,floor}=Math,V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),mix=(a,b,u)=>a+(b-a)*u;
 const cl=(x,a=0,b=1)=>min(b,max(a,x)),smooth=(x,a,b)=>{const u=cl((x-a)/(b-a));return u*u*(3-2*u)};
 const rnd=i=>{const s=sin(i*127.1+11.7)*43758.5453;return s-floor(s)};
-const INK='#22162b',CREAM='#fff3e0',PINK='#ff9fa8',SKIN={pe:'#ff7d6c',eka:'#f7b267',boo:'#8570b5'},GEAR={pe:'#4fa3ff',eka:'#ff5c86',boo:'#ffd23f'};
+const INK='#22162b',CREAM='#fff3e0',PINK='#ff9fa8',SKIN={pe:'#ff7d6c',eka:'#f7b267',boo:'#8570b5',bonk:'#ef6f93',peep:'#8ccf6e',puff:'#e6e9ff',dome:'#f3df9a'},GEAR={pe:'#4fa3ff',eka:'#ff5c86',boo:'#ffd23f',bonk:'#ffd23f',peep:'#ff7d6c',puff:'#4fa3ff',dome:'#ff5c86'};
 const mat=(h,r=.62)=>new THREE.MeshStandardMaterial({color:new THREE.Color(h).convertSRGBToLinear(),roughness:r});
 const soft=(h,r)=>{const m=mat(h,r);m.skinning=true;return m};
 const SPH=new THREE.SphereGeometry(1,48,32);
@@ -78,6 +79,13 @@ const hop=(a,h,air=.42,wind=.13)=>a<0||a>wind+air+.1?{y:0,s:1,up:false}:a<wind?{
 /** Where the mascot looks when nobody is pointing at it. */
 const glance=t=>{const i=floor(t/2.9),r=rnd(i),s=rnd(i+40);return r<.4?[0,0]:[(s-.5)*1.5,(rnd(i+80)-.5)*.5]};
 
+/** What the four smaller animals have in common: arms, feet, a hop, and looking around. */
+const pair=f=>[-1,1].map(f),small=(g,b,kind,{ears,pitch,yaw,more,duck})=>{
+ const arms=pair(s=>arm(g,SKIN[kind],s,.56)),feet=pair(s=>{const f=group(g,s*.36,.08,.72);ball(f,kind==='puff'?'#ffb98f':SKIN[kind],[0,0,0],[.22,.1,.26]);f.y=spring(260,.5,.08);return f});let wasUp=false;
+ return{...b,start:0,long:1.5,step(v,t,dt,{look,act}){const on=act>=0&&act<1.2,h=hop(duck?act-.55:act,.34),low=duck&&on&&act<.55?.16*sin(PI*act/.55):0,l=look??glance(t);if(wasUp&&!h.up)b.sp.sq.v-=2;wasUp=h.up;
+  b.move(dt,{y:h.y,squash:h.s-low+sin(t*2.4)*.013,roll:.06*sin(t*1.2),yaw:l[0]*.7+(yaw?yaw(act):0),pitch:l[1]*.35+(pitch?pitch(act):0)});b.face(t,l,1+(on?.08:0),low*4);
+  arms.forEach((a,i)=>{const s=i?1:-1;a.step(dt,b.at(b.waist,s*.82,.62-.34,.2),V(s*(h.up?1.3:1.06),(h.up?1.15:.4)+h.y,.46))});ears.forEach(e=>e.step(dt));feet.forEach(f=>{f.position.y=f.y.to(.08+h.y*.9,dt);f.rotation.x=h.up?.45:0});more&&more(t)}}};
+
 const make={
 pe(g){
  const b=base(g,'pe',[1.02,.94,.92]);b.lips.visible=false;
@@ -131,7 +139,34 @@ boo(g){
   thud.to(1,dt);box.scale.set(2-thud.x,thud.x,2-thud.x);flaps.forEach(f=>f.rotation.z=-f.s*f.a.to(.5-.1*sin(t*1.1+f.s),dt));
   arms.forEach((a,i)=>{const q=i?1:-1,rim=V(q*.6,H+.07,Z+.06),wave=!on&&i===1&&s>3?smooth(sin(t*.6+2),.9,.97):0,air=V(q*(1.2+.05*sin(t*17+i)),1.62+up,.62);if(wave)rim.lerp(V(1.28+.2*sin(t*9),1.6+up,.55),wave);a.step(dt,b.at(b.waist,q*.72,.6-.34,.3),rim.lerp(air,yell))});
   tl.follow(tail.step(dt),FRONT);
-  const z=max(0,pop.to(s>3.4?1:0,dt)),head=b.at(b.crown,0,1.61,0);bang.visible=z>.03;bang.position.set(head.x*.8,head.y+.32,.2);bang.scale.setScalar(max(.01,z));bang.rotation.z=sin(t*3.2)*.1}}}};
+  const z=max(0,pop.to(s>3.4?1:0,dt)),head=b.at(b.crown,0,1.61,0);bang.visible=z>.03;bang.position.set(head.x*.8,head.y+.32,.2);bang.scale.setScalar(max(.01,z));bang.rotation.z=sin(t*3.2)*.1}}},
+// The four animals for the agent types. They share the mascots' body, face, headset, arms and springs.
+// Bonk goes in first: a small rhino that charges with its head down.
+bonk(g){
+ const b=base(g,'bonk',[1.02,.94,.92]),ears=pair(s=>onHead(g,b,SKIN.bonk,[0,.33,.66,1].map(u=>[s*(.56+.16*u),1.36+.36*u,-.02]),u=>.2*sqrt(cl(1-(1.75*u-.75)**2)),{flat:.55,stiff:560,loose:.26}));
+ const nose=b.on(0,-.2,-.02);ball(nose,'#ffc4cf',[0,0,0],[.36,.24,.17]);for(const s of[-1,1])ball(nose,INK,[s*.12,.03,.165],[.03,.042,.02],.4);b.lips.position.set(0,-.13,.13);
+ const horn=add(b.on(0,.12,-.06),drop(.16,.62),mat(CREAM,.5));horn.rotation.x=.62;const tie=add(horn,new THREE.TorusGeometry(.13,.035,12,28),mat(GEAR.bonk,.5),0,.1,0);tie.rotation.x=PI/2;
+ return small(g,b,'bonk',{ears,pitch:a=>a>=0&&a<1?.5*sin(PI*cl(a/.5)):0})},
+// Peep looks for people: a frog with big goggles.
+peep(g){
+ const b=base(g,'peep',[1.04,.84,.92]);ball(b.on(0,-.78,-.05),CREAM,[0,0,0],[.46,.24,.1]);b.lips.scale.setScalar(1.7);b.lips.position.y=.02;
+ b.eyes.forEach((e,i)=>{const s=i?1:-1,k=group(b.head,s*.44,.98,.3);ball(k,SKIN.peep,[0,0,0],[.36,.36,.33]);ball(k,'#fff',[0,.02,.2],[.27,.27,.15],.3);const o=add(k,new THREE.TorusGeometry(.29,.06,16,44),mat(GEAR.peep,.4),0,.02,.24);o.scale.z=1.3;const p=group(k,-s*.03,.02,.35);e.position.set(0,0,0);e.quaternion.identity();p.add(e)});
+ b.set.children[0].visible=false;
+ return small(g,b,'peep',{ears:[],yaw:a=>a>=0&&a<1.1?.9*sin(a/1.1*PI*2):0})},
+// Puff blocks the view: a sheep made of smoke.
+puff(g){
+ const b=base(g,'puff',[.98,.9,.88]),q=b.body.geometry.attributes.position,c=[],w=new THREE.Color(SKIN.puff).convertSRGBToLinear(),f=new THREE.Color('#ffcfae').convertSRGBToLinear();
+ for(let i=0;i<q.count;i++){const u=q.getZ(i)<0?0:1-smooth(Math.hypot(q.getX(i)/.7,(q.getY(i)-.78)/.5),.86,1),k=w.clone().lerp(f,u);c.push(k.r,k.g,k.b)}b.body.geometry.setAttribute('color',new THREE.Float32BufferAttribute(c,3));b.body.material.color.set('#fff');b.body.material.vertexColors=true;
+ const wool=[];for(let i=0;i<11;i++){const a=i/11*PI*2;wool.push([sin(a)*.98,.06+cos(a)*.7,.27])}for(let i=0;i<9;i++)wool.push([i/9*PI*2,.95,.36],[1.35+i/8*3.6,.35,.36],[1.35+i/8*3.6,-.25,.33]);wool.push([0,1.5,.36]);for(const[a,h,z]of wool)ball(b.on(a,h,-.1),SKIN.puff,[0,0,0],[z,z,z],.85);
+ const ears=pair(s=>onHead(g,b,'#ffb98f',[0,.33,.66,1].map(u=>[s*(.82+.36*u),1.2-.1*u-.22*u*u,.22]),u=>.15*sqrt(cl(1-(2*u-1)**2)),{flat:.6,stiff:420,loose:.24}));
+ const fog=[0,1,2].map(i=>ball(g,'#a9d3ff',[0,0,0],[.1,.1,.1],.8));
+ return small(g,b,'puff',{ears,more(t){fog.forEach((o,i)=>{const u=(t*.22+i/3)%1;o.position.set(1.15+.12*sin(t+i*2),1.5+u*.85,.1);o.scale.setScalar(.03+.15*sin(PI*u))})}})},
+// Dome guards a place: a tortoise under its own roof.
+dome(g){
+ const b=base(g,'dome',[.96,.86,.86]),roof=group(b.head,0,.2,-.14);roof.rotation.x=-.5;b.set.children[0].visible=false;
+ const cap=add(roof,new THREE.SphereGeometry(1,56,30,0,PI*2,0,PI*.5),mat('#3fa89d'));cap.scale.set(1.12,1.0,1.08);const rim=add(roof,new THREE.TorusGeometry(1,.1,18,64),mat(CREAM,.6));rim.rotation.x=PI/2;rim.scale.set(1.11,1.07,1);
+ for(const[a,h]of[[0,.62],[1.05,.55],[-1.05,.55],[2.4,.6],[-2.4,.6],[0,1.45]]){const d=V(sin(a)*cos(h)*1.12,sin(h),cos(a)*cos(h)*1.08),k=group(roof,d.x*.985,d.y*.985,d.z*.985);k.quaternion.setFromUnitVectors(FRONT,V(d.x/1.25,d.y,d.z/1.17).normalize());ball(k,'#8fe0c8',[0,0,0],[.21,.21,.07],.6)}
+ return small(g,b,'dome',{ears:[],duck:true})}};
 
 /** Runs a mascot at a fixed pace, so the same time always gives the same picture. */
 const rig=(g,kind)=>{const m=make[kind](g);let t=0;return{...m,time:()=>t,run(to,v,o){for(let n=0;t<to-1e-6&&n<4000;n++){const d=min(1/120,to-t);t+=d;const p=typeof o==='function'?o(t):o;m.step(typeof v==='function'?v(t):v,t,d,{look:p.look??null,act:p.act??-1})}}}};

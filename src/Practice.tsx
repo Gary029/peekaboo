@@ -4,10 +4,13 @@ import { day, type MatchUp } from './Boo';
 import { Floor, LENGTH, TICK, type Bot, type BotTeam, type League, type Typical } from './bots.ts';
 import { nice, type Card } from './cards.ts';
 import { CLOUD9_GC, type MapData, type WatchData } from './data.ts';
+import { abilityKind, KIND_WORDS } from './ability-kinds.ts';
+import { typeOf, TYPES } from './agent-types.ts';
+import { CREW } from './toys.ts';
 import { Map3D, ViewSwitch, type View } from './Map3D';
 import { placeLabels } from './MapView';
 import { COLUMNS, merge, readRounds } from './own-rounds.ts';
-import { botsFor, ENOUGH, fileNames, MANY, playRound, rarePlays, sideName, siteCell, sites as sitesOf, spawn, STYLES, tryMany, walkPlan, type Files, type Picks, type Setup, type Side, type Spec, type Style } from './round.ts';
+import { botsFor, ENOUGH, fileNames, MANY, playRound, rarePlays, sideName, siteCell, sites as sitesOf, spawn, STYLES, tryMany, walkPlan, type Files, type Line, type Picks, type Setup, type Side, type Spec, type Style } from './round.ts';
 import { SoWhat } from './SoWhat.tsx';
 import { botsAnswer } from './so-what.ts';
 import { callouts } from './callouts.ts';
@@ -104,6 +107,9 @@ function Players({ name, data, team, bots, picks, typical, league, onChange, onR
   </details>;
 }
 
+/** What one mark on the map was: the ability, who used it, when, and what it does. */
+const castSays = (l: Line) => { const [word, what] = KIND_WORDS[abilityKind(l.ability ?? '')]; return `${nice(l.ability ?? '')} by ${l.who}, ${Math.floor(l.t)} s. ${word}: ${what}.`; };
+
 function Arena({ data, watch, match, got, own, active, view, onView, onPractise, onBoo }: { view: View; onView: (v: View) => void; data: MapData; watch: WatchData; match: MatchUp; got: Loaded; own: BotTeam[]; active: boolean; onPractise: (c: Card) => void; onBoo: () => void }) {
   const g = data.maps[match.map], floor = useMemo(() => new Floor(g), [g]), labels = useMemo(() => placeLabels(g), [g]);
   const theirData = useMemo(() => merge(got.theirs, own), [got, own]), ourData = useMemo(() => merge(got.ours, own), [got, own]), side = got.theirs.side, ourSide = got.ours.side;
@@ -122,7 +128,15 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
   const rare = useMemo(() => rarePlays(watch, match.team, match.map, side, theirs), [watch, match, side, theirs]);
   const setup = useMemo((): Setup => ({ d: data, g, floor, side, theirs, ours: ourBots, plan: who === 'plan' ? planned : null, picks, rare, focus }), [data, g, floor, side, theirs, ourBots, who, planned, picks, rare, focus]);
   const spec: Spec = { team: match.team, map: match.map, side, seed, surprise, focus, matches: theirM.on.map((m) => m.id), picks, ...(who === 'plan' ? { plan } : { ourMatches: ourM.on.map((m) => m.id) }) };
-  const now = useMemo(() => playRound(setup, seed, surprise), [setup, seed, surprise]), { ourPaths, log } = now;
+  const now = useMemo(() => playRound(setup, seed, surprise), [setup, seed, surprise]), { ourPaths } = now;
+  // The bots do not fight. The coach says who goes out and when, and that player does nothing after it.
+  const [outs, setOuts] = useState<Record<string, number>>({}), log = useMemo(() => now.log.filter((l) => (l.about ?? []).every((p) => outs[p] === undefined || l.t <= outs[p])), [now, outs]);
+  useEffect(() => setOuts({}), [now]);
+  const gone = (id: string) => outs[id] !== undefined && outs[id] <= t, wiped = (['foe', 'us'] as const).flatMap((team) => { const n = team === 'foe' ? now.theirs.length : ourPaths.length, times = Array.from({ length: n }, (_, i) => outs[`${team}${i}`]); return n > 1 && times.every((x) => x !== undefined && x <= t) ? [{ out: team, at: Math.max(...times) }] : []; })[0];
+  const [last, setLast] = useState(''), toggle = (id: string) => { const next = { ...outs }; if (gone(id)) delete next[id]; else next[id] = t; setLast(gone(id) ? '' : id); setAfter(0); setOuts(next); };
+  // While the clock stands still, the newest player to go out still falls, and a team wipe still plays.
+  const [after, setAfter] = useState(0), lastAt = outs[last];
+  useEffect(() => { setAfter(0); if (lastAt === undefined || playing || t !== lastAt) return; const from = performance.now(); let f = requestAnimationFrame(function tick(at) { const s = Math.max(0, at - from) / 1000; setAfter(s); if (s < 3) f = requestAnimationFrame(tick); }); return () => cancelAnimationFrame(f); }, [last, lastAt, playing, t]);
   const past = log.filter((l) => l.t <= t), list = useRef<HTMLOListElement>(null);
   useEffect(() => { if (list.current) list.current.scrollTop = list.current.scrollHeight; }, [past.length]); // keep the newest line in view
 
@@ -165,23 +179,25 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
   const spot = (path: number[], time: number) => { const k = Math.min(path.length - 1, Math.floor(time / TICK)), f = time / TICK - k, a = xy(path[k]), b = xy(path[Math.min(path.length - 1, k + 1)]); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; };
   const ground = useMemo(() => g.outline.map((c) => <rect key={c} x={c % g.cols} y={Math.floor(c / g.cols)} width={1} height={1} className="floor" />), [g]);
   // Players standing in one square are placed around it, so every one stays readable.
-  const crowd = (paths: number[][]) => paths.map((p, i) => {
-    const [px, py] = spot(p, t), before = paths.slice(0, i).filter((q) => Math.hypot(spot(q, t)[0] - px, spot(q, t)[1] - py) < 0.8).length, [ox, oy] = [[0, 0], [1.25, 0], [0.6, 1.1], [-0.65, 1.1], [-1.25, 0]][before];
+  const until = (id: string) => Math.min(t, outs[id] ?? Infinity);
+  const crowd = (paths: number[][], team: string) => paths.map((p, i) => {
+    const [px, py] = spot(p, until(`${team}${i}`)), before = paths.slice(0, i).filter((q, j) => { const o = spot(q, until(`${team}${j}`)); return Math.hypot(o[0] - px, o[1] - py) < 0.8; }).length, [ox, oy] = [[0, 0], [1.25, 0], [0.6, 1.1], [-0.65, 1.1], [-1.25, 0]][before];
     return [Math.min(g.cols - 0.7, Math.max(0.7, px + ox)), Math.min(g.rows - 0.7, py + oy)];
   });
   const solid = useMemo(() => {
     if (view !== '3d') return {};
-    const pawns = (paths: number[][], team: 'us' | 'foe', full: (i: number) => string) => crowd(paths).map(([x, y], i) => { const a = spot(paths[i], t), b = spot(paths[i], Math.min(LENGTH, t + TICK)); return { x, y, team, name: full(i), to: [b[0] - a[0], b[1] - a[1]] as [number, number] }; });
+    const pawns = (paths: number[][], team: 'us' | 'foe', full: (i: number) => string, agent: (i: number) => string | undefined) => crowd(paths, team).map(([x, y], i) => { const id = `${team}${i}`, a = spot(paths[i], t), b = spot(paths[i], Math.min(LENGTH, t + TICK)), type = agent(i); return { x, y, ...(gone(id) && { out: t - outs[id] + (t !== outs[id] ? 0 : id === last ? after : 9) }), team, name: full(i), type: type ? typeOf(type) : null, to: [b[0] - a[0], b[1] - a[1]] as [number, number] }; });
     return {
-      pawns: [...pawns(ourPaths, 'us', (i) => (who === 'plan' ? String(i + 1) : name(now.ours[i].player))), ...pawns(now.theirs.map((r) => r.path), 'foe', (i) => name(now.theirs[i].player))],
-      casts: past.filter((l) => l.foe !== null).map((l) => ({ cell: l.cell, team: l.foe ? 'foe' as const : 'us' as const, fresh: t - l.t < 2 })), rings: past.filter((l) => l.foe === null && t - l.t < 2.5).map((l) => l.cell),
+      pawns: [...pawns(ourPaths, 'us', (i) => (who === 'plan' ? String(i + 1) : name(now.ours[i].player)), (i) => (who === 'plan' ? undefined : ourBots[i]?.agent)), ...pawns(now.theirs.map((r) => r.path), 'foe', (i) => name(now.theirs[i].player), (i) => theirs[i]?.agent)],
+      casts: past.filter((l) => l.foe !== null).map((l) => { const kind = abilityKind(l.ability ?? ''), [word] = KIND_WORDS[kind], its = nice(l.ability ?? ''); return { cell: l.cell, team: l.foe ? 'foe' as const : 'us' as const, age: t - l.t, kind, name: kind === 'other' ? its : `${word}: ${its}`, short: kind === 'other' ? its : word, tip: castSays(l) }; }), rings: past.filter((l) => l.foe === null && t - l.t < 2.5).map((l) => l.cell),
       routes: who === 'plan' && t === 0 ? plan.map((_, i) => ({ cells: [...new Set(planned[i])], on: i === token })) : [], shout: rare1 && t >= rare1.t && t - rare1.t < 5 ? { cell: rare1.cell, text: 'Boo!' } : null,
+      wipe: wiped ? { out: wiped.out, age: t - wiped.at + after } : null, speed: playing ? fast : 1,
     };
-  }, [view, t, now, ourPaths, plan, token, who, g]);
-  const dots = (paths: number[][], cls: string, tag: (i: number) => string) => paths.map((p, i) => {
-    const [x, y] = crowd(paths)[i];
-    const trail = [6, 5, 4, 3, 2, 1, 0].map((n) => spot(p, Math.max(0, t - n * TICK)).join(',')).join(' ');
-    return <g key={i} className={`dot ${cls}`}><polyline points={trail} /><circle cx={x} cy={y} r={0.62} /><text x={x} y={y}>{tag(i)}</text></g>;
+  }, [view, t, now, ourPaths, plan, token, who, g, outs, last, after, fast, playing]);
+  const dots = (paths: number[][], cls: 'us' | 'foe', tag: (i: number) => string) => paths.map((p, i) => {
+    const [x, y] = crowd(paths, cls)[i], id = `${cls}${i}`;
+    const trail = [6, 5, 4, 3, 2, 1, 0].map((n) => spot(p, Math.max(0, until(id) - n * TICK)).join(',')).join(' ');
+    return <g key={i} className={`dot ${cls}${gone(id) ? ' out' : ''}`}><polyline points={trail} /><circle cx={x} cy={y} r={0.62} /><text x={x} y={y}>{tag(i)}</text></g>;
   });
   const thin = theirs.filter((b) => b.rounds < FEW), count = (n: number) => n.toFixed(1);
   const card = (): Card => {
@@ -205,7 +221,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
           {labels.map((p) => <text key={p.name} x={p.x} y={p.y} className={`place ${p.kind}`}>{p.text}</text>)}
           {who === 'plan' && t === 0 && plan.map((s, i) => <polyline key={i} className={`route${i === token ? ' on' : ''}`} points={[...new Set(planned[i])].map((c) => xy(c).join(',')).join(' ')} />)}
           {cursor !== null && who === 'plan' && <rect x={(cursor % g.cols) + 0.05} y={Math.floor(cursor / g.cols) + 0.05} width={0.9} height={0.9} className="picked" />}
-          {past.filter((l) => l.foe !== null).map((l, i) => { const [x, y] = xy(l.cell); return <g key={i} className={`cast ${l.foe ? 'foe' : 'us'}${t - l.t < 2 ? ' new' : ''}`}><rect x={x - 0.36} y={y - 0.36} width={0.72} height={0.72} transform={`rotate(45 ${x} ${y})`} /></g>; })}
+          {past.filter((l) => l.foe !== null).map((l, i) => { const [x, y] = xy(l.cell); return <g key={i} className={`cast ${l.foe ? 'foe' : 'us'}${t - l.t < 2 ? ' new' : ''}`}><rect x={x - 0.36} y={y - 0.36} width={0.72} height={0.72} transform={`rotate(45 ${x} ${y})`} /><title>{castSays(l)}</title></g>; })}
           {dots(ourPaths, 'us', (i) => (who === 'plan' ? String(i + 1) : name(now.ours[i].player).slice(0, 2)))}
           {dots(now.theirs.map((r) => r.path), 'foe', (i) => name(now.theirs[i].player).slice(0, 2))}
           {past.filter((l) => l.foe === null && t - l.t < 2.5).map((l, i) => { const [x, y] = xy(l.cell); return <circle key={i} cx={x} cy={y} r={1.5} className="meet" />; })}
@@ -213,7 +229,9 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         </svg>}
         <div className="clock"><button type="button" className="go" onClick={start}>{playing ? 'Pause' : t > 0 && t < LENGTH ? 'Go on' : 'Play'}</button>
           <input type="range" min={0} max={LENGTH} step={0.5} value={t} aria-label="Seconds into the round" onChange={(e) => { setPlaying(false); setT(Number(e.target.value)); }} /><output>{Math.floor(t)} s</output></div>
-        <p className="small">Pink: {data.teams[match.team]}. Blue: Cloud9 GC. Diamonds show where a player stood when using an ability. Walls are approximate, so real routes can take longer. {t >= FRESH && <b>After about {FRESH} seconds, a bot walks more like any player of its agent.</b>}</p>
+        {wiped && <p className="wiped" role="status">{wiped.out === 'foe' ? data.teams[match.team] : 'Cloud9 GC'}: all out!</p>}
+        <p className="small">Pink: {data.teams[match.team]}. Blue: Cloud9 GC. {view === '3d' ? 'Effects and small marks show where a player stood when using an ability. They do not show where it landed or how far it reached. Point at a mark, or tap it, to see what it was.' : 'Diamonds show where a player stood when using an ability.'} Walls are approximate, so real routes can take longer. {t >= FRESH && <b>After about {FRESH} seconds, a bot walks more like any player of its agent.</b>}</p>
+        {view === '3d' && <p className="small">Players: {TYPES.map((x) => `${CREW[x]} is ${x === 'Initiator' ? 'an' : 'a'} ${x}`).join(', ')}.{who === 'plan' && ' Your five have no agent yet, so they are plain blue friends.'} Abilities: smoke puffs block the view, a star burst blinds, blocks rise for a wall, a dome drops for a trap, rings look for people, flames do damage, and beads are anything else. The name shows for a moment beside each effect.</p>}
       </div>
 
       <div className="side">
@@ -222,6 +240,11 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
           <button type="button" onClick={() => setMany(tryMany(setup))}>Try {MANY} rounds</button>
           <button type="button" onClick={() => onPractise(card())}>Practise this round</button>
         </div>
+        <fieldset className="outs"><legend>Who is out?</legend>
+          <p className="small">The bots do not fight. Stop the round and tap a player who loses a fight. They stop there, and all five out ends it.</p>
+          {([['foe', data.teams[match.team], now.theirs.map((r) => name(r.player))], ['us', 'Cloud9 GC', ourPaths.map((_, i) => (who === 'plan' ? `Player ${i + 1}` : name(now.ours[i].player)))]] as const).map(([team, title, names]) => <div key={team} className={`tokens ${team}`} role="group" aria-label={`${title}: who is out`}>{names.map((n, i) => <button key={i} type="button" className="wide" aria-pressed={gone(`${team}${i}`)} onClick={() => { setPlaying(false); toggle(`${team}${i}`); }}>{n}</button>)}</div>)}
+          {Object.keys(outs).length > 0 && <button type="button" className="link" onClick={() => setOuts({})}>Everyone back in</button>}
+        </fieldset>
         <div className="filters">
           <label>Speed<select value={fast} onChange={(e) => setFast(Number(e.target.value))}><option value={1}>Real time</option><option value={3}>3 times</option><option value={6}>6 times</option></select></label>
           <label>Boo's surprise<select value={surprise && rare.length ? 'yes' : 'no'} disabled={!rare.length} onChange={(e) => { setSurprise(e.target.value === 'yes'); setT(0); }}><option value="yes">One rare play</option><option value="no">{rare.length ? 'Off' : 'None found here'}</option></select></label>

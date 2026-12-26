@@ -6,6 +6,7 @@ import type { MapData } from './data.ts';
 import { pistolCard, pistolCsv, pistolSay, secondRound, useProof, useTitle, type PistolCheck, type Side } from './pistol-logic.ts';
 import { saveFile } from './save-file.ts';
 import { SoWhat } from './SoWhat.tsx';
+import { Toy } from './Toy.tsx';
 
 const pct = (v: number) => `${Math.round(100 * v)}%`, many = (n: number) => n.toLocaleString('en-GB');
 
@@ -15,6 +16,7 @@ export function PistolView({ data, pistol, check, match, onCard }: { data: MapDa
   const s = pistol.sides[`${team}|${map}|${side}`], t = pistol.teams[team], own = secondRound(pistol, team), { all } = pistol;
   const sites = Object.entries(s?.sites ?? {}).sort((a, b) => a[0].localeCompare(b[0])), lost = all.saved.halves + all.bought.halves;
   return <section id="pistol" className="pistol-view" aria-labelledby="pistol-title">
+    <Toy kind="pistol" />
     <h2 id="pistol-title">Pistol rounds</h2>
     <p>Rounds 1 and 13, and the two rounds after them. Everyone starts with little money, so one plan can decide several rounds.</p>
     <div className="modes" role="group" aria-label="Their side">

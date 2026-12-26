@@ -6,8 +6,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const steps = [
   'extract', 'extract:routes', 'extract:gear',
-  'export:map', 'export:bots', 'export:slices', 'export:heights', 'export:usual', 'export:styles', 'export:watch',
-  'export:spending', 'export:surprises', 'export:spike', 'export:pistol', 'export:live', 'train:site', 'export:answers',
+  'export:map', 'export:bots', 'export:slices', 'export:heights', 'export:usual', 'export:styles', 'export:players', 'export:watch',
+  'export:spending', 'export:surprises', 'export:spike', 'export:pistol', 'export:live', 'train:site', 'export:answers', 'export:look-back',
   'verify', 'evaluate', 'check:habits', 'check:bots', 'check:usual', 'check:styles', 'check:watch',
   'check:spike', 'check:pistol', 'check:live', 'check:site', 'check:gear', 'check:answers', 'check:data',
 ];

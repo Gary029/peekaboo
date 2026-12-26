@@ -51,7 +51,7 @@ export function walkPlan(plan: number[][], home: number, floor: Floor): number[]
 }
 
 export type Setup = { d: MapData; g: MapInfo; floor: Floor; side: Side; theirs: Bot[]; ours: Bot[]; plan: number[][] | null; picks: Picks; rare: Rare[]; focus?: Focus };
-export type Line = { t: number; foe: boolean | null; boo: boolean; cell: number; who: string; text: string };
+export type Line = { t: number; foe: boolean | null; boo: boolean; cell: number; who: string; text: string; ability?: string; /** like foe0 or us3 */ about?: string[] };
 export type Round = { theirs: Run[]; ours: Run[]; ourPaths: number[][]; meets: Meet[]; log: Line[] };
 /** `plan` holds the walked paths of a drawn plan, or null when our own bots play. */
 export function playRound(s: Setup, seed: number, boo: boolean): Round {
@@ -59,8 +59,8 @@ export function playRound(s: Setup, seed: number, boo: boolean): Round {
   const roll = dice(seed * 7919), rare = boo && s.rare.length ? s.rare[Math.floor(roll() * s.rare.length)] : null;
   const theirs = squad(s.theirs, s.picks, g, floor, s.side, roll, rare, s.focus), ours = s.plan ? [] : squad(s.ours, s.picks, g, floor, other(s.side), roll), ourPaths = s.plan ?? ours.map((r) => r.path);
   const meets = meetings(ourPaths, theirs.map((r) => r.path), floor), our = (i: number) => (s.plan ? `Your player ${i + 1}` : name(ours[i].player));
-  const calls = (runs: Run[], foe: boolean): Line[] => runs.flatMap((r) => r.calls.map((c) => ({ t: c.t, foe, boo: !!c.boo, cell: c.cell, who: name(r.player), text: `${name(r.player)}: ${nice(c.ability)}, ${place(c.place)}` })));
-  const log = [...calls(theirs, true), ...calls(ours, false), ...meets.map((m): Line => ({ t: m.t, foe: null, boo: false, cell: m.cell, who: '', text: `${our(m.ours)} would meet ${name(theirs[m.theirs].player)} near ${place(g.near[m.cell])}` }))].sort((a, b) => a.t - b.t);
+  const calls = (runs: Run[], foe: boolean): Line[] => runs.flatMap((r, i) => r.calls.map((c) => ({ t: c.t, foe, boo: !!c.boo, cell: c.cell, who: name(r.player), text: `${name(r.player)}: ${nice(c.ability)}, ${place(c.place)}`, ability: c.ability, about: [`${foe ? 'foe' : 'us'}${i}`] })));
+  const log = [...calls(theirs, true), ...calls(ours, false), ...meets.map((m): Line => ({ t: m.t, foe: null, boo: false, cell: m.cell, who: '', text: `${our(m.ours)} would meet ${name(theirs[m.theirs].player)} near ${place(g.near[m.cell])}`, about: [`us${m.ours}`, `foe${m.theirs}`] }))].sort((a, b) => a.t - b.t);
   return { theirs, ours, ourPaths, meets, log };
 }
 

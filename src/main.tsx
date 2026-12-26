@@ -18,12 +18,14 @@ import { PistolView } from './Pistol';
 import type { PistolCheck } from './pistol-logic.ts';
 import type { PistolData } from '../pipeline/pistol.ts';
 import type { LiveData } from '../pipeline/live.ts';
+import type { PlayerFile } from './player-logic.ts';
 import type { StyleCheck, StyleFile } from './style-labels.ts';
 import { withOwn } from './own-counts.ts';
 import { readRounds } from './own-rounds.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';
 import type { SurprisesData } from '../pipeline/surprise-types.ts';
 import type { AnswersCheck, AnswersData } from './answers.ts';
+import type { LookBackFile } from './look-back-logic.ts';
 import './style.css';
 
 const get = (name: string) => fetch(`${import.meta.env.BASE_URL}results/${name}.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))));
@@ -40,7 +42,7 @@ const SCOUTS: { kind: Kind; name: string; verb: string; text: string; to: Screen
 const asked = (): Screen => { const h = location.hash.slice(1) as Screen; return new URLSearchParams(location.search).has('plan') ? 'plan' : SCREENS.includes(h) ? h : 'pe'; };
 
 /** Everything about one match-up. All screens stay loaded, so nothing typed is lost when you switch. */
-function Game({ data: published, watch, usual, spending, surprises, gearCheck, check, usualCheck, answers, answersCheck, spike, styles, stylesCheck, pistol, pistolCheck, live, liveCheck, model, modelCheck }: { model: SiteModel | null; modelCheck: ModelCheck | null; live: LiveData; liveCheck: LiveCheck | null; pistol: PistolData | null; pistolCheck: PistolCheck | null; styles: StyleFile | null; stylesCheck: StyleCheck | null; spike: SpikeData | null; data: MapData; watch: WatchData; usual: UsualData; spending: SpendingData; surprises: SurprisesData; gearCheck: GearCheck | null; check: Check | null; usualCheck: UsualCheck | null; answers: AnswersData | null; answersCheck: AnswersCheck | null }) {
+function Game({ data: published, watch, usual, spending, surprises, gearCheck, check, usualCheck, answers, answersCheck, lookBack, spike, standing, styles, stylesCheck, pistol, pistolCheck, live, liveCheck, model, modelCheck }: { standing: PlayerFile | null; model: SiteModel | null; modelCheck: ModelCheck | null; live: LiveData; liveCheck: LiveCheck | null; pistol: PistolData | null; pistolCheck: PistolCheck | null; styles: StyleFile | null; stylesCheck: StyleCheck | null; spike: SpikeData | null; data: MapData; watch: WatchData; usual: UsualData; spending: SpendingData; surprises: SurprisesData; gearCheck: GearCheck | null; check: Check | null; usualCheck: UsualCheck | null; answers: AnswersData | null; answersCheck: AnswersCheck | null; lookBack: LookBackFile | null }) {
   const [text, setText] = useState(() => { try { return localStorage.getItem(STORE) ?? ''; } catch { return ''; } }), [counted, setCounted] = useState(true);
   // A coach's own rounds stay in this browser and are added to the published counts here, for every screen at once.
   const mine = useMemo(() => { try { const own = text ? readRounds(text, published) : []; return { own, all: withOwn(published, own), rounds: own.reduce((n, t) => n + t.matches.reduce((m, x) => m + x.rounds, 0), 0), error: '' }; } catch (e) { return { own: [], all: published, rounds: 0, error: e instanceof Error ? e.message : 'They could not be read.' }; } }, [text, published]);
@@ -98,7 +100,7 @@ function Game({ data: published, watch, usual, spending, surprises, gearCheck, c
     </div>
     <div className="stage" ref={stage}>
       <div hidden={screen !== 'boo'}><BooView data={data} watch={watch} surprises={surprises} gearCheck={gearCheck} match={match} onShow={show} onPractise={put} onScore={setBoo} /></div>
-      <div hidden={screen !== 'pe'}><PeView styles={styles} stylesCheck={stylesCheck} data={data} watch={watch} usual={usual} check={usualCheck} habitCheck={check} spending={spending} match={match} onShow={show} onCard={put} /></div>
+      <div hidden={screen !== 'pe'}><PeView standing={standing} styles={styles} stylesCheck={stylesCheck} data={data} watch={watch} usual={usual} check={usualCheck} habitCheck={check} spending={spending} lookBack={lookBack} match={match} onShow={show} onCard={put} /></div>
       <div hidden={screen !== 'plan'}><PlanView onOrders={setOrders} live={live} out={OUT} onTrain={() => { setMode('training'); jump('live'); }} pistol={pistol} data={data} watch={watch} usual={usual} surprises={surprises} check={check} answers={answers} answersCheck={answersCheck} match={match} onMatch={choose} add={add} onPacked={setEka} onShow={show} /></div>
       <div hidden={screen !== 'live'}><LiveView orders={orders} data={data} live={live} usual={usual} spike={spike} check={liveCheck} model={model} modelCheck={modelCheck} match={match} active={screen === 'live'} mode={mode} onMode={setMode} /></div>
       {pistol && <div hidden={screen !== 'pistol'}><PistolView data={data} pistol={pistol} check={pistolCheck} match={match} onCard={put} /></div>}
@@ -110,24 +112,24 @@ function Game({ data: published, watch, usual, spending, surprises, gearCheck, c
 }
 
 function App() {
-  const [results, setResults] = useState<{ data: MapData; watch: WatchData; usual: UsualData; spending: SpendingData; surprises: SurprisesData; live: LiveData } | null>(null), [liveCheck, setLiveCheck] = useState<LiveCheck | null>(null), [check, setCheck] = useState<Check | null>(null), [usualCheck, setUsualCheck] = useState<UsualCheck | null>(null), [gearCheck, setGearCheck] = useState<GearCheck | null>(null), [error, setError] = useState('');
+  const [results, setResults] = useState<{ data: MapData; watch: WatchData; usual: UsualData; spending: SpendingData; surprises: SurprisesData; live: LiveData } | null>(null), [liveCheck, setLiveCheck] = useState<LiveCheck | null>(null), [check, setCheck] = useState<Check | null>(null), [usualCheck, setUsualCheck] = useState<UsualCheck | null>(null), [gearCheck, setGearCheck] = useState<GearCheck | null>(null), [lookBack, setLookBack] = useState<LookBackFile | null>(null), [error, setError] = useState('');
   const [answers, setAnswers] = useState<AnswersData | null>(null), [answersCheck, setAnswersCheck] = useState<AnswersCheck | null>(null);
   const [model, setModel] = useState<SiteModel | null>(null), [modelCheck, setModelCheck] = useState<ModelCheck | null>(null);
   const [styles, setStyles] = useState<StyleFile | null>(null), [stylesCheck, setStylesCheck] = useState<StyleCheck | null>(null);
   const [pistol, setPistol] = useState<PistolData | null>(null), [pistolCheck, setPistolCheck] = useState<PistolCheck | null>(null);
-  const [spike, setSpike] = useState<SpikeData | null>(null);
+  const [spike, setSpike] = useState<SpikeData | null>(null), [standing, setStanding] = useState<PlayerFile | null>(null);
   useEffect(() => {
     // The trained model is not in the public repository, so it can be missing. Boo then uses the counts.
     fetch(`${import.meta.env.BASE_URL}model/site.json`).then((r) => (r.ok ? r.json() : null)).then(setModel, () => {}); get('site-model-check').then(setModelCheck, () => {});
-    get('live-check').then(setLiveCheck, () => {}); get('pistol').then(setPistol, () => {}); get('pistol-check').then(setPistolCheck, () => {}); get('spike').then(setSpike, () => {}); get('styles').then(setStyles, () => {}); get('styles-check').then(setStylesCheck, () => {});
+    get('live-check').then(setLiveCheck, () => {}); get('pistol').then(setPistol, () => {}); get('pistol-check').then(setPistolCheck, () => {}); get('spike').then(setSpike, () => {}); get('styles').then(setStyles, () => {}); get('players').then(setStanding, () => {}); get('styles-check').then(setStylesCheck, () => {});
     Promise.all([get('map'), get('watch'), get('usual'), get('spending'), get('surprises'), get('live')]).then(([data, watch, usual, spending, surprises, live]) => setResults({ data, watch, usual, spending, surprises, live }), (e) => setError(String(e.message ?? e)));
     get('habit-check').then(setCheck, () => {}); get('usual-check').then(setUsualCheck, () => {}); get('gear-check').then(setGearCheck, () => {});
-    get('answers').then(setAnswers, () => {}); get('answers-check').then(setAnswersCheck, () => {});
+    get('answers').then(setAnswers, () => {}); get('look-back').then(setLookBack, () => {}); get('answers-check').then(setAnswersCheck, () => {});
   }, []);
   return (
     <main>
       <h1>Peekaboo</h1>
-      {results ? <Game {...results} liveCheck={liveCheck} model={model} modelCheck={modelCheck} pistol={pistol} pistolCheck={pistolCheck} spike={spike} styles={styles} stylesCheck={stylesCheck} gearCheck={gearCheck} check={check} usualCheck={usualCheck} answers={answers} answersCheck={answersCheck} />
+      {results ? <Game {...results} liveCheck={liveCheck} model={model} modelCheck={modelCheck} pistol={pistol} pistolCheck={pistolCheck} spike={spike} standing={standing} styles={styles} stylesCheck={stylesCheck} gearCheck={gearCheck} check={check} usualCheck={usualCheck} answers={answers} answersCheck={answersCheck} lookBack={lookBack} />
         : <p className="wait">{error ? `The results could not be loaded (${error}). On your own computer, run npm run export:map, export:watch and export:usual first.` : 'Loading results…'}</p>}
     </main>
   );

@@ -17,7 +17,7 @@ Write `pipeline/look-back.ts` (pure functions), `pipeline/export-look-back.ts`, 
 
 ## Part 2: screen
 Add `src/LookBack.tsx` inside "Know it", after the habits.
-- One row for each habit: "Before: 32 of 40 rounds" and "In the match: 9 of 12 rounds". Then one plain word: **Came back**, **Did not**, or **Not tested** (`after` is null or under 5 rounds). "Came back" means a higher share than other teams had before.
+- One row for each habit: "Before: 32 of 40 rounds" and "In the match: 9 of 12 rounds". Then one plain word: **Came back**, **Did not**, or **Not tested** (`after` is null or under 5 rounds). "Came back" means a share closer to what the player did before than to what other teams did. (Changed in review: at first any share above other teams counted, so 2 of 8 after 18 of 36 passed.)
 - One line above: "3 of 5 came back". Never leave out a miss and never call this a prediction.
 - No habits before the match: say "Peekaboo had nothing clear to say before this match."
 - Works at 375 px wide and with the keyboard. Match `src/style.css`.

@@ -36,6 +36,7 @@
     "export:spike": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-spike.ts",
     "check:spike": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/spike-check.ts",
     "export:styles": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-styles.ts",
+    "export:players": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-players.ts",
     "check:styles": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/style-check.ts",
     "export:pistol": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-pistol.ts",
     "check:pistol": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/pistol-check.ts",
@@ -45,7 +46,8 @@
     "check:site": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/site-model-check.ts",
     "check:gear": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/gear-check.ts",
     "export:answers": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-answers.ts",
-    "check:answers": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/answers-check.ts"
+    "check:answers": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/answers-check.ts",
+    "export:look-back": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-look-back.ts"
   },
   "dependencies": {
     "react": "^19.3.1",

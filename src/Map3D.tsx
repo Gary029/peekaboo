@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import * as THREE from 'three';
+import type { AbilityKind } from './ability-kinds.ts';
+import type { AgentType } from './agent-types.ts';
 import type { MapInfo } from './data.ts';
-import { visibleLabels } from './label-layout.ts';
+import { covers, freeLine, visibleLabels, type LabelBox } from './label-layout.ts';
+import { abilityEffect, abilityMark, cheerHop, cheerUp, dizzy, BLAST, FUSE, KNOCK, LIFE, PLANT, STORY, spikeBeat, spikeEffect, WIPE } from './map-effects.ts';
+import { animal } from './map-figures.ts';
 import { placeLabels } from './MapView';
 
 export type View = '2d' | '3d';
@@ -16,12 +20,18 @@ let asked: Promise<Heights> | null = null;
 const heights = () => (asked ??= fetch(`${import.meta.env.BASE_URL}results/heights.json`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`)))).catch((e) => { asked = null; throw e; }));
 
 /** Column and row on the map, in squares, like the 2D map uses. */
-export type Pawn = { x: number; y: number; team: 'us' | 'foe'; name: string; to?: [number, number] };
+export type Pawn = { x: number; y: number; team: 'us' | 'foe'; name: string; to?: [number, number]; type?: AgentType | null; /** seconds since this player went out */ out?: number };
 export type Scene3D = {
   bars?: { cell: number; v: number; color: string; dim: boolean; tip?: string }[]; picked?: number | null;
-  pawns?: Pawn[]; casts?: { cell: number; team: 'us' | 'foe'; fresh: boolean }[]; routes?: { cells: number[]; on: boolean }[]; rings?: number[]; shout?: { cell: number; text: string } | null;
+  pawns?: Pawn[]; casts?: { cell: number; team: 'us' | 'foe'; age: number; kind: AbilityKind; /** what it is, for the label beside the effect */ name?: string; short?: string; /** the whole story, when somebody points at it */ tip?: string }[]; routes?: { cells: number[]; on: boolean }[]; rings?: number[]; shout?: { cell: number; text: string } | null;
   /** A planted spike, standing on the square where most of them went down. */
   spike?: number | null;
+  /** Seconds into the story of the spike: planted, beating, blast. */
+  story?: number;
+  /** One whole team is out, for this many seconds. */
+  wipe?: { out: 'us' | 'foe'; age: number } | null;
+  /** How fast the round is played, so an effect stays long enough to be seen. */
+  speed?: number;
 };
 /** This three.js version mixes light in linear colours, so page colours are converted once here. */
 const hue = (c: string) => new THREE.Color(c).convertSRGBToLinear();
@@ -36,7 +46,7 @@ function sign(text: string, size: number, color: string, font = '800 64px Figtre
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true })); s.scale.set((size * c.width) / c.height, size, 1); s.renderOrder = 5; return s;
 }
 function clear(g: THREE.Object3D) {
-  for (const o of [...g.children]) { clear(o); g.remove(o); const m = o as THREE.Mesh & { material?: THREE.Material & { map?: THREE.Texture | null } }; if (!(m as unknown as THREE.Sprite).isSprite) m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose?.(); }
+  for (const o of [...g.children]) { clear(o); g.remove(o); if (o.userData.keep) continue; const m = o as THREE.Mesh & { material?: THREE.Material & { map?: THREE.Texture | null } }; if (!(m as unknown as THREE.Sprite).isSprite) m.geometry?.dispose(); m.material?.map?.dispose(); m.material?.dispose?.(); }
 }
 
 type Cam = { turn: number; tilt: number; far: number; x: number; z: number };
@@ -48,6 +58,8 @@ const START: Cam = { turn: 0.35, tilt: 0.85, far: 1, x: 0, z: 0 }, ABOVE: Cam = 
 /** Ground that changes less than this between two squares is a slope; more is a drop. */
 const SLOPE = 1.4 / M, BASE = -0.7;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** One still picture for each part of the spike's story, for people who asked for less motion. */
+const still = (s: number) => (s < PLANT + FUSE ? PLANT : s < PLANT + FUSE + BLAST ? PLANT + FUSE + BLAST * 0.3 : STORY);
 
 /** One smooth surface for the whole map: slopes between close heights, cliffs between far ones, and a lit edge around it. */
 function terrain(g: MapInfo, tall: (number | null)[]) {
@@ -88,7 +100,8 @@ function terrain(g: MapInfo, tall: (number | null)[]) {
 
 export function Map3D({ map, g, show, onPick, label }: { map: string; g: MapInfo; show: Scene3D; onPick?: (cell: number) => void; label: string }) {
   const canvas = useRef<HTMLCanvasElement>(null), world = useRef<World | null>(null), [tall, setTall] = useState<(number | null)[] | null>(null), [bad, setBad] = useState(''), [size, setSize] = useState(0), drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null);
+  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null), used = show.casts?.length ?? 0;
+  useEffect(() => setTip(null), [used]); // another moment of the round, so other marks
   useEffect(() => { let live = true; setTall(null); heights().then((h) => { if (live) setTall(h[map]); }, () => { if (live) setBad('The 3D map could not be loaded. The 2D map still works.'); }); return () => { live = false; }; }, [map]);
 
   useEffect(() => {
@@ -134,7 +147,7 @@ export function Map3D({ map, g, show, onPick, label }: { map: string; g: MapInfo
     floor.castShadow = floor.receiveShadow = true; w.floor = floor; w.cells = t.cells; w.ground.add(floor);
     w.ground.add(new THREE.Mesh(t.edge, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })));
     w.ground.add(new THREE.LineSegments(t.grid, new THREE.LineBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.07 })));
-    for (const p of placeLabels(g)) if (!small || p.kind !== 'area') { const s = sign(p.text, p.kind === 'site' ? 2 : 0.85, p.kind === 'site' ? '#ffd23f' : '#fff4e2'), c = Math.min(g.rows - 1, Math.floor(p.y)) * g.cols + Math.min(g.cols - 1, Math.floor(p.x)); s.position.copy(stand(p.x, p.y)); s.position.y = up(c) + (p.kind === 'site' ? 1.5 : 0.7); w.ground.add(s); }
+    for (const p of placeLabels(g)) if (!small || p.kind !== 'area') { const s = sign(p.text, p.kind === 'site' ? 2 : 0.85, p.kind === 'site' ? '#ffd23f' : '#fff4e2'), c = Math.min(g.rows - 1, Math.floor(p.y)) * g.cols + Math.min(g.cols - 1, Math.floor(p.x)); s.position.copy(stand(p.x, p.y)); s.position.y = up(c) + (p.kind === 'site' ? 1.5 : 0.7); s.userData.site = p.kind === 'site'; w.ground.add(s); }
     w.goal = START;
   }, [tall, g, small]);
 
@@ -149,6 +162,8 @@ export function Map3D({ map, g, show, onPick, label }: { map: string; g: MapInfo
       const mesh = put(new THREE.CylinderGeometry(0.36, 0.42, h, 24), mat(b.color, { transparent: b.dim, opacity: b.dim ? 0.3 : 1, emissive: hue(b.color), emissiveIntensity: b.dim ? 0.1 : 0.35, roughness: 0.35 }), p); w.bars.push({ mesh, base, h });
       if (!b.dim) { const f = at(b.cell); f.y += 0.03; const o = put(new THREE.CircleGeometry(0.75, 28), new THREE.MeshBasicMaterial({ color: hue(b.color), transparent: true, opacity: 0.12 + b.v * 0.25, blending: THREE.AdditiveBlending, depthWrite: false }), f, false); o.rotation.x = -Math.PI / 2; }
     }
+    const names: THREE.Sprite[] = [], notes: THREE.Sprite[] = []; // players, and what is happening
+    const note = (says: string, p: THREE.Vector3, below: number) => { const s = text(`?${small}|${says}`, () => sign(says, small ? 1.35 : 0.95, '#ffe27a')); s.position.copy(p); s.center.set(0.5, 0.5 + below / s.scale.y); s.userData.y = s.center.y; notes.push(s); };
     const key = (show.bars ?? []).map((b) => `${b.cell}:${b.v.toFixed(2)}`).join(); if (key !== w.grown) { w.grown = key; w.grow = 0; }
     if (show.spike != null) {
       // Our own simple spike: a dark case with a lit core, not the game's model.
@@ -156,37 +171,62 @@ export function Map3D({ map, g, show, onPick, label }: { map: string; g: MapInfo
       add(new THREE.CylinderGeometry(0.34, 0.46, 0.22, 6), mat('#3a2b55'), 0.11); add(new THREE.CylinderGeometry(0.16, 0.26, 0.9, 6), mat('#5d4a86'), 0.65); add(new THREE.OctahedronGeometry(0.28), mat('#7dffcb', { emissive: hue('#2be3a0'), emissiveIntensity: 1 }), 1.35);
       const ring = add(new THREE.TorusGeometry(1.1, 0.05, 8, 48), new THREE.MeshBasicMaterial({ color: '#7dffcb', transparent: true, opacity: 0.8 }), 0.08); ring.rotation.x = Math.PI / 2; ring.castShadow = false;
       const bar = show.bars?.find((b) => b.cell === show.spike), p = at(show.spike); o.position.copy(p); o.position.y += bar ? 0.12 + bar.v * 3.4 : 0; w.live.add(o);
+      if (show.story !== undefined) {
+        const s = calm() ? still(show.story) : show.story, b = spikeBeat(s), e = spikeEffect(s), wide = b.size / Math.sqrt(b.flat), big = small ? 1.7 : 1.35;
+        ring.visible = false; o.visible = b.there; o.position.y += b.up; o.scale.set(wide * big, b.size * b.flat * big, wide * big); e.position.copy(p); e.scale.setScalar(big); w.live.add(e);
+        if (s < PLANT + FUSE + BLAST) note(s < PLANT + 1.2 ? 'Spike planted' : s < PLANT + FUSE ? 'Beeps faster and faster' : 'Explosion', p, 3.1);
+      }
     }
     if (show.picked != null) { const p = at(show.picked); p.y += 0.06; const o = put(new THREE.RingGeometry(0.5, 0.68, 4, 1, Math.PI / 4), new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, depthTest: false }), p, false); o.rotation.x = -Math.PI / 2; o.renderOrder = 4; }
     for (const r of show.routes ?? []) if (r.cells.length > 1) { const pts = r.cells.map((c) => at(c).add(new THREE.Vector3(0, 0.22, 0))), line = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); put(new THREE.TubeGeometry(line, pts.length * 3, r.on ? 0.13 : 0.06, 6), new THREE.MeshBasicMaterial({ color: hue(US), transparent: true, opacity: r.on ? 1 : 0.55 }), new THREE.Vector3(), false); }
+    const turning: THREE.Object3D[] = []; // effects and players standing still face the camera, also while it turns
     for (const c of show.casts ?? []) {
-      const color = c.team === 'us' ? US : FOE, p = at(c.cell); p.y += 0.5; put(new THREE.OctahedronGeometry(0.34), mat(color, { emissive: hue(color), emissiveIntensity: c.fresh ? 0.8 : 0.15 }), p);
-      if (c.fresh) { const q = at(c.cell); q.y += 2.5; put(new THREE.CylinderGeometry(0.3, 0.3, 5, 14, 1, true), new THREE.MeshBasicMaterial({ color: hue(color), transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }), q, false); }
+      // The effect plays around the player for a moment, then a small mark stays on the ground.
+      const color = c.team === 'us' ? US : FOE, a = c.age / (LIFE[c.kind] * Math.max(1, show.speed ?? 1)), o = a < 1 ? abilityEffect(c.kind, color, calm() ? 0.35 : a) : abilityMark(c.kind, color);
+      o.position.copy(at(c.cell)); o.scale.setScalar(small ? 1.7 : 1.3); o.rotation.y = w.now.turn; turning.push(o); w.live.add(o);
+      if (c.name && c.age < Math.max(2, LIFE[c.kind]) * Math.max(1, show.speed ?? 1)) note((small && c.short) || c.name, o.position, small ? 2.2 : 1.7);
     }
+    notes.reverse(); // the newest one gets its place first
     for (const c of show.rings ?? []) { const p = at(c); p.y += 0.1; const o = put(new THREE.TorusGeometry(1.4, 0.09, 8, 40), new THREE.MeshBasicMaterial({ color: '#ffffff' }), p, false); o.rotation.x = Math.PI / 2; }
+    const wiped = show.wipe && show.wipe.age < WIPE * Math.max(1, show.speed ?? 1) ? { ...show.wipe, a: calm() ? 0.35 : show.wipe.age / (WIPE * Math.max(1, show.speed ?? 1)) } : null; let cheering = 0;
     for (const p of show.pawns ?? []) {
-      // A small round friend, in the family of Boo, Pe and Eka, looking where it walks.
-      const o = new THREE.Group(), [dx, dy] = p.to ?? [0, 0], moving = Math.hypot(dx, dy) > 0.05, hop = moving ? Math.abs(Math.sin((p.x + p.y) * 3)) * 0.22 : 0, skin = mat(p.team === 'us' ? US : FOE);
+      // The animal of the agent's type on a ring in the team's colour, or a plain round friend when there is no agent. It looks where it walks.
+      const o = new THREE.Group(), type = p.type, [dx, dy] = p.to ?? [0, 0], down = p.out === undefined ? 0 : calm() ? 1 : Math.min(1, p.out / (0.45 * Math.max(1, show.speed ?? 1))), happy = !!wiped && wiped.out !== p.team && p.out === undefined, moving = !down && Math.hypot(dx, dy) > 0.05, hop = happy && !calm() ? cheerHop(wiped!.a, cheering++) : moving ? Math.abs(Math.sin((p.x + p.y) * 3)) * 0.22 : 0, skin = mat(p.team === 'us' ? US : FOE);
       const add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, sy = 1) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.scale.y = sy; q.castShadow = true; o.add(q); };
-      o.scale.setScalar(small ? 1.7 : 1.3); add(new THREE.SphereGeometry(0.56, 20, 16), skin, 0, 0.5, 0, 0.95 + hop * 0.6); for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.17, 10, 8), skin, s * 0.32, 0.98, 0); add(new THREE.SphereGeometry(0.085, 10, 8), mat(INK), s * 0.2, 0.62, 0.5, 1.3); }
-      o.position.copy(stand(p.x, p.y)); o.position.y += hop; o.rotation.y = moving ? Math.atan2(dx, dy) : w.now.turn; w.live.add(o);
-      const s = text(`${small}|${p.team}|${p.name}`, () => sign(p.name, small ? 1.5 : 1.05, p.team === 'us' ? '#bfe6ff' : '#ffc2d2')); s.position.copy(o.position); s.position.y += small ? 2.6 : 2.05;
+      o.scale.setScalar(small ? 1.7 : 1.3);
+      if (type) { const a = animal(type); a.scale.set(1 - hop * 0.3, 1 + hop * 0.5, 1 - hop * 0.3); o.add(a); const r = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.085, 8, 36), new THREE.MeshBasicMaterial({ color: hue(p.team === 'us' ? US : FOE) })); r.rotation.x = Math.PI / 2; r.position.y = 0.08 - hop / o.scale.y; o.add(r); }
+      else { add(new THREE.SphereGeometry(0.56, 20, 16), skin, 0, 0.5, 0, 0.95 + hop * 0.6); for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.17, 10, 8), skin, s * 0.32, 0.98, 0); add(new THREE.SphereGeometry(0.085, 10, 8), mat(INK), s * 0.2, 0.62, 0.5, 1.3); } }
+      o.position.copy(stand(p.x, p.y)); o.position.y += hop; o.rotation.y = moving ? Math.atan2(dx, dy) : w.now.turn; if (!moving) turning.push(o); w.live.add(o);
+      if (happy) { const e = cheerUp(p.team === 'us' ? US : FOE, wiped!.a); e.position.copy(o.position); e.position.y -= hop; e.scale.setScalar(small ? 1.7 : 1.3); w.live.add(e); }
+      if (down) {
+        // Out: the figure rolls onto its back and stays there, and stars circle it for a moment.
+        o.rotation.order = 'YXZ'; o.rotation.x = (-Math.PI / 2) * (1 - (1 - down) ** 3); o.position.y += 0.35 * down; const a = p.out! / (KNOCK * Math.max(1, show.speed ?? 1));
+        if (a < 1) { const e = dizzy(calm() ? 0.35 : a); e.position.copy(o.position); e.scale.setScalar(small ? 1.7 : 1.3); w.live.add(e); }
+      }
+      const s = text(`${small}|${p.team}|${p.name}`, () => sign(p.name, small ? 1.5 : 1.05, p.team === 'us' ? '#bfe6ff' : '#ffc2d2')); s.position.copy(o.position); s.userData.y = 0.5; names.push(s); if (down) s.material.opacity = 0.45; s.position.y += down ? (small ? 1.9 : 1.5) : type ? (small ? 3.0 : 2.35) : small ? 2.6 : 2.05;
     }
     if (show.shout) { const s = text(`!${show.shout.text}`, () => sign(show.shout!.text, 2.8, '#ffd23f', '64px "Bagel Fat One", Figtree, sans-serif')); s.position.copy(at(show.shout.cell)); s.position.y += 3.4; }
     w.paint = () => {
       const h = Math.round(size * 0.8), ratio = Math.min(devicePixelRatio, 2), { turn, tilt, far: near, x, z } = w.now, ease = 1 - (1 - w.grow) ** 3;
       if (w.renderer.getPixelRatio() !== ratio) w.renderer.setPixelRatio(ratio);
       const is = w.renderer.getSize(new THREE.Vector2()); if (is.x !== size || is.y !== h) w.renderer.setSize(size, h, false);
+      for (const o of turning) o.rotation.y = turn;
       for (const b of w.bars) { const s = Math.max(0.02, ease); b.mesh.scale.y = s; b.mesh.position.y = b.base + (b.h * s) / 2; }
       const far = Math.max(g.cols, g.rows) * 1.6 * near; w.camera.aspect = size / h; w.camera.position.set(x + Math.sin(turn) * Math.cos(tilt) * far, Math.sin(tilt) * far, z + Math.cos(turn) * Math.cos(tilt) * far); w.camera.lookAt(x, -0.9, z); w.camera.updateProjectionMatrix();
       w.camera.updateMatrixWorld();
       const labels = w.ground.children.filter((o): o is THREE.Sprite => o instanceof THREE.Sprite);
-      const boxes = labels.map((s) => {
+      const LINE = 0.72, boxOf = (s: THREE.Sprite, tight = 1): LabelBox => { // the letters fill about 0.72 of the picture's height
         const p = s.position.clone().applyMatrix4(w.camera.matrixWorldInverse), depth = -p.z, center = s.position.clone().project(w.camera);
-        const halfWidth = s.scale.x * w.camera.projectionMatrix.elements[0] / (2 * depth) + 2 / size, halfHeight = s.scale.y * w.camera.projectionMatrix.elements[5] / (2 * depth) + 2 / h;
-        return { left: center.x - halfWidth, right: center.x + halfWidth, top: center.y - halfHeight, bottom: center.y + halfHeight };
-      });
-      visibleLabels(boxes).forEach((visible, i) => { labels[i].visible = visible; });
+        const halfWidth = s.scale.x * w.camera.projectionMatrix.elements[0] / (2 * depth) + 2 / size, high = s.scale.y * w.camera.projectionMatrix.elements[5] / depth, halfHeight = (high / 2) * tight + (tight === 1 ? 2 / h : 0), y = center.y + (0.5 - s.center.y) * high;
+        return { left: center.x - halfWidth, right: center.x + halfWidth, top: y - halfHeight, bottom: y + halfHeight };
+      };
+      // Player names move up and effect names move down when they would cover another. Then place names give way.
+      const taken: LabelBox[] = [], letters = labels.filter((s) => s.userData.site).map((s) => boxOf(s, LINE));
+      for (const [list, way] of [[names, 1], [notes, -1]] as const) for (const s of list) {
+        s.center.y = s.userData.y; const n = freeLine(boxOf(s, LINE), way === 1 ? taken : [...taken, ...letters], way); s.visible = n !== null || way === 1; s.center.y -= (n ?? 0) * LINE; if (s.visible) taken.push(boxOf(s, LINE));
+      }
+      const boxes = labels.map((s) => boxOf(s)), home = show.spike != null ? at(show.spike) : null;
+      visibleLabels(boxes).forEach((visible, i) => { const s = labels[i]; s.visible = visible && (s.userData.site ? !(show.story !== undefined && home && s.position.distanceTo(home) < 5) : !taken.some((t) => covers(t, boxes[i]))); });
       w.renderer.render(w.scene, w.camera);
     };
     w.paint(); run();
@@ -200,10 +240,18 @@ export function Map3D({ map, g, show, onPick, label }: { map: string; g: MapInfo
     if (n >= 0) return show.bars![n].cell;
     const f = ray.intersectObject(w.floor)[0]?.faceIndex; return f == null ? null : w.cells[f];
   };
+  /** The effect or mark under the pointer, with a little room around it for a finger. */
+  const about = (e: PointerEvent) => {
+    const w = world.current, b = canvas.current!.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; if (!w) return null;
+    let best: { x: number; y: number; text: string } | null = null, close = e.pointerType === 'touch' ? 34 : 24;
+    for (const c of show.casts ?? []) { if (!c.tip) continue; const p = at(c.cell).project(w.camera), px = ((p.x + 1) / 2) * b.width, py = ((1 - p.y) / 2) * b.height, far = Math.hypot(px - x, py - y); if (far <= close) { close = far; best = { x: Math.min(b.width - 125, Math.max(125, px)), y: py, text: c.tip }; } }
+    return best;
+  };
   const move = (e: PointerEvent) => {
     const d = drag.current;
     if (!d) {
-      if (e.pointerType === 'touch' || !show.bars) return;
+      if (e.pointerType === 'touch') return;
+      if (!show.bars) { setTip(about(e)); return; }
       const c = hit(e), b = canvas.current!.getBoundingClientRect(), said = c === null ? undefined : show.bars.find((x) => x.cell === c)?.tip;
       setTip(said ? { x: e.clientX - b.left, y: e.clientY - b.top, text: said } : null); return;
     }
@@ -211,15 +259,16 @@ export function Map3D({ map, g, show, onPick, label }: { map: string; g: MapInfo
     d.moved = true; d.x = e.clientX; d.y = e.clientY; look((c) => ({ ...c, turn: c.turn - dx * 0.008, tilt: e.pointerType === 'touch' ? c.tilt : Math.min(1.5, Math.max(0.35, c.tilt + dy * 0.006)) }));
   };
   const lift = (e: PointerEvent) => {
-    const d = drag.current; drag.current = null; if (!d || d.moved || !onPick) return;
+    const d = drag.current; drag.current = null; if (!d || d.moved) return;
+    const said = about(e); setTip(said); if (!onPick || (said && e.pointerType === 'touch')) return;
     const c = hit(e); if (c !== null) onPick(c);
   };
   const sites = g.places.filter((p) => p.kind === 'site').sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="map3d">
       <div className="stage3d">
-        <canvas ref={canvas} role="img" aria-label={label} className={onPick ? 'pick' : ''} onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={lift} onPointerCancel={() => { drag.current = null; }} onPointerLeave={() => setTip(null)} />
-        {tip && <span className="tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</span>}
+        <canvas ref={canvas} role="img" aria-label={label} className={onPick ? 'pick' : ''} onPointerDown={(e) => { drag.current = { x: e.clientX, y: e.clientY, moved: false }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={lift} onPointerCancel={() => { drag.current = null; }} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setTip(null); }} />
+        {tip && <span className={`tip${show.bars ? '' : ' long'}${tip.y < 90 ? ' under' : ''}`} style={{ left: tip.x, top: tip.y }}>{tip.text}</span>}
       </div>
       {(bad || !tall) && <p className="wait" role="status">{bad || 'Loading the 3D map…'}</p>}
       <div className="tokens" role="group" aria-label="Move the camera">

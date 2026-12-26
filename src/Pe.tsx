@@ -8,8 +8,13 @@ import { SoWhat } from './SoWhat.tsx';
 import { peAnswer, spendingAnswer } from './so-what.ts';
 import { typeOf } from './agent-types.ts';
 import { Playstyle } from './Playstyle.tsx';
+import type { PlayerFile } from './player-logic.ts';
+import { Standouts } from './Standouts.tsx';
+import { Toy } from './Toy.tsx';
 import type { StyleCheck, StyleFile } from './style-labels.ts';
 import { Spending } from './Spending.tsx';
+import { LookBack } from './LookBack.tsx';
+import type { LookBackFile } from './look-back-logic.ts';
 import type { Check } from './Plan';
 import type { SpendingData } from '../pipeline/spending.ts';
 import { agentName, usualCard, usualId, usualProof, usualTitle } from './usual.ts';
@@ -22,7 +27,7 @@ const Bars = ({ us, share, usual }: { us: string; share: number; usual: number }
   </div>);
 
 /** Pe repeats what a team repeats: what the opponent usually does, and what an opponent would learn about us. */
-export function PeView({ styles, stylesCheck, data, watch, usual, check, habitCheck, spending, match, onShow, onCard }: { styles: StyleFile | null; stylesCheck: StyleCheck | null; habitCheck: Check | null; data: MapData; watch: WatchData; usual: UsualData; check: UsualCheck | null; spending: SpendingData; match: MatchUp; onShow: (h: Habit) => void; onCard: (c: Card) => void }) {
+export function PeView({ standing, styles, stylesCheck, data, watch, usual, check, habitCheck, spending, lookBack, match, onShow, onCard }: { standing: PlayerFile | null; lookBack?: LookBackFile | null; styles: StyleFile | null; stylesCheck: StyleCheck | null; habitCheck: Check | null; data: MapData; watch: WatchData; usual: UsualData; check: UsualCheck | null; spending: SpendingData; match: MatchUp; onShow: (h: Habit) => void; onCard: (c: Card) => void }) {
   const [ours, setOurs] = useState(false), { map } = match, team = ours ? CLOUD9_GC : match.team, name = data.teams[team], g = data.maps[map];
   const habits = useMemo(() => findHabits(data, team, map).sort((a, b) => b.gap - a.gap), [data, team, map]), u = usual[`${team}|${map}`], people = u?.people ?? [], planted = u?.sites[0]?.rounds ?? 0;
   const label = ours ? 'Us' : 'They', say = peAnswer(data, ours, habits, people), money = ours ? null : spendingAnswer(spending, team, map, name);
@@ -36,9 +41,11 @@ export function PeView({ styles, stylesCheck, data, watch, usual, check, habitCh
       <p>{ours ? `What an opponent would learn about Cloud9 GC on ${g.name}.` : `What ${name}'s players repeat on ${g.name}, and other teams do less.`} The clearest come first in each group.</p>
       {say && <SoWhat {...say} />}
       {styles && <Playstyle data={data} team={team} map={map} file={styles} check={stylesCheck} types={u?.types} ours={ours} />}
+      {standing && <Standouts data={data} file={standing} team={team} ours={ours} />}
       {people.length + habits.length === 0 && <p className="none">No clear habit found for {name} on {g.name}. That can mean too few rounds, new players, or that they play like everyone else.</p>}
       {people.length > 0 && <><h3 className="part">Players</h3><ol className="habits">
-        {people.map((p) => <li key={usualId(team, map, p)}>
+        {people.map((p) => <li key={usualId(team, map, p)} className={p.kind === 'op' ? 'with-toy' : undefined}>
+          {p.kind === 'op' && <Toy kind="sniper" />}
           <h4>{usualTitle(data, p)}</h4>
           <Bars us={label} share={p.n / p.rounds} usual={p.usual} />
           <p>{usualProof(p)}</p>
@@ -55,9 +62,10 @@ export function PeView({ styles, stylesCheck, data, watch, usual, check, habitCh
             <div className="actions"><button type="button" onClick={() => onCard(draft(data, ours ? 'hide' : 'stop', h))}>{ours ? 'Put it on the Hide card' : 'Practise an answer'}</button><button type="button" onClick={() => onShow(h)}>See it on the map</button></div>
           </li>); })}
       </ol></>}
+      {!ours && lookBack && <LookBack file={lookBack} team={team} map={map} name={name} mapName={g.name} />}
       <Spending data={spending} team={team} map={map} name={name} answer={money} />
       {u && u.matches > 0 && <><h3 className="part">Agents</h3>
-        <ul className="sites">{u.agents.slice(0, 8).map(([a, n]) => <li key={a}><b>{agentName(a)}</b> {typeOf(a)} <span>{n} of {u.matches} {u.matches === 1 ? 'match' : 'matches'}</span></li>)}</ul>
+        <ul className="sites">{u.agents.slice(0, 8).map(([a, n]) => <li key={a} className="agent">{typeOf(a) && <Toy kind={typeOf(a)!} small />}<b>{agentName(a)}</b> {typeOf(a)} <span>{n} of {u.matches} {u.matches === 1 ? 'match' : 'matches'}</span></li>)}</ul>
         {check && <p className="small">On average {check.agents.same} of 5 agents come back the next time a team plays the same map. Two different teams share {check.agents.others}.</p>}</>}
       {planted > 0 && u && <><h3 className="part">Spike plants</h3>
         <ul className="sites">{[...u.sites].sort((a, b) => a.what.localeCompare(b.what)).map((s) => <li key={s.what}><b>{s.what}</b> {s.n} of {s.rounds} <span>others {pct(s.usual)}%</span></li>)}

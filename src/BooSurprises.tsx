@@ -1,3 +1,5 @@
+import { kindOf } from './gun-kinds.ts';
+import { Toy } from './Toy.tsx';
 import type { OperatorCase, Sample, Surprise, SurprisesData } from '../pipeline/surprise-types.ts';
 import { day, type MatchUp, type Spot } from './Boo.tsx';
 import { nice, type Card } from './cards.ts';
@@ -25,13 +27,14 @@ export function BooSurprises({ data, surprises, match, kind, onShow, onPractise 
   const { team, map } = match, list = (surprises.lists[`${team}|${map}`] ?? []).filter((r) => r.kind === kind), name = data.teams[team];
   return <>
     <p>{kind === 'time' ? 'A player used an ability for the first time in the round much earlier or later than usual.' : 'A player had a gun they rarely buy when the team had full gear. We know they had it, not that they used it.'}</p>
-    {!list.length ? <p className="none">Not enough data to call a {kind} surprise for {name} on {data.maps[map].name}.</p> : <ul className="habits">{list.map((r) => <li key={r.id}>
+    {!list.length ? <p className="none">Not enough data to call a {kind} surprise for {name} on {data.maps[map].name}.</p> : <ul className="habits">{list.map((r) => { const gun = kind === 'gun' ? kindOf(r.gun!) : null; return <li key={r.id} className={gun ? 'with-toy' : undefined}>
+      {gun && <Toy kind={gun} />}
       <h3>{data.players[r.player] ?? r.player}: {kind === 'time' ? `${nice(r.ability!)} at ${Math.round(r.t!)} s` : `had ${/^[aeiou]/.test(r.gun!) ? 'an' : 'a'} ${nice(r.gun!)}`}</h3>
       <p>{name} vs {r.foe}, {day(r.date)}, map {r.number}, round {r.round}, {r.side === 'attack' ? 'attack' : 'defence'}{r.won === null ? '.' : r.won ? ', won.' : ', lost.'}</p>
       <p><b>{r.own.n} of {r.own.total} times</b> in {r.games} other {r.games === 1 ? 'match' : 'matches'}{kind === 'time' && ` at ${surpriseChoice(bandName(r.t!))}`.replace('at after', 'after')}. Usually {kind === 'time' ? surpriseChoice(r.usual.what) : nice(r.usual.what)} ({surprisePercent(r.usual.n / r.usual.total)}). Other teams: {r.others.total < 15 ? 'not enough data' : surprisePercent(r.others.n / r.others.total)}.</p>
       {kind === 'time' && !!r.carried?.length && <p>Had with them: {r.carried.map(nice).join(', ')}.</p>}
       <div className="actions"><button type="button" className="main" onClick={() => onPractise(practise(data, r))}>Practise an answer</button>
         {kind === 'time' && r.place !== null && <button type="button" onClick={() => onShow({ team, map, side: r.side, player: r.player, agent: r.agent, ability: r.ability!, place: r.place! })}>See it on the map</button>}</div>
-    </li>)}</ul>}
+    </li>; })}</ul>}
   </>;
 }
