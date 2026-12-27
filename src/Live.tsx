@@ -10,7 +10,7 @@ import { fresh, lettersFor, putAt, tell, type Now, type Told } from './live-logi
 import { Mascot } from './Mascot';
 import { ENOUGH_GOOD, script, TRIES } from './training.ts';
 import { Mic } from './Mic.tsx';
-import { aboutPast, DID_YOU_MEAN, hearPlayer, heardResult, isEcho, type Orders } from './player-side.ts';
+import { aboutPast, aboutPlan, DID_YOU_MEAN, hearPlayer, heardResult, isEcho, planAnswer, type Orders } from './player-side.ts';
 import { HowAi } from './HowAi.tsx';
 import { PlayerSide } from './PlayerSide.tsx';
 import { STAND_FOR, type SiteModel } from './site-model.ts';
@@ -57,8 +57,8 @@ export function LiveView(p: Props) {
   useEffect(() => { if (p.active) setSeen(true); else hush(); }, [p.active]);
   return <section id="live" className="live-view boo-view" aria-labelledby="live-title">
     <div className="livehead">{seen && <div className="face"><Mascot kind="boo" value={3} cheer={cheer} /></div>}
-      <div><h2 id="live-title">Boo listens</h2><p>Tell Boo what happens. Boo answers with what usually came next in past
-        rounds.</p>
+      <div><h2 id="live-title">Boo listens</h2><p>Tell Boo what happens, and hear what usually came next in past rounds. Or ask
+        about our plan: "who trades me on call 2?"</p>
         <div className="modes" role="group" aria-label="Mode">
           <button type="button" aria-pressed={p.mode === 'live'} onClick={() => p.onMode('live')}>Watch a match</button>
           <button type="button"
@@ -128,23 +128,31 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
   const said = async (s: string, stream = false) => {
     if (!s.trim()) return;
     const h = hear(data, map, current(), s);
-    setHeard({ said: s, got: h.heard, guess: h.guess });
-    keep(h.now);
+    // A question for the plan changes nothing in the round.
+    const plan = !!orders && !stream && aboutPlan(orders, s, h.heard);
+    if (!plan) {
+      setHeard({ said: s, got: h.heard, guess: h.guess });
+      keep(h.now);
+    }
     // A question about the opponent, not about the round: the match plan and the counts answer it.
-    if (orders && !stream && aboutPast(s, h.heard)) {
-      const a = hearPlayer(data, live, orders, s, me, spike);
-      if (a.kind === 'answer') {
+    if (orders && !stream && (plan || aboutPast(s, h.heard))) {
+      const a = plan ? planAnswer(data, live, orders, s, me, spike) : hearPlayer(data, live, orders, s, me, spike);
+      if (a?.kind === 'answer') {
         setHeard({ said: s, got: ['A question for the match plan'] });
         setTold({ say: a.say, facts: [], clear: false });
         cheer();
         if (loud.current) aloud(a.say);
         return;
       }
-      if (!h.heard.length && !ai && a.kind === 'none' && a.near?.length) {
+      if ((plan || !h.heard.length) && !ai && a?.kind === 'none' && a.near?.length) {
         setHeard({ said: s, got: [], near: a.near });
         setTold({ say: DID_YOU_MEAN, facts: [], clear: false });
         if (loud.current && ears !== 'tab') aloud(DID_YOU_MEAN);
         return;
+      }
+      if (plan) {
+        setHeard({ said: s, got: h.heard, guess: h.guess });
+        keep(h.now);
       }
     }
     if (h.ask) return reply(h.about ?? h.now);

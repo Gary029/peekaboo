@@ -59,6 +59,10 @@ with sync_playwright() as p:
     live.get_by_role('button', name='Stop listening').click(); live.get_by_label('Tell Boo', exact=True).fill('five against four'); live.locator('form button:visible').click()
     assert '5 against 4' in live.locator('.bubble:visible').inner_text()
     live.get_by_role('button', name='New round').click(); assert live.locator('.bubble:visible').inner_text().startswith('No sign yet')
+    # A question about our plan gets the plan, and the round does not change.
+    live.get_by_label('Tell Boo', exact=True).fill('three at B'); live.locator('form button:visible').click(); live.get_by_text('Players at B: 3').wait_for()
+    live.get_by_label('Tell Boo', exact=True).fill('who leads call 1?'); live.locator('form button:visible').click(); live.get_by_text('A question for the match plan').wait_for()
+    assert 'call 1' in live.locator('.bubble:visible').inner_text() and live.get_by_role('button', name='Players at B: 3').count() == 1 and fits(); live.get_by_role('button', name='New round').click()
     live.get_by_role('button', name='Ability near B: 0').click(); assert live.get_by_role('button', name='Ability near B: 1').count() == 1
 
     # Where they stand: by button and by voice. It is forgotten after five seconds, because players move.

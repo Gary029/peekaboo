@@ -27,7 +27,7 @@ const list = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and 
   holds = (l: string[]) => (l.length > 1 ? 'hold' : 'holds'), sentences = (s: string) => s.split(/(?<=[.!?])\s+/).filter(Boolean);
 /** The start of a job line, "On attack, lead call 1 (Turret): ", is for the page. Spoken answers leave it out. */
 const HEAD = /^On \w+, (?:no call yet|(?:lead )?call \d(?: \([^)]*\))?): |^Call \d(?:, you lead)?: /;
-const ASK_NAME = 'Which player are you? Choose your name on My page, then ask again.', SEEN = 'I see only past rounds and our match plan, not the live game.';
+export const ASK_NAME = 'Which player are you? Choose your name on My page, then ask again.', SEEN = 'I see only past rounds and our match plan, not the live game.';
 
 /** "Who is their best player", and "should I buy an Operator". */
 export const BEST = /\b(?:best|top|strongest|scariest|dangerous|star)\b.{0,12}\b(?:players?|one|guy|fragger|duelist|person)\b|\bwho (?:is|are) (?:the |their )?(?:most )?(?:carry\w*|star|mvp|best|strongest|dangerous|scariest)\b|\bwho (?:do|should|must) (?:i|we) (?:have to |need to )?(?:watch out for|look out for|worry about|fear)\b/,

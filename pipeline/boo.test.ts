@@ -11,7 +11,7 @@ import { hear } from '../src/listen.ts';
 import { fresh } from '../src/live-logic.ts';
 import { jobsFor, ourFive, pickCalls } from '../src/match-plan.ts';
 import { myPage } from '../src/my-page.ts';
-import { aboutPast, hearPlayer, type Orders } from '../src/player-side.ts';
+import { aboutPast, aboutPlan, hearPlayer, planAnswer, type Orders } from '../src/player-side.ts';
 import type { LiveData } from './live.ts';
 import { useModel } from '../src/understand.ts';
 import { careful, coversFor, onWay, wayOf, waysTo } from '../src/way-in.ts';
@@ -159,6 +159,17 @@ test('a question about past rounds is not taken for a report of this round', () 
   assert.ok(aboutPast('Where do they attack most?', ['They attack']));
   assert.ok(!aboutPast('they attack A, where next', ['They attack']));
   assert.ok(!aboutPast('three at A, where do they go', ['They attack', '3 at A']));
+});
+test('while watching, a question about our plan goes to the plan and a report stays a report', () => {
+  const heard = (s: string) => hear(d, 'haven', fresh('attack'), s).heard;
+  for (const s of ['should I buy an op this round', 'why are we going C and not A', 'who trades me on call 2', 'what is my job on defence?', 'call 1 got stopped, what now', 'what do we do if they rush A',
+    'How often does Jazzyk1ns put Alarmbot at B?', 'where do I stand after the plant']) assert.ok(aboutPlan(o, s, heard(s)), s);
+  for (const s of ['four at A, 20 seconds in', 'three at A, what should we do', 'they rush B what now', 'we lost one at A', 'I hear two at A', 'where next', 'should we rotate to B', 'they planted B, three against four',
+    'what do they have at B?', 'we are on attack']) assert.ok(!aboutPlan(o, s, heard(s)), s);
+  const say = (s: string, who = '') => { const a = planAnswer(d, live, o, s, o.jobs.find((j) => j.name === who)?.player ?? '', spike); return a?.kind === 'answer' ? a.say : a?.kind; };
+  assert.match(say('what is my job?', 'yunie')!, /^On attack, lead call 1/);
+  assert.match(say('I am leelee, what is my job?')!, /Prowler/);
+  assert.match(say('what is my job?')!, /^Which player are you\?/);
 });
 test('plan B is not B Site, and "no one" is nobody', () => {
   assert.equal(letterOfText(slang(' what is plan b if c is stacked ')), 'C');

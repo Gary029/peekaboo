@@ -4,6 +4,7 @@ import type { WayIn } from './way-in.ts';
 import type { Spot } from './spots.ts';
 import type { LiveData } from '../pipeline/live.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';
+import { ASK_NAME } from './boo-answers.ts';
 import { hearBoo } from './boo-hear.ts';
 import type { Card } from './cards.ts';
 import type { MapData, UsualLine, UsualPerson } from './data.ts';
@@ -64,6 +65,24 @@ export const heardResult = (said: string): 'good' | 'bad' | null => {
 export const aboutPast = (said: string, heard: string[]) => heard.every((x) => /^(I count only their abilities|I need a place)/.test(x)
   || (/^You said "no"/.test(x) && /\b(?:do|should) (?:i|we)\b|^\W*(?:and |so |but )?what (?:if|when)\b/i.test(said) && !/\b(?:next|now)\b/i.test(said))
   || (/^They (?:attack|defend)$/.test(x) && /\b(?:do|does|did|who|which|how)\b/i.test(said) && !/\b(?:next|now|going|this round)\b/i.test(said)));
+
+/** A question for the match plan while watching: about us, our calls, or what they usually do. What we see now ("three at A, where next?") stays a report. */
+export function aboutPlan(o: Orders, said: string, heard: string[]): boolean {
+  const t = plain(said), asks = said.includes('?') || /^ (?:so |and |but |ok |hey |boo |if [a-z ]+ |i am \w+ )*(?:who|what|wat|where|why|how|which|do|does|should|can|am|is|are|tell me|explain|my (?:job|role|part|task)|call [1-3])\b|\b(?:what|who|where|how|when) (?:do|does|should|is|are|will|am|can|if)\b/.test(t),
+    ours = /\b(?:i|my|me|we|our|us|call|plan|coach)\b/.test(t) || o.jobs.some((j) => t.includes(` ${j.name.toLowerCase()} `)), usual = /\b(?:how often|how many times|usually|normally|mostly|always|most)\b/.test(t);
+  // Advice for the moment that they watch.
+  if (/^ (?:so |and |ok )*(?:what|where) (?:should|do|can) we (?:do|go|expect)(?: here| there)? $|\b(?:should|do|can) we rotate\b/.test(t)) return false;
+  // "Next" and "now" are about this round, and so is a place or a number that somebody sees: only "if" and "when" make it a question about the plan.
+  if (!asks || !(ours || usual) || /\b(?:next|now|likely|this round|seconds? (?:in|left))\b/.test(t.replace(/\bnext (?:to|match|game)\b|\b(?:buy|save|force)\b.*\bthis round\b/g, '').replace(/^( call [1-3] .*| if .*)\bnow\b/, '$1'))) return false;
+  const seen = heard.filter((x) => !/^(?:Asking about|They (?:attack|defend)$|I count only|I need a place|You said "no"|An Operator alone|Nothing new|I did not hear the place)/.test(x));
+  return !seen.length || usual || /\b(?:if|when|once|after)\b/.test(t) || (seen.every((x) => /^(?:No number|\d of them near|\d abilit|.* is not near one site)/.test(x)) && /\b(?:my|call|plan|why)\b/.test(t));
+}
+/** The answer from the plan while watching. The job needs a name: the chosen one, or the one in the sentence. Null when the plan has none. */
+export function planAnswer(d: MapData, live: LiveData, o: Orders, said: string, me = '', spike: SpikeData | null = null): Ask | null {
+  const t = plain(said), a = hearPlayer(d, live, o, said, me, spike), who = o.jobs.find((j) => t.includes(` ${j.name.toLowerCase()} `))?.player ?? me;
+  if (a.kind === 'job') return { kind: 'answer', say: jobText(o, who).replace('\n', ' ') || ASK_NAME };
+  return a.kind === 'answer' || (a.kind === 'none' && a.near?.length) ? a : null;
+}
 
 export const DID_YOU_MEAN = 'I am not sure what you mean. Is it one of these?';
 /** What Boo does with a sentence: an answer, the result of a try, or up to two questions it can answer. */
