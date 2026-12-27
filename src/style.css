@@ -3040,6 +3040,38 @@ details summary {
   stroke: var(--ink);
 }
 
+.spotmap.tap {
+  max-height: 340px;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.spotmap .mark circle {
+  fill: var(--yellow);
+  stroke: var(--ink);
+}
+
+.spotmap .mark text {
+  fill: var(--ink);
+  opacity: 1;
+}
+
+.spots,
+.spotpicker {
+  clear: both;
+}
+
+.spotpicker > * {
+  margin-bottom: 10px;
+}
+
+.spots ol,
+.spotpicker ol {
+  margin: 8px 0 0;
+  padding-left: 22px;
+  font-weight: 600;
+}
+
 .minikey {
   margin: 0;
   font-size: 14px;

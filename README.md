@@ -53,7 +53,7 @@ npm run dev
 Open http://localhost:5173. Everything below works in your copy. Two parts use private match data and are simpler without it: Boo's odds come from counts instead of its model, and a habit lists its matches but not each round.
 
 1. **Know it:** the first card is one habit and our answer. Press **See the match plan**.
-2. **Practise it:** read the three calls. Open **Why this call** to see the matches behind it. Press **Change the plan** to change any word, or who leads.
+2. **Practise it:** read the three calls. Open **Why this call** to see the matches behind it. Press **Change the plan** to change any word, or who leads, and to tap exact smoke spots on a small map.
 3. **Talk to Boo:** type `four at A`, then `three at A`. Boo names a site only when the past rounds are clear enough, and says when it is still open.
 
 A message about port 8787 in the terminal is normal: the optional server is not running.

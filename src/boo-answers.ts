@@ -15,6 +15,7 @@ import { callText, type Ask, type Orders } from './player-side.ts';
 import { rankSites } from './site-choice.ts';
 import { practise } from './my-page.ts';
 import { siteIn } from './sites.ts';
+import { spotText } from './spots.ts';
 import { usualTitle } from './usual.ts';
 
 export type Asked = { d: MapData; live: LiveData; o: Orders; spike: SpikeData | null; me: string; h: Heard };
@@ -44,6 +45,10 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     callOn = (a: string | null) => (a ? calls.find((x) => x.c.title.includes(nice(a))) : undefined), alive = live.alive, missing = h.letter && !h.site ? `There is no ${h.letter} on ${d.maps[o.map].name}.` : null;
   /** A call without its leader and its smaller notes. */
   const inShort = (c: Card) => sentences(splitDo(c.detail)[0]).filter((x) => !/ leads\.$|sometimes starts there|at the latest|^Also expect|^Watch for/.test(x)).slice(0, 4).join(' ');
+  /** The spots the coach chose for these abilities of the player, for the site or side they ask about. */
+  const mySpots = (abilities: string[]) => { const l = (o.spots ?? []).filter((s) => s.player === me && abilities.includes(s.ability)), asked = (h.site && callAt(h.site)?.i) ?? (h.call ? h.call - 1 : null),
+      side = l.filter((s) => { const c = calls.find((x) => x.i === s.call); return c && (only === null || c.attack === (only === 0)); }), near = asked === null ? side : side.filter((s) => s.call === asked);
+    return near.map((s) => `Call ${s.call + 1}: ${spotText(s)}.`).join(' '); };
   const goInstead = (s: string | null) => { const to = elsewhere(s); return `Go to ${to}${callAt(to) ? `, that is call ${callAt(to)!.n}` : ''}. Say it early, and go together.`; };
   const operator = (): string => {
     const every = (o.people ?? []).filter((x) => x.kind === 'op'), now = every.filter((x) => !theirSide || x.side === theirSide), all = now.length ? now : every;
@@ -123,6 +128,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     case 'my_smoke': {
       const has = ownAbilities(d, mine).filter((a) => SMOKES.has(a) || abilityKind(a) === 'wall'), can = o.jobs.filter((j) => j !== mine && ownAbilities(d, j).some((a) => SMOKES.has(a))).map((j) => j.name);
       if (!has.length) return say(`You have no smoke. ${can.length ? `${list(can)} can smoke.` : ''}`);
+      const chosen = mySpots(has);
+      if (chosen) return say(chosen);
       const call = only !== 1 && h.site ? callAt(h.site) : null, tool = has.find((a) => SMOKES.has(a));
       if (call && tool) return say(`For call ${call.n}: ${nice(tool)} at ${h.site}, just before the first player goes in. The plan does not name the exact spot, so agree it with your coach.`);
       const l = part(/smoke|the same|Keep/i), m = (['attack', 'defend'] as const).filter((s) => only === null || (s === 'attack') === (only === 0)).flatMap((s) => {
@@ -136,6 +143,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       if (other) return say(`${other.name} has ${nice(ownAbilities(d, other).find((a) => h.things.includes(a))!)}, not you. You play ${nice(mine!.agent ?? 'another agent')}.`);
       const used = ownAbilities(d, mine).filter((a) => mine!.text.includes(nice(a))), a = tool ?? used[0];
       if (!a) return say(`The plan names no ability for you. ${part(/./)}`);
+      const chosen = mySpots([a]);
+      if (chosen) return say(chosen);
       if (SMOKES.has(a)) return answerTopic('my_smoke', q);
       const l = part(new RegExp(nice(a))), stood = (['attack', 'defend'] as const).flatMap((s) => { const r = d.abilities.find((x) => x[0] === CLOUD9_GC && x[1] === o.map && x[2] === s && x[3] === me && x[4] === mine!.agent && x[5] === a); let spot = -1, n = 4;
         if (r) for (let i = 0; i < r[7].length; i += 3) if (r[7][i + 1] > n) [spot, n] = [r[7][i], r[7][i + 1]]; return spot < 0 ? [] : [`${s === 'attack' ? 'on attack' : 'on defence'} from ${places[spot].name}`]; });

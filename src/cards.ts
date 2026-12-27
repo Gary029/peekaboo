@@ -1,8 +1,8 @@
 // The rule for a habit, and the cards made from it.
 import { CLOUD9_GC, type MapData, type Row } from './data.ts';
 
-/** Agrees with the server: a call about the opponent, a habit of ours to change, an extra drill, and a job for one of our players. */
-export type CardKind = 'stop' | 'hide' | 'rehearse' | 'job';
+/** Agrees with the server: a call about the opponent, a habit of ours to change, an extra drill, a job for one of our players, and an exact spot for one of our abilities. */
+export type CardKind = 'stop' | 'hide' | 'rehearse' | 'job' | 'spot';
 /** `habit` points to a habit in map.json. The numbers are looked up when a plan opens, so match data is never saved with it. */
 export type Card = { kind: CardKind; title: string; detail: string; habit: string };
 

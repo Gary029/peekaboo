@@ -38,6 +38,8 @@ A map view, in 2D or 3D with measured ground height, shows where abilities and t
 Choose the matches they learn from, change a bot's agent or play style, choose a site they lean to, repeat the same round by its number, and turn on a voice that reads the calls. The voice plays recordings made with Kokoro, an open voice model. It rounds chances to 5%; the page shows the exact number. A call in a coach's own words uses the voice of the device.
 Bots do not shoot and nobody wins. Numbers under 5 in a match are hidden to protect the match data, so a bot from one match alone is mostly like any player of that agent.
 
+**Exact spots:** under *Change the plan*, the coach picks a player and an ability (smokes come first), then taps a small map where it should land and says when. Up to four spots for each call. They are saved with the plan, printed, copied for Discord, shown to that player on My page, and Boo reads them out. The coach chooses them, because the match data shows where a player stood, not where a smoke landed (`src/spots.ts`, `src/Spots.tsx`).
+
 **Ask Boo about the plan:** a player can ask "who trades me?", "where do I smoke?", "what if it does not come?", "who has the operator?", "what do I do on defence?", "where do they plant?", "who goes in first?", "what if they stack A?" or "they rush B, what do I do?". A rush answer depends on the site and on where the plan has that player. The answers come from the match plan and the counts.
 
 **My page:** a Cloud9 GC player picks their name and sees their job, who to watch with a small map, and a box to ask Boo. Below, folded: what opponents can read about them, one thing to practise, and their past rounds.

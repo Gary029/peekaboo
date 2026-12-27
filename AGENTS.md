@@ -25,7 +25,7 @@ Playwright's own Chromium freezes on the browser's speech feature. Switch `Speec
 | --- | --- |
 | Start of the app, choice of opponent and map | `src/main.tsx`, `src/data.ts` (shapes of the result files) |
 | Pe: habits | `src/Pe.tsx`, `src/OneHabit.tsx` (the first card), `src/MiniMap.tsx`, `src/OurLoss.tsx`, `src/FirstLook.tsx`, `src/thin.ts` (weaker proof), `src/usual.ts`, `src/cards.ts` (the rule for a habit) |
-| Eka: match plan and practice plan | `src/Plan.tsx`, `src/MatchPlan.tsx`, `src/Rounds.tsx` (the matches and rounds behind a habit), `src/match-plan.ts`, `src/sites.ts` (which site, and what the spike data says), `src/site-choice.ts` (which site first, and when to switch), `src/counters.ts` (how to answer each ability; check it after a big patch), `src/practice-plan.ts` |
+| Eka: match plan and practice plan | `src/Plan.tsx`, `src/MatchPlan.tsx`, `src/Spots.tsx` and `src/spots.ts` (exact spots the coach taps), `src/Rounds.tsx` (the matches and rounds behind a habit), `src/match-plan.ts`, `src/sites.ts` (which site, and what the spike data says), `src/site-choice.ts` (which site first, and when to switch), `src/counters.ts` (how to answer each ability; check it after a big patch), `src/practice-plan.ts` |
 | Boo: unusual rounds | `src/Boo.tsx`, `pipeline/watch.ts`, `pipeline/surprises.ts` |
 | Boo: what the voice says | `src/spoken.ts`, `src/voice.ts`, `pipeline/voice-lines.ts`. After new words, counts or places run `npm run voice` (a test lists what is missing) |
 | Boo: voice and odds | `src/Live.tsx`, `src/listen.ts`, `src/live-logic.ts`, `src/site-model.ts` |

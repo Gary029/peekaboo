@@ -11,6 +11,7 @@ import { forPlayer, type PlayerFile } from './player-logic.ts';
 import type { Orders } from './player-side.ts';
 import { MiniMap } from './MiniMap.tsx';
 import { siteIn } from './sites.ts';
+import { SpotList } from './Spots.tsx';
 import { Toy } from './Toy.tsx';
 import { usualProof, usualTitle } from './usual.ts';
 
@@ -56,6 +57,9 @@ export function MyPageView({ data, usual, orders, standing, live, spike, me, onM
             <p className="small">{page.job.name}{page.job.agent && `, ${nice(page.job.agent)}`},
               against {name} on {where}. Your coach can change it in the match plan.</p></div>
         </div>
+        {orders.calls.some((_, i) => orders.spots?.some((s) => s.call === i && s.player === me)) && <div className="my-cards one"><article><h3>My spots</h3>
+          {orders.calls.map((_, i) => ({ i, l: (orders.spots ?? []).filter((s) => s.call === i && s.player === me) })).filter((x) => x.l.length)
+            .map((x) => <div key={x.i}><h4>Call {x.i + 1}</h4><SpotList g={data.maps[orders.map]} spots={x.l} /></div>)}</article></div>}
         <AskBoo data={data} live={live} orders={orders} spike={spike} me={me} />
         <div className="my-cards one">
           <article><h3>Who I watch</h3>

@@ -88,6 +88,6 @@ export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
   };
 }
 /** Abilities that one of our players has with this agent. */
-export const ownAbilities = (d: MapData, j: Job | null | undefined): string[] => (j?.agent
+export const ownAbilities = (d: MapData, j: Pick<Job, 'agent'> | null | undefined): string[] => (j?.agent
   ? [...new Set(d.abilities.filter((r) => r[0] === CLOUD9_GC && r[4] === j.agent).map((r) => r[5]))] : []);
 export const isType = (agent: string, type: string) => typeOf(agent)?.toLowerCase() === type;

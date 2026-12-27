@@ -69,6 +69,10 @@ test('only the edit key can change or delete a plan', async () => {
   assert.equal((await call('DELETE', url, undefined, p.editKey)).status, 204);
   assert.equal((await call('GET', url)).status, 404);
 });
+test('a full plan with every exact spot is saved', async () => {
+  const cards = Array.from({ length: 22 }, (_, i) => ({ kind: 'spot', title: `Spot ${i}`, detail: '', habit: `spot|0|${i}|1023|dark-cover` }));
+  assert.equal((await call('POST', '/plans', { title: 'x', cards })).status, 201);
+});
 test('refuses bad input with a clear message', async () => {
   for (const bad of [
     {},
@@ -77,7 +81,7 @@ test('refuses bad input with a clear message', async () => {
     { title: 'x'.repeat(121) },
     { title: 'a\0b' },
     { title: 'x', cards: [1] },
-    { title: 'x', cards: Array(11).fill(plan.cards[0]) }
+    { title: 'x', cards: Array(23).fill(plan.cards[0]) }
   ])
     assert.equal((await call('POST', '/plans', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await call('POST', '/plans', { title: 'x', notes: 'x'.repeat(40_000) })).status, 413);

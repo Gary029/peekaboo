@@ -49,7 +49,9 @@ const shortProof = (proof: string) => [proof.split(/\. (?=[A-Z])/)[0].replace(/\
   proof.match(/But in their latest match.*$/)?.[0], proof.includes('may have stopped') && 'In the last match they may have stopped doing it.'].filter(Boolean).join(' ');
 
 /** One call: what we see, what we do, and what if it does not come. */
-export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, onChange, children }: {
+export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, spots, onChange, children }: {
+  /** The exact spots: a map to read, or the one to tap. */
+  spots?: ReactNode;
   /** The small map with their spot and our way. */
   map?: (to: string | null) => ReactNode;
   n: number;
@@ -85,6 +87,7 @@ export function Call({ n, card, five, home, before, proof, more, says, pick, edi
     {map?.(to)}<p className="sign"><span>{says}</span> <b>{card.title}</b></p>
     {we && <p className="do">{we}</p>}
     {no && <p><b>If it does not come:</b> {no}</p>}
+    {spots}
     {warnings}
     {proof && <p className="proofline">{shortProof(proof)}</p>}
     <details className="why"><summary>Why this call</summary>
@@ -114,6 +117,7 @@ export function Call({ n, card, five, home, before, proof, more, says, pick, edi
       maxLength={120}
       onChange={(e) => onChange({ detail: joinDo(all, e.target.value) })} /></label>
     {warnings}
+    {spots}
     {children}
   </fieldset>;
 }

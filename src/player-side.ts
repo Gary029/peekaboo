@@ -1,4 +1,5 @@
 // Training for our own players: what the match plan says, and what a player can say to Boo between two tries.
+import type { Spot } from './spots.ts';
 import type { LiveData } from '../pipeline/live.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';
 import { hearBoo } from './boo-hear.ts';
@@ -14,6 +15,7 @@ export type Orders = {
   map: string;
   calls: Card[];
   jobs: Job[];
+  /** Exact spots the coach chose for our abilities. */ spots?: Spot[];
   /** The counts behind each call. */ proofs?: string[];
   /** What their players do more often than others: first fights, the Operator, where they start. */ people?: UsualPerson[];
   /** The sites they planted at. */ sites?: UsualLine[];
