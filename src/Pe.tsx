@@ -30,7 +30,7 @@ import { agentName, usualCard, usualId, usualProof, usualTitle } from './usual.t
 
 const pct = (v: number) => Math.round(100 * v);
 /** The clearest few stay open. The rest is one tap away. */
-const FIRST = 3;
+const FIRST = 2;
 const Few = ({ items, one, many }: { items: ReactNode[]; one: string; many: string }) => <>
   <ol className="habits">{items.slice(0, FIRST)}</ol>
   {items.length > FIRST && <details className="more">
@@ -111,7 +111,7 @@ export function PeView({
       <li key={h.id}>
         <h4>{data.players[h.player] ?? h.player}: {nice(h.ability)} from {g.places[h.place].name}</h4>
         <Bars us={label} share={h.n / h.rounds} usual={h.usual} />
-        <p>{proof(data, h)}{lookBack?.last[h.id] && <><br />{lastLine(lookBack.last[h.id])}</>}</p>
+        <p title={proof(data, h)}>{h.n} of {h.rounds} rounds, {h.games} of {h.played} matches.{lookBack?.last[h.id] && <><br />{lastLine(lookBack.last[h.id])}</>}</p>
         {w && a && <p><b className="tag">{a.word}</b> Won {w.with[0]} of {w.with[1]} rounds with it,
           and {w.without[0]} of {w.without[1]} without. {a.why}</p>}
         <div className="actions">
@@ -135,7 +135,7 @@ export function PeView({
         : `What ${name}'s players repeat on ${g.name}, and other teams do less.`} The clearest come first in each
         group.</p>
       {loss && entry && <OurLoss file={lookBack!} entry={entry} game={loss} name={name} mapName={g.name} onPlan={onPlan} />}
-      {say && <SoWhat {...say} />}
+      {say && !answer && <SoWhat {...say} />}
       {people.length + habits.length === 0 && <p className="none">No clear habit found for {name} on {g.name}. That can
         mean too few rounds, new players, or that they play like everyone else.</p>}
       {!ours && people.length + habits.length === 0 && <FirstLook data={data} live={live} team={team} map={map} onShow={onShow} />}
@@ -146,6 +146,7 @@ export function PeView({
         one="ability habit"
         many="ability habits" /></>}
       {!ours && <div className="actions next"><button type="button" className={loss || answer ? undefined : 'main'} onClick={onPlan}>Next: make the match plan</button></div>}
+      <details className="more"><summary>{ours ? 'Our players, our playstyle' : 'Their players, their playstyle, and our test on the last match'}</summary>
       {standing && <Standouts data={data} file={standing} team={team} ours={ours} onMe={onMe} />}
       {styles && <Playstyle data={data}
         team={team}
@@ -155,6 +156,7 @@ export function PeView({
         types={u?.types}
         ours={ours} />}
       {!ours && lookBack && <LookBack file={lookBack} team={team} map={map} name={name} mapName={g.name} />}
+      </details>
       {ours && <p className="small">Keep, disguise or change is only a starting idea. There are too few rounds to prove
         that a habit wins or loses.</p>}
       <details className="more">

@@ -182,10 +182,12 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
     all = nowLikely(live.signs[map], state, letters, now.t),
     own = likely(live.teams[`${team}|${map}`], state, letters);
   const group = standing(now, letters),
-    key = group && standKey(group, letters),
-    crowd = key ? nowLikely(live.stand?.[map], key, letters, now.t) : null,
+    full = group && standKey(group, letters), byKey = (k: string) => nowLikely(live.stand?.[map], k, letters, now.t),
+    // Four at one site is rarer than three, and then the counts are too few. It says at least as much, so the smaller group is used.
+    key = full && ([5, 4, 3].filter((n) => n < Number(full.slice(1))).reduce((k, n) => (byKey(k) ? k : `${full[0]}${n}`), full)),
+    crowd = key ? byKey(key) : null,
     crowdText = crowd
-      && `Their biggest group is ${key!.slice(1)} near ${key![0]}: ${crowd.site} in ${crowd.n.toLocaleString('en-GB')} of ${crowd.rounds.toLocaleString(
+      && `Their biggest group is ${key === full ? '' : 'at least '}${key!.slice(1)} near ${key![0]}: ${crowd.site} in ${crowd.n.toLocaleString('en-GB')} of ${crowd.rounds.toLocaleString(
         'en-GB')} planted rounds like that at about ${clock(crowd.at)} (all teams).`;
   const placed = Object.values(now.stand).reduce((a, b) => a + b, 0), none = letters.filter((l) => !now.stand[l]);
   if (placed >= now.them && none.length) facts.push(`All ${now.them} are placed, and nobody is near ${none.join(' or ')} now. ${none.join(' and ')} still ${none.length > 1 ? 'have' : 'has'} a chance because teams often move before they plant.`);

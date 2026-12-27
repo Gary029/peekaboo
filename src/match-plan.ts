@@ -184,6 +184,10 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
   );
 }
 
+/** How much we know behind a call, in a few words for its card. */
+export const sureness = (habit: string): { weak: boolean; text: string } | null => (!habit || /^(?:round|time|gun)\|/.test(habit) ? null
+  : habit.startsWith(PLAIN) ? { weak: true, text: 'First idea, from all teams' } : habit.startsWith('seen|') ? { weak: true, text: 'Seen so far, not proven' }
+    : habit.startsWith('many|') ? { weak: true, text: 'Common for this agent, not only for them' } : { weak: false, text: 'Clear habit' });
 /** When nothing they do stands out on one side: a call from all teams' rounds, or from where they plant. */
 export const PLAIN = 'plan|';
 export function plainCall(d: MapData, team: string, map: string, five: Ours[], busy: Set<string>, { live, usual, used = new Set(), later }: Around): Card {
@@ -307,7 +311,8 @@ export function pickCalls(
     meets = (x: Pick, y: Pick) => { const to = ranked.find((s) => s !== x.at); return Number(!!y.anywhere || y.at === ranked.find((s) => s !== to)); },
     ours = b ? meets(b, a) > meets(a, b) ? [b, a] : [a, b] : a ? [a] : [];
   const cards = ours.map((x) => x.card());
-  while (cards.length < 2) cards.push(plainCall(d, team, map, five, busy, around));
+  // With nothing about them, one attack call is enough: it names the switch itself. A call about something they do gets the switch as a second call.
+  if (cards.length < 2) cards.push(plainCall(d, team, map, five, busy, around));
   // A match has two halves, so there is always a call for our defence.
   return [...cards, hold[0]?.card() ?? plainDefence(team, map, five, busy, usual)];
 }

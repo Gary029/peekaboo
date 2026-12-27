@@ -217,7 +217,7 @@ test('Boo knows my ultimate, where an ability goes, and what to do with no abili
   assert.match(ask('sarie', 'Where do my trips go on defence?'), /^On defence, at C Site: on C Long/);
   assert.match(ask('gia', "three of them walk onto B and it's just me"), /^You (?:are|hold B Site) alone/);
   assert.match(ask('gia', 'I have no abilities left. What now?'), /^Our idea without abilities/);
-  assert.match(ask('gia', 'which site do they attack most'), /^With three or more of them, they went into C Site in \d+ rounds/);
+  assert.match(ask('gia', 'which site do they attack most'), /^We have too few of their attacks here/, 'only rounds of the five players of today count');
 });
 test('a dangerous place is given to one of us by name, and the job says the same', () => {
   for (const key of new Set(Object.keys(live.moves).map((k) => k.split('|').slice(0, 2).join('|')))) {
@@ -237,9 +237,17 @@ test('a dangerous place is given to one of us by name, and the job says the same
     });
   }
 });
-test('call 1 says when it goes to their busiest site, and Boo says it too', () => {
-  assert.match(o.careful![0], /^Early, they stand at C Site most often: \d+ of \d+ rounds, A Site \d+\. If it is full, switch to call 2, A Site\./);
-  assert.match(ask('yunie', 'What is my job on call 1?'), /they stand at C Site most often/);
+test('names, bans and a count in the question get their own answer', () => {
+  assert.match(ask('', 'im breach when do i flash'), /^Nobody of us plays Breach in this plan/);
+  assert.match(ask('yunie', 'im breach when do i flash'), /^The plan has you on Phoenix, not Breach/);
+  assert.match(ask('gia', 'what does gia do on call 1?'), /smoke C Site with Dark cover/);
+  assert.match(ask('yunie', 'how often does edith hold the operator?'), /\d+ of \d+ rounds/);
+  assert.match(ask('', 'what should we ban?'), /^We do not say which map to ban/);
+  assert.match(ask('', 'who goes first on call 2?'), /marceline on call 2/, 'the example on the Talk to Boo screen');
+});
+test('a small difference between sites is no warning, and the reason says how they guard our first site', () => {
+  assert.doesNotMatch(o.careful![0], /most often/, 'C 72% and A 65% are nearly the same');
+  assert.match(ask('yunie', 'why do we start at C'), /they guard it more than others: one defender or nobody early in \d+% of \d+ rounds, other teams \d+%/);
   assert.match(ask('marceline', 'Who flashes for me on call 2?'), /yunie uses Curveball at A Long before you go in/);
   assert.match(ask('yunie', 'What is my job on call 2?'), /[Uu]se Curveball at A Long before marceline goes in/);
 });
@@ -313,7 +321,7 @@ test('an agent or a role gets the job of our player on it, never the job of some
   for (const s of ['what does their controller do', 'how do i play against omen', 'where do they put the recon on haven']) assert.doesNotMatch(ask('yunie', s), /leelee|gia|On attack, lead/, s);
 });
 test('why C and not A gets a reason, and where they stand names the sites too', () => {
-  for (const s of ['why are we going C and not A', 'why C over A', 'why not A']) assert.match(ask('yunie', s), /^We start at C Site: .*\d+% there, \d+% at A Site \(all teams\)\. A Site is call 2/, s);
+  for (const s of ['why are we going C and not A', 'why C over A', 'why not A']) assert.match(ask('yunie', s), /^We start at C Site: .*\d+% there, \d+% at A Site \(all teams\)\. .*A Site is call 2/, s);
   assert.match(ask('yunie', 'why not B'), /^B Site is not in the plan/);
   assert.match(ask('yunie', 'where do they stand most on defence'), /most often at C Site \(\d+ of \d+ rounds\), A Long/);
 });

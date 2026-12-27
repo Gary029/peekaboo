@@ -81,10 +81,10 @@ export function coversFor(d: MapData, ways: WaysFile | null, people: UsualPerson
     return l;
   });
 }
-/** Their busiest site early, when we go there: the count, the next site, and what to do when it is full. */
+/** Their busiest site early by a clear gap (15 points), when we go there: the count, the next site, and what to do when it is full. */
 function busiest(d: MapData, map: string, w: WayIn, was: (i: number) => number, all: number, other: WayIn | null | undefined, short: boolean): string {
   const sites = d.maps[map].places.flatMap((p, i) => (p.kind === 'site' ? [{ site: p.name, n: was(i) }] : [])).sort((a, b) => b.n - a.n), [top, next] = sites;
-  if (all < 20 || !next || top.site !== w.site || top.n < all / 2 || top.n - next.n < all / 20) return '';
+  if (all < 20 || !next || top.site !== w.site || top.n < all / 2 || top.n - next.n < 0.15 * all) return '';
   const switchTo = other && other.call > w.call && other.site !== w.site;
   if (short) return `They are here most often early.${switchTo ? ` Full? Go to ${other.site}.` : ' Look first.'}`;
   return `Early, they stand at ${w.site} most often: ${top.n} of ${all} rounds, ${next.site} ${next.n || `fewer than ${HIDDEN}`}. ${

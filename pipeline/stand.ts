@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { standKey } from '../src/site-model.ts';
-import { AT, SEEN, TOGETHER, type LookCount, type SiteCount } from '../src/site-choice.ts';
+import { AT, OPEN, SEEN, TOGETHER, type LookCount, type OpenCount, type SiteCount } from '../src/site-choice.ts';
 import { ASKED } from '../src/live-logic.ts';
 import { cellOf, turn } from './map-counts.ts';
 import { letterOf, lettersOf, liveRound, type Signs } from './live.ts';
@@ -68,6 +68,14 @@ export function countSites(rounds: Round[], m: PistolMap, attackers: Near, defen
     }
   }
   return out;
+}
+
+/** How often each site had one defender or nobody early. `mine`: rounds of one team, `others`: of all other teams. */
+export function countOpen(mine: Round[], others: Round[], m: PistolMap, defenders: Near): OpenCount {
+  const letters = lettersOf(m), alive = (r: Round) => { const { end } = liveRound(r, m); return end === null || end > AT; }, a = mine.filter(alive), b = others.filter(alive),
+    open = (l: Round[]) => l.reduce((n, r) => { defenders(r, SEEN).forEach((k, i) => { n[i] += Number(k <= OPEN); }); return n; }, letters.map(() => 0)), x = open(a), y = open(b);
+  // Small numbers on either side could point to a single round.
+  return { rounds: a.length, sites: Object.fromEntries(letters.flatMap((l, i) => (x[i] >= 5 && a.length - x[i] >= 5 ? [[`${l} Site`, [x[i], Number((y[i] / b.length).toFixed(3))] as [number, number]]] : []))) };
 }
 
 /** For each asked second: "A3" (their biggest group is three near A) → site → planted rounds. `-` counts rounds without a plant. */

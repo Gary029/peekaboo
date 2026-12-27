@@ -6,7 +6,8 @@ import { mapData } from './bot-data.ts';
 import { countAlive, countLooks, countSigns, lettersOf, liveRound, meetings, movesOf, type LiveData } from './live.ts';
 import { loadPistol } from './pistol-data.ts';
 import { ownSpawn } from '../src/cards.ts';
-import { countSetUps, countSites, countStand, loadNear } from './stand.ts';
+import { KNOWN, SAME } from '../src/site-choice.ts';
+import { countOpen, countSetUps, countSites, countStand, loadNear } from './stand.ts';
 
 const input = loadPistol(), { maps, lineups, fives } = input,
   near = loadNear(input),
@@ -19,6 +20,7 @@ const input = loadPistol(), { maps, lineups, fives } = input,
     stand,
     sites,
     look,
+    open: {},
     teams: {},
     alive: countAlive(input.current),
     meetings: {},
@@ -38,6 +40,9 @@ for (const [map, m] of Object.entries(maps)) {
   countSetUps(here, m, near, held, look);
   for (const team of input.teams) {
     const mine = live.filter((r) => r.team === team && same(r.game, team));
+    const now = here.filter((r) => r.defend.team === team && lineups[team].filter((p) => fives.get(`${r.game}|${team}`)?.has(p)).length >= SAME),
+      open = countOpen(now, here.filter((r) => r.defend.team !== team), m, held);
+    if (open.rounds >= KNOWN) out.open![`${team}|${map}`] = open;
     if (mine.length) out.teams[`${team}|${map}`] = countSigns(mine, letters);
     for (const side of ['attack', 'defend'] as const) {
       const l = movesOf(

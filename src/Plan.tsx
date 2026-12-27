@@ -51,7 +51,7 @@ import { RoundsBehind } from './Rounds.tsx';
 import { mapOrder, practicePlan } from './practice-plan.ts';
 import type { Orders } from './player-side.ts';
 import { siteIn, siteOfPlace } from './sites.ts';
-import { siteWhy } from './site-choice.ts';
+import { siteShort, siteWhy } from './site-choice.ts';
 import { manyDo } from './thin.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';
 import { moveText } from './live-logic.ts';
@@ -159,7 +159,7 @@ export function PlanView({
     setHoursOnly(h);
     try { localStorage.setItem(HOURS, String(h)); } catch { /* only this visit */ }
   };
-  // The plan opens as something to read. A wide screen has room for the parts that a phone keeps folded.
+  // The plan opens as something to read. Only the calls and the jobs are open. A wide screen has room for all jobs.
   const [editing, setEditing] = useState(false), [wide] = useState(() => matchMedia('(min-width: 761px)').matches);
   const [sheet, setSheet] = useState<Sheet>('coach'), print = (s: Sheet) => {
     flushSync(() => setSheet(s));
@@ -280,8 +280,8 @@ export function PlanView({
     return c.habit ? 'This habit is no longer in the latest results.' : '';
   };
   /** Why the first attack starts at its site. */
-  const siteReason = (i: number) => { const c = calls[i], h = habitOf(c), site = siteOfCall(c);
-    return site && calls.findIndex((x) => siteOfCall(x)) === i ? siteWhy(data, live, map, site, h ? siteOfPlace(data, map, h.place) : null) : ''; };
+  const siteReason = (i: number, why: typeof siteShort = siteWhy) => { const c = calls[i], h = habitOf(c), site = siteOfCall(c);
+    return site && calls.findIndex((x) => siteOfCall(x)) === i ? why(data, live, map, site, h ? siteOfPlace(data, map, h.place) : null, team) : ''; };
   const extra = (c: Card) => {
     const h = c.kind === 'stop' && habitOf(c);
     const facts = c.kind === 'stop' && c.title.trim() ? siteText(live, map, c) : '';
@@ -397,7 +397,7 @@ export function PlanView({
         <div className="plan-top"><h2 id="plan-title">Match plan</h2>
           <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Change the plan'}</button></div>
         <p>{plan.opponent} on {where}: at most three calls, and one job for each player.{editing && ' Peekaboo wrote the first version from the counts. Change any word.'}</p>
-        <LastTime data={data} last={last} map={map} name={plan.opponent} rounds={known} open={wide} />
+        <LastTime data={data} last={last} map={map} name={plan.opponent} rounds={known} />
         <h3 className="part">{filled.length ? 'What they do, and what we do' : 'Your calls'}</h3>
         {!filled.length && known > 0 && <p>Nothing stood out in their {known} rounds here. Write your own call, or add
           one from Pe or Boo.</p>}
@@ -407,7 +407,7 @@ export function PlanView({
             if (!editing && !c.title.trim()) return null;
             return <Call key={i} n={i + 1} editing={editing}
               map={h || w ? (to) => <div className="mini"><MiniMap g={data.maps[map]} place={h?.place} to={h?.side === 'attack' ? null : to} way={w?.line} /><MiniKey to={h?.side === 'attack' ? null : to} way={!!w} spot={!!h} /></div> : undefined}
-              way={<>{editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {w.names.join(', ')}.</p>}{dangers[i] && <p className="danger"><b>Careful:</b> {editing ? dangers[i] : short[i]}</p>}</>} why={siteReason(i)} careful={short[i]} wayMore={w ? `${wayProof(w)} ${dangers[i] ? dangers[i] : onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
+              way={<>{editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {w.names.join(', ')}.</p>}{dangers[i] && <p className="danger"><b>Careful:</b> {editing ? dangers[i] : short[i]}</p>}</>} why={siteReason(i, siteShort)} whyMore={siteReason(i)} careful={short[i]} wayMore={w ? `${wayProof(w)} ${dangers[i] ? dangers[i] : onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
               before={i === 1 && weAttack(c.title) && weAttack(calls[0].title) && c.title.trim() ? siteIn(splitDo(calls[0].detail)[0]) : null} five={five} card={c} proof={evidence(c)} more={extra(c)}
               says={c.habit.startsWith(PLAIN) ? 'Our plan' : weAttack(c.title) ? 'Watch for' : h && inMost(h) ? 'We expect' : 'If we see'} onChange={(x) => edit(i, x)}
               spots={editing ? c.title.trim() && <SpotPicker data={data} map={map} card={c} five={five} spots={spotsAt(i)} site={weAttack(c.title) ? siteIn(splitDo(c.detail)[0]) : null}
@@ -441,7 +441,7 @@ export function PlanView({
         <Jobs jobs={jobs} editing={editing} open={wide} onChange={setJob} onReset={(p) => setJob(p, null)} />
         <div className="actions next"><button type="button" onClick={onPages}>Next: open a player's page</button></div>
         {!editing && plan.notes.trim() && <p className="pre"><b>Notes:</b> {plan.notes}</p>}
-        {!editing && hide.title.trim() && <details className="fold" open={wide}><summary>Ours to change: {hide.title}</summary>
+        {!editing && hide.title.trim() && <details className="fold"><summary>Ours to change: {hide.title}</summary>
           <p>{hide.detail}</p>{evidence(hide) && <p className="proofline">{evidence(hide)}</p>}</details>}
         {editing && (hide.title.trim() || ours.length > 0) && <fieldset className="card hide">
           <legend>Ours to change</legend>
@@ -465,12 +465,12 @@ export function PlanView({
             setSay('');
             setPlan({ ...plan, notes: e.target.value });
           }} /></label>}
-        <details className="fold" open={wide}><summary>How sure is this?</summary><p className="small">The counts are real. What we do about them is our suggestion, not a tested answer.{check
+        <details className="fold"><summary>How sure is this?</summary><p className="small">The counts are real. What we do about them is our suggestion, not a tested answer.{check
           && ` Habits fade: ${check.tests} habits picked this way came up in ${pct(check.before)} of rounds before and ${pct(
             check.next)} in the next match (other teams: ${pct(check.others)}).`} {answers
           && checkText(answersCheck)}</p></details>
 
-        <details className="fold" open={wide}><summary>Practice plan: {hours} {hours === 1 ? 'hour' : 'hours'}</summary>
+        <details className="fold"><summary>Practice plan: {hours} {hours === 1 ? 'hour' : 'hours'}</summary>
         <PracticePlanView hours={hours}
           most={often}
           onHours={setHours}
@@ -526,7 +526,7 @@ export function PlanView({
             }) : setSure(true))}>{sure ? 'Yes, delete it' : 'Delete'}</button>}
         </div>
         <p className="say" role="status">{say}</p>
-        <details className="fold" open={wide}><summary>Take it to the team: print, Discord, spreadsheet</summary>
+        <details className="fold"><summary>Take it to the team: print, Discord, spreadsheet</summary>
         <ul className="take">
           <li>
             <button type="button" onClick={() => print('coach')}>Coach page</button>

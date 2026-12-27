@@ -39,6 +39,7 @@ export const steps = [
   'check:site',
   'check:team',
   'check:rush',
+  'check:open',
   'check:set-up',
   'check:gear',
   'check:answers',

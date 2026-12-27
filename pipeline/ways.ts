@@ -1,6 +1,7 @@
 // The ways teams take into a site, and where defenders stand early, from the positions in the match files.
 import { cellOf, turn } from './map-counts.ts';
 import type { PistolMap as Named } from './pistol.ts';
+import { SAME } from '../src/site-choice.ts';
 import type { Round } from './types.ts';
 import type { FoeWays, Way, WaysFile } from './ways-types.ts';
 
@@ -75,8 +76,10 @@ function wayOf(l: Entry[], all: number, m: WayMap, part: Set<number>): Way {
 }
 
 /** Everything for one map. Small numbers are left out. */
-export function countWays(list: WayRound[], m: WayMap, all: Round[], teams: string[]): Omit<WaysFile, 'about'> {
+export function countWays(list: WayRound[], m: WayMap, all: Round[], teams: string[], now: Record<string, string[]> = {}): Omit<WaysFile, 'about'> {
   const cells = siteCells(all, m), key = list[0]?.r.map ?? '', out: Omit<WaysFile, 'about'> = { sites: {}, foes: {} };
+  /** Rounds with at least four of today's five. Without a line-up every round counts. */
+  const today = (t: string, five: string[]) => !now[t] || now[t].filter((p) => five.includes(p)).length >= SAME;
   const foes = new Map<string, FoeWays>(), foe = (t: string) => { const k = `${t}|${key}`; if (!foes.has(k)) foes.set(k, { come: {}, early: { rounds: 0, places: [] } }); return foes.get(k)!; };
   for (const [site, zone] of Object.entries(cells)) {
     const part = partOf(m, zone), lanes = new Map<number, Entry[]>(), split = { one: [0, 0] as [number, number], more: [0, 0] as [number, number] }, theirs = new Map<string, Map<number, number>>();
@@ -88,9 +91,11 @@ export function countWays(list: WayRound[], m: WayMap, all: Round[], teams: stri
       rounds++;
       const team = x.r.attack.team, used = new Set([...e.values()].map((y) => y.lane)), s = used.size > 1 ? split.more : split.one;
       s[0]++; s[1] += Number(x.r.winner === team);
-      theirRounds.set(team, (theirRounds.get(team) ?? 0) + 1);
+      const mine = today(team, x.attackers);
+      if (mine) theirRounds.set(team, (theirRounds.get(team) ?? 0) + 1);
       for (const y of e.values()) {
         lanes.set(y.lane, [...lanes.get(y.lane) ?? [], y]);
+        if (!mine) continue;
         const t = theirs.get(team) ?? new Map<number, number>(); t.set(y.lane, (t.get(y.lane) ?? 0) + 1); theirs.set(team, t);
       }
     }
@@ -102,7 +107,7 @@ export function countWays(list: WayRound[], m: WayMap, all: Round[], teams: stri
     }
   }
   // Where somebody of the defending team stood in the first seconds: how many rounds, for each place.
-  for (const x of list) if (teams.includes(x.r.defend.team)) {
+  for (const x of list) if (teams.includes(x.r.defend.team) && today(x.r.defend.team, x.defenders)) {
     const f = foe(x.r.defend.team).early, here = new Set(x.defenders.flatMap((p) => stops(x, p, m, EARLY).filter((s) => s.t >= 5).map((s) => label(s.cell, m))));
     f.rounds++;
     for (const i of here) if (m.places[i].kind !== 'spawn') { const at = f.places.find(([k]) => k === i); if (at) at[1]++; else f.places.push([i, 1]); }

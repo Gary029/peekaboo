@@ -310,6 +310,31 @@ select, input, textarea {
 }
 
 /* The match we lost: before on the left, that day on the right */
+.our-loss button {
+  background: var(--ink, #1c1228);
+}
+
+.sure {
+  display: inline-block;
+  margin: 0 0 0.4rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #1c1228;
+  background: #7be0a3;
+}
+
+.weak .sure {
+  color: inherit;
+  background: none;
+  outline: 1px dashed currentColor;
+}
+
+.card.weak {
+  border-style: dashed;
+}
+
 .our-loss ul {
   list-style: none;
   margin: 12px 0;

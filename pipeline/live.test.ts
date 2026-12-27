@@ -396,3 +396,10 @@ test('training rounds repeat for the same number and use each move about as ofte
   const all = sites.reduce((x, s) => x + s.n, 0);
   for (const s of sites) assert.ok(Math.abs((went.get(s.what) ?? 0) / N - s.n / all) < 0.07, s.what);
 });
+
+test('lost rounds are not lost players, and four at a site say at least as much as three', () => {
+  const now = hear(d, 'haven', fresh('attack'), 'we lost 3 rounds in a row').now;
+  assert.deepEqual([now.us, now.them], [5, 5]);
+  assert.equal(hear(d, 'haven', fresh('attack'), 'we lost 3').now.us, 2);
+  assert.match(tell({ data: d, live, spike: null, team: '52324', map: 'haven', model: null, sites: [] }, hear(d, 'haven', fresh('attack'), 'four at B').now).say, /^Likely B, \d+%/);
+});

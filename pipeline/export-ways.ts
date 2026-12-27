@@ -17,7 +17,7 @@ for (const f of readdirSync(join(DERIVED_DIR, 'routes')).filter((x) => x.endsWit
 }
 const out: WaysFile = { about: 'Ways into each site, counted from past rounds of all teams. Names are the nearest label on the map.', sites: {}, foes: {} };
 for (const [map, l] of [...list].sort(([a], [b]) => a.localeCompare(b))) {
-  const x = countWays(l, input.maps[map] as WayMap, l.map((y) => y.r), input.teams);
+  const x = countWays(l, input.maps[map] as WayMap, l.map((y) => y.r), input.teams, input.lineups);
   Object.assign(out.sites, x.sites);
   Object.assign(out.foes, Object.fromEntries(Object.entries(x.foes).sort(([a], [b]) => a.localeCompare(b))));
 }

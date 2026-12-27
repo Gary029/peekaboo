@@ -81,7 +81,7 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     const every = (o.people ?? []).filter((x) => x.kind === 'op'), now = every.filter((x) => !theirSide || x.side === theirSide), all = now.length ? now : every;
     const not = h.foe && !every.some((x) => x.player === h.foe) ? `${d.players[h.foe]} does not stand out with the Operator here. ` : '';
     return not + (all.length ? all.map((x) => { const b = operatorSpot(d, o.team, o.map, x);
-      return `${usualTitle(d, x).replace(': ', ' ')}${b !== null ? `, seen most at ${places[b].name}` : ''}${lastNote(x)}.`; }).join(' ') : `Nobody stands out with the Operator${theirSide ? ` when they ${theirSide}` : ''} here.`);
+      return `${usualTitle(d, x).replace(': ', ' ')}${is(/\bhow (?:often|much|many)\b/) ? `: ${x.n} of ${x.rounds} rounds` : ''}${b !== null ? `, seen most at ${places[b].name}` : ''}${lastNote(x)}.`; }).join(' ') : `Nobody stands out with the Operator${theirSide ? ` when they ${theirSide}` : ''} here.`);
   };
   const planted = () => {
     const n = o.sites ?? [], total = n[0]?.rounds ?? 0, count = (s: string) => n.find((x) => x.what === s)?.n ?? 0;
@@ -267,7 +267,7 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     }
     case 'mate_job': {
       if (!h.mate && is(/\b(?:lurk\w*|flank\w*|back)\b/)) return answerTopic('fake_lurk', q);
-      const j = h.mate ?? o.jobs.find((x) => x !== mine && x.agent && (x.agent === h.agent || (h.type && isType(x.agent, h.type)) || ownAbilities(d, x).some((a) => h.things.includes(a))));
+      const j = h.mate ?? (mine && is(/\bdoes (?:i|me|my) (?:do|play|have)\b/) ? mine : undefined) ?? o.jobs.find((x) => x !== mine && x.agent && (x.agent === h.agent || (h.type && isType(x.agent, h.type)) || ownAbilities(d, x).some((a) => h.things.includes(a))));
       if (j && h.call && partOf(j, h.call)) return say(`${j.name}${j.agent ? ` (${nice(j.agent)})` : ''}, call ${h.call}: ${low(wholePart(j, h.call).replace(HEAD, ''))}`);
       return say(j ? `${j.name}${j.agent ? ` (${nice(j.agent)})` : ''}: ${only === null ? j.text.replace('\n', ' ') : line(only, j)}` : `Which teammate? ${list(o.jobs.filter((x) => x !== mine).map((x) => x.name))}.`);
     }
@@ -293,11 +293,11 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       const hold = calls.filter((x) => !x.attack);
       return say([first && `Attack: ${first.site} first${second ? `, ${second.site} is the switch` : ''}.`, ...hold.map((x) => (/^plan\|/.test(x.c.habit) ? 'Defence: stay on your sites until you see three of them.' : `Defence: watch for ${x.c.title.replace(/ \(they \w+\)| on attack$/, '')}.`)),
         mine?.post && `You hold ${mine.post}.`].filter(Boolean).join(' ') || 'The plan has no calls yet.'); }
-    case 'our_site': return say(first ? `${/^Look at (.+?) first\./.test(splitDo(first.c.detail)[0].replace(/^\S+ leads\. /, '')) ? `We look at ${splitDo(first.c.detail)[0].match(/Look at (.+?) first\./)![1]}, then go to ${first.site}.` : `${first.site} first.`}${second ? ` ${second.site} when ${first.site} is full or they stop us there twice.` : ''}` : 'The plan names no site yet. Ask your coach.');
+    case 'our_site': return say(first ? `${/^Look at (.+?) first\./.test(splitDo(first.c.detail)[0].replace(/^\S+ leads\. /, '')) ? `We look at ${splitDo(first.c.detail)[0].match(/Look at (.+?) first\./)![1]}, then go to ${first.site}.` : `${first.site} first.`}${` ${elsewhere(first.site)} when ${first.site} is full or they stop us there twice.`}` : 'The plan names no site yet. Ask your coach.');
     case 'can_we_go': { if (missing || !h.site) return say(missing ?? `The plan goes to ${list(hits.map((x) => x.site!)) || 'no site yet'}. Move only when somebody sees it is empty.`);
       if (is(/\bwhy\b/) && !callAt(h.site)) return say(`${h.site} is not in the plan${rankSites(d, live, o.map).find((y) => y.site === h.site)?.rare ? ', because few teams go there together' : ''}. We go to ${list(hits.map((x) => x.site!))}. The coach can choose another site under Change the plan.`);
       // "Why C and not A": both sites are in the plan, so say why one of them is first.
-      const why = first && /\bnot\b|\bnt\b|\bover\b|\bbefore\b|\binstead\b/.test(h.t) ? siteWhy(d, live, o.map, first.site!, null) : '';
+      const why = first && /\bnot\b|\bnt\b|\bover\b|\bbefore\b|\binstead\b/.test(h.t) ? siteWhy(d, live, o.map, first.site!, null, o.team) : '';
       if (is(/\bwhy\b/) && why) return say(`We start at ${first!.site}: ${why.replace(' here,', ' there,')}${second ? ` ${second.site} is call ${second.n}: go there when ${first!.site} is full, or after they stop us there twice.` : ''} That is from past rounds, so test it in practice.`);
       if (is(/\bwhy\b/)) return answerTopic(callAt(h.site) && !is(/\bnot\b|\bnt\b/) ? 'why_call' : 'evidence', q);
       const x = callAt(h.site), look = hits.find((y) => y.c.detail.includes(`Look at ${h.site} first`)), r = rankSites(d, live, o.map).find((y) => y.site === h.site);
@@ -463,7 +463,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       const mineFirst = mine ? sentences(line(0)).find((x) => /\bbefore\b/.test(x)) : null;
       if (mineFirst) return say(`${up(mineFirst.replace(HEAD, ''))} The plan names nothing else, so keep your other abilities for after.`);
       return say(used ? `The plan names only ${nice(used)}. Our idea: use what finds or blinds them first, then go in.` : 'The plan gives no order. Our idea: use what finds or blinds them first, then smoke, then go in.'); }
-    case 'not_counted': { if (is(/\bgaps?\b|\bmissing\b|\bnot (?:count|see|know)\b|\brecordings?\b|\bvods?\b/) && !h.foe && !is(/\bthey\b/)) return say('We do not count ultimates, fakes, timeouts, how they retake, how fast they move to another site, or the exact corner. Look for these in the recordings.');
+    case 'not_counted': { if (is(/\bbans?\b|\bbanning\b/)) return say('We do not say which map to ban or pick. Know it shows what they repeat on each map, so compare the maps there and decide with your coach.');
+      if (is(/\bgaps?\b|\bmissing\b|\bnot (?:count|see|know)\b|\brecordings?\b|\bvods?\b/) && !h.foe && !is(/\bthey\b/)) return say('We do not count ultimates, fakes, timeouts, how they retake, how fast they move to another site, or the exact corner. Look for these in the recordings.');
       const firsts = is(/\bopen\w*|\bfirst (?:kills?|bloods?|fights?|duels?)\b|\bentr(?:y|ies)\b/) ? (o.people ?? []).filter((x) => x.kind === 'first') : [];
       if (firsts.length) return say(firsts.map((x) => `${usualTitle(d, x).replace(': ', ' ')}.`).join(' '));
       if (is(/\bopen(?:s|er|ing)?\b|\bfirst (?:kills?|bloods?)\b/) && !is(/\bwe\b/)) return say('Nobody of theirs stands out for the first kill here.');
@@ -478,7 +479,7 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       return say(l.filter(Boolean).join(' ')); }
     case 'why_call': { const x = calls.find((y) => y.n === h.call) ?? callOn(thing) ?? (h.site ? callAt(h.site) : undefined) ?? (only === 1 ? calls.find((y) => !y.attack) : first) ?? calls[0], proof = x && o.proofs?.[x.i];
       if (!x) return say('The plan has no call yet, so there is no reason to give.');
-      const at = x.attack && x === first ? siteIn(splitDo(x.c.detail)[0]) : null, reason = at && siteWhy(d, live, o.map, at, null);
+      const at = x.attack && x === first ? siteIn(splitDo(x.c.detail)[0]) : null, reason = at && siteWhy(d, live, o.map, at, null, o.team);
       if (reason && (h.site === at || is(/\b(?:start\w*|go) (?:there|here)\b|\b(?:that|this) site\b/))) return say(`Why ${at} first: ${reason} ${o.careful?.[x.i]?.match(/^Early, they stand at .*? rounds/)?.[0] ? `They stand there most often early, so look first, and switch when it is full. ` : ''}That is from past rounds, so test it in practice.`);
       return say(`Call ${x.n} starts from a habit of theirs: ${x.c.title}. ${proof ?? ''} ${sentences(siteText(live, o.map, x.c)).slice(0, 1).join(' ')} The answer to it is our idea: test it in practice.`); }
     case 'check_call': return say(`Play it ten times in the practice round. Teammates copy ${first ? `"${first.c.title.replace(/ \(they \w+\)$/, '')}"` : 'their habit'}, and in some tries they leave it out. Count how often our answer works, and how often everybody did their job. Under seven of ten? Change the call. The seven is our own number.`);

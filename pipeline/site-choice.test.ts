@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
-import { DETAIL, ourFive, pickCalls, weAttack } from '../src/match-plan.ts';
+import { DETAIL, PLAIN, ourFive, pickCalls, weAttack } from '../src/match-plan.ts';
 import { rankSites, share, siteProof } from '../src/site-choice.ts';
 import type { LiveData } from './live.ts';
 
@@ -33,8 +33,8 @@ test('the page shows a proof only with enough rounds', () => {
 test('every opponent gets one main site, a sign to switch, and no count in the text', () => {
   for (const team of teams) for (const map of maps) {
     const calls = pickCalls(d, usual, live, team, map, ourFive(d, live, map), read('look-back').last), text = calls.map((c) => c.detail).join('\n');
-    assert.match(text, /Go to [ABC] Site when [ABC] Site is full/, `${team} ${map}`);
-    assert.equal(calls.length, 3);
+    assert.match(text, /Go to [ABC] Site when [ABC] Site is full|Three or more there early\? Switch to [ABC] Site/, `${team} ${map}`);
+    assert.ok(calls.length === 3 || (calls.length === 2 && calls[0].habit.startsWith(PLAIN)), `${team} ${map}: two calls only when we know nothing about them`);
     assert.equal(calls.filter((c) => !weAttack(c.title)).length, 1, 'always a call for our defence');
     assert.doesNotMatch(text, /\b\d+ of \d+\b/);
     for (const c of calls) assert.ok(c.detail.length <= DETAIL);

@@ -1,7 +1,7 @@
 // Part of Eka: our last games, the calls and the jobs.
 import type { ReactNode } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
-import { joinDo, joinLead, splitDo, splitLead, WE, weAttack, type Job, type Last, type Ours } from './match-plan.ts';
+import { joinDo, joinLead, splitDo, splitLead, sureness, WE, weAttack, type Job, type Last, type Ours } from './match-plan.ts';
 import { siteIn } from './sites.ts';
 import { moveText } from './live-logic.ts';
 import { nice, type Card } from './cards.ts';
@@ -13,8 +13,7 @@ const day = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString(
 );
 
 /** Our last games against them, before anything else. */
-export function LastTime({ data, last, map, name, rounds, open }: {
-  open: boolean;
+export function LastTime({ data, last, map, name, rounds }: {
   data: MapData;
   last: Last;
   map: string;
@@ -28,7 +27,7 @@ export function LastTime({ data, last, map, name, rounds, open }: {
         ? 'We won'
         : 'We lost'} on {m.name}, {day(g.date)}. We took {side(g.attack)} attack rounds and {side(g.defend)} defence rounds.</span>
       </p>
-        {last.did.length > 0 ? <details open={open}><summary>What they repeated against us</summary>
+        {last.did.length > 0 ? <details><summary>What they repeated against us</summary>
           <ul>{last.did.map((x) => <li key={`${x.player}${x.ability}${x.place}`}><b>{moveText(
             data,
             map,
@@ -56,11 +55,11 @@ const steps = (text: string, careful = '') => text.split(/(?<=[a-z)]\.) +/).filt
   .map((s) => s.replace(/^(Go|Switch) with (\d\d) seconds left(?: at the latest)?\.$/, '$1 by 0:$2 on the clock.'));
 
 /** One call: what we see, what we do, and what if it does not come. */
-export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, spots, way, wayMore, why, careful, onChange, children }: {
+export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, spots, way, wayMore, why, whyMore, careful, onChange, children }: {
   /** The way into the site: a line to read, or the menu to change it. */ way?: ReactNode;
   /** Where that way comes from. */ wayMore?: string;
   /** The short warning of this call, so that a step does not repeat it. */ careful?: string;
-  /** Why the first attack starts at its site. */ why?: string;
+  /** Why the first attack starts at its site, in one line and in full. */ why?: string; whyMore?: string;
   /** The exact spots: a map to read, or the one to tap. */
   spots?: ReactNode;
   /** The small map with their spot and our way. */
@@ -93,9 +92,10 @@ export function Call({ n, card, five, home, before, proof, more, says, pick, edi
     {stale && <p className="unsure">This still waits for {stale}, but call 1 goes to {before}. <button type="button" className="link"
       onClick={() => onChange({ detail: joinDo(joinLead(lead, we.replaceAll(stale, before!)), no) })}>Change it to {before}</button></p>}
   </>;
-  if (!editing) return <article className="card stop read" aria-label={`Call ${n}`}>
+  const sure = sureness(card.habit);
+  if (!editing) return <article className={`card stop read${sure?.weak ? ' weak' : ''}`} aria-label={`Call ${n}`}>
     <h4 className="call-head">Call {n}{weAttack(card.title) ? to && `: ${to}` : /\(they attack\)/.test(card.title) && ': defence'}{lead && <span>{lead.name} leads</span>}</h4>
-    {map?.(to)}<p className="sign"><span>{says}</span> <b>{card.title.replace(/ \(they (?:defend|attack)\)$/, '')}</b>{count(proof) && <small> {count(proof)}</small>}</p>
+    {map?.(to)}{sure && <p className="sure">{sure.text}</p>}<p className="sign"><span>{says}</span> <b>{card.title.replace(/ \(they (?:defend|attack)\)$/, '')}</b>{count(proof) && <small> {count(proof)}</small>}</p>
     {we && <ul className="do">{steps(we, careful).map((s) => <li key={s}>{s}</li>)}</ul>}
     {why && <p className="why-site"><b>Why {to} first:</b> {why}</p>}
     {way}
@@ -104,7 +104,7 @@ export function Call({ n, card, five, home, before, proof, more, says, pick, edi
     {warnings}
     {shortProof(proof) && <p className="proofline">{shortProof(proof)}</p>}
     <details className="why"><summary>Why this call</summary>
-      {proof && <p>{proof}</p>}{more && <p>{more}</p>}{wayMore && <p>{wayMore}</p>}{children}</details>
+      {proof && <p>{proof}</p>}{whyMore && <p>Why {to} first: {whyMore}</p>}{more && <p>{more}</p>}{wayMore && <p>{wayMore}</p>}{children}</details>
   </article>;
   return <fieldset className="card stop">
     <legend>Call {n}</legend>

@@ -45,7 +45,7 @@ const plain = (s: string) => {
     .replace(/n[’']t\b/g, ' not').replace(/\b(have|has|did|is|are|do|does)nt\b/g, '$1 not').replace(/[’']s\b/g, '').replace(
     /[.,!?;]/g,
     ' '
-  ).replace(/-/g, ' ')} `;
+  ).replace(/-/g, ' ').replace(/\bin a row\b/g, 'in row')} `;
   t = t.replace(
     new RegExp(`\\b(${TENS.join('|')})(?: (${NUMBERS.slice(1, 10).join('|')}))?\\b`, 'g'),
     (_, x, y) => String(20 + 10 * TENS.indexOf(x) + (y ? NUMBERS.indexOf(y) : 0))
@@ -95,8 +95,8 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     now.them = +alive[2];
   } else {
     const less = (who: 'us' | 'them', n: number) => { now[who] = Math.max(1, now[who] - n); };
-    const ours = t.match(/\bwe (?:just )?lost ([1-4])\b/),
-      theirs = t.match(/\b(?:they (?:just )?lost|we (?:just )?(?:got|killed)) ([1-4])\b/);
+    const ours = t.match(/\bwe (?:just )?lost ([1-4])\b(?! (?:rounds?|games?|maps?|match(?:es)?|times|in row)\b)/),
+      theirs = t.match(/\b(?:they (?:just )?lost|we (?:just )?(?:got|killed)) ([1-4])\b(?! (?:rounds?|games?|maps?|match(?:es)?|times|in row)\b)/);
     if (ours) less('us', +ours[1]);
     if (theirs) less('them', +theirs[1]);
     // "They have four left", "three left on their side".

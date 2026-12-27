@@ -37,7 +37,7 @@ The three scouts turn a habit into work:
 | ![The match plan with three calls](docs/images/plan.jpg) | ![Boo answers "three at B"](docs/images/live.jpg) |
 | ![The 3D map with one ability](docs/one-page/screens/map.jpg) | ![One player's own page](docs/one-page/screens/me.jpg) |
 
-**Not every opponent has a habit:** only 13 of the 36 opponent and map pairs show something clear. The list puts those first. For the others the app says that nothing is clear, and the match plan falls back on what works for all teams.
+**Not every opponent has a habit:** only 13 of the 36 opponent and map pairs show something clear. The list puts those first. For the others the app says that nothing is clear, and the match plan gets only two calls, marked as a first idea from all teams.
 
 There is more: a practice round with bots, playstyles, pistol rounds, retakes, and loading your own scrim notes. See [all features](docs/FEATURES.md).
 
@@ -53,7 +53,7 @@ npm run dev
 Open http://localhost:5173. Everything below works in your copy. Two parts use private match data and are simpler without it: Boo's odds come from counts instead of its model, and a habit lists its matches but not each round.
 
 1. **Know it:** the first card is one habit and our answer. Press **See the match plan**.
-2. **Practise it:** read the three calls. Open **Why this call** to see the matches behind it. Press **Change the plan** to change any word, or who leads, and to tap exact smoke spots on a small map.
+2. **Practise it:** read the calls. Each one says how sure it is. Open **Why this call** to see the matches behind it. Press **Change the plan** to change any word, or who leads, and to tap exact smoke spots on a small map.
 3. **Talk to Boo:** type `four at A`, then `three at A`. Boo names a site only when the past rounds are clear enough, and says when it is still open.
 
 A message about port 8787 in the terminal is normal: the optional server is not running.
@@ -72,7 +72,7 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 
 | Tool | What it did | Proof |
 | --- | --- | --- |
-| **Junie** | Seven coding tasks, such as the code for the maps Split and Pearl. Also six reviews, mostly of code by Claude Code | [Task files](docs/tasks), [reviews](docs/reviews) |
+| **Junie** | Eight coding tasks, such as the code for the maps Split and Pearl, and a separate recount of how teams guard each site. Also seven reviews, mostly of code by Claude Code. The last one found a fault in our own test | [Task files](docs/tasks), [reviews](docs/reviews) |
 | **JetBrains Air** | A Claude agent in Air built the first map view and the look-back test | [Task 1](docs/tasks/01-map-view.md), [task 9](docs/tasks/09-look-back.md) |
 | **WebStorm** | Run buttons, the list of agent sessions, and the formatter that laid out all the code | [.run](.run), [.idea](.idea) |
 

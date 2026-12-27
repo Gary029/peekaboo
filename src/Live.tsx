@@ -58,7 +58,7 @@ export function LiveView(p: Props) {
   return <section id="live" className="live-view boo-view" aria-labelledby="live-title">
     <div className="livehead">{seen && <div className="face"><Mascot kind="boo" value={3} cheer={cheer} /></div>}
       <div><h2 id="live-title">Boo listens</h2><p>Tell Boo what happens, and hear what usually came next in past rounds. Or ask
-        about our plan: "who trades me on call 2?"</p>
+        about our plan: "who goes first on call 2?"</p>
         <div className="modes" role="group" aria-label="Mode">
           <button type="button" aria-pressed={p.mode === 'live'} onClick={() => p.onMode('live')}>Watch a match</button>
           <button type="button"

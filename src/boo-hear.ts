@@ -9,6 +9,7 @@ import { ULTS } from './ability-use.ts';
 import { groupsOf } from './word-groups.ts';
 import { heardResult, type Ask } from './player-side.ts';
 import { guess, hasModel, limits, type Guess } from './understand.ts';
+import { nice } from './cards.ts';
 
 const RESULT = new Set<Topic>(['worked', 'failed', 'undo']);
 type From = Omit<Asked, 'h'>;
@@ -56,6 +57,7 @@ function plainly({ h, me, o }: Asked): Topic | null {
   if (h.site && !their && is(/\bwhy (?:do |are |is )?(?:we |it |the plan )?(?:go |going |start |starting |hit |hitting |attack |attacking )?(?:to |on |at )?[abc](?: site)?(?: first)? (?:and |but )?(?:not|over|before|instead)\b/)) return 'can_we_go';
   if (h.site && is(/\bwhy\b.*\b(?:not|never|arent)\b/) && is(/\bwe\b/) && is(/\b(?:go|going|hit|hitting|attack|attacking)\b/) && !their) return 'can_we_go';
   if (is(/\b(?:we|i) (?:have|got) (?:the )?spike\b/) && !is(/\bplant|\bretak/) && is(/\bsmok/) && me) return 'my_smoke';
+  if (is(/\b(?:bans?|banning)\b/)) return 'not_counted';
   if (is(BUY_OP) && !their && !is(/\d/)) return 'against_op';
   if (o.star && is(BEST) && (!is(/\b(?:our|my|i|me)\b/) || is(/\bwatch out for\b|\blook out for\b|\bworry about\b/))) return 'not_counted';
   if (is(/\b(?:we|i)\b/) && !their && is(/\b(?:play|go|hit|attack|take|start)\b[a-z ]{0,10}\b[abc](?: site)? or [abc]\b/)) return 'our_site';
@@ -77,6 +79,11 @@ export function hearBoo(who: From, said: string): Ask {
   if (/\b(?:bets?|betting|bucks|gambl\w*|wager)\b/i.test(said)) return answerTopic('predict', whole.a);
   const ours = aboutOurs(whole.a);
   if (ours) return { kind: 'answer', say: ours };
+  // "I'm Breach": nobody of ours plays it in this plan, so no job fits.
+  const agent = whole.a.h.agent, us = who.o.jobs.find((j) => j.player === who.me);
+  if (name && agent && !named && name === nice(agent).toLowerCase()) return { kind: 'answer', say: us
+    ? `The plan has you on ${nice(us.agent ?? '')}, not ${nice(agent)}. So I have no job for ${nice(agent)}. Ask your coach to change the plan.`
+    : `Nobody of us plays ${nice(agent)} in this plan, so I have no job for it. Say your name, or choose it on My page.` };
   const topic = jobOnly(whole.a) ?? plainly(whole.a);
   if (topic) return answerTopic(topic, whole.a);
   // Two places and "safer": compare the two.

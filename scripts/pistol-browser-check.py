@@ -10,7 +10,9 @@ with sync_playwright() as p:
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto('http://localhost:5180/#pistol', wait_until='networkidle')
     versus, screen = page.locator('.versus select'), page.locator('#pistol')
+    versus.nth(1).locator('option').nth(1).wait_for(state='attached')
     teams, maps = [versus.nth(i).locator('option').evaluate_all('o => o.map(x => x.value)') for i in (0, 1)]
+    assert len(teams) > 1 and len(maps) > 1, 'the lists were not loaded'
     empty = 0
     for t in teams:
         for m in maps:

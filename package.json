@@ -47,6 +47,7 @@
     "train:site": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-site-model.ts",
     "check:site": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/site-model-check.ts",
     "check:rush": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/rush-check.ts",
+    "check:open": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/open-site-check.ts",
     "check:set-up": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/set-up-check.ts",
     "train:boo": "node pipeline/train-boo.ts",
     "check:team": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/team-odds-check.ts",
