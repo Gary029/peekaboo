@@ -42,7 +42,7 @@ import {
 import { Call, Jobs, LastTime } from './MatchPlan.tsx';
 import { SpotList, SpotPicker } from './Spots.tsx';
 import { spotCard, spotsOf, spotText } from './spots.ts';
-import { careful, isWayCard, NO_WAY, onWay, siteOfCall, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
+import { careful, coversFor, isWayCard, NO_WAY, onWay, siteOfCall, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
 import type { WaysFile } from '../pipeline/ways-types.ts';
 import { PracticePlanView } from './PracticePlan.tsx';
 import { MiniKey, MiniMap } from './MiniMap.tsx';
@@ -281,15 +281,16 @@ export function PlanView({
     return h ? [facts, timing(live, h), SMOKES.has(h.ability) && 'The place is where they stood, not where the smoke landed.', !h.id.startsWith('many|') && againstUs(live, h)].filter(Boolean).join(' ') : facts;
   };
   const wayIns = useMemo(() => calls.map((_, i) => wayOf(data, ways, map, calls, plan.cards, i)), [data, ways, map, plan.cards]);
-  const auto = useMemo(() => jobsFor(data, live, team, map, calls, five, wayIns.map((w) => w?.from ?? null)), [data, live, team, map, plan.cards, five, wayIns]);
+  const covers = useMemo(() => coversFor(data, ways, people, team, map, wayIns, calls, five), [data, ways, people, team, map, wayIns, plan.cards, five]);
+  const auto = useMemo(() => jobsFor(data, live, team, map, calls, five, wayIns.map((w) => w?.from ?? null), covers), [data, live, team, map, plan.cards, five, wayIns, covers]);
   const jobs = auto.map((j) => {
     const own = plan.cards.find((c) => c.kind === 'job' && c.habit === `job|${j.player}`);
     return { ...j, text: own ? own.detail : j.text, edited: !!own };
   });
-  const dangers = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, people, team, map, wayIns[i]!, c.detail) : ''));
+  const dangers = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, people, team, map, wayIns[i]!, c.detail, covers[i], wayIns.find((w, k) => w && k !== i)) : ''));
   // Boo reads the same calls and jobs to our players, with the coach's own words.
   const orders = JSON.stringify({ team, map, calls, jobs, spots: spotsOf(data, map, plan.cards), ways: wayIns.filter((w) => w !== null),
-    onWays: calls.map((_, i) => (wayIns[i] ? onWay(data, live, ways, team, map, wayIns[i]!) : '')), careful: dangers, foeWays: ways?.foes[`${team}|${map}`] ?? null, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
+    onWays: calls.map((_, i) => (wayIns[i] ? onWay(data, live, ways, team, map, wayIns[i]!) : '')), careful: dangers, covers, foeWays: ways?.foes[`${team}|${map}`] ?? null, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
     pistol: pistol && data.maps[map] ? pistolLines(data, pistol, team, map) : [], pistolWins: pistol ? pistolWins(pistol, team) : undefined, lostPistol: pistol ? lostPistolSay(pistol) : undefined });
   useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
   const setJob = (player: string, text: string | null) => {

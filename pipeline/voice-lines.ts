@@ -13,7 +13,7 @@ import { about, clipId, saidMove, spoken } from '../src/spoken.ts';
 import { useModel } from '../src/understand.ts';
 import { ULTS } from '../src/ability-use.ts';
 import { ownAbilities } from '../src/boo-words.ts';
-import { careful, onWay, wayOf, waysTo } from '../src/way-in.ts';
+import { careful, coversFor, onWay, wayOf, waysTo } from '../src/way-in.ts';
 import type { WaysFile } from './ways-types.ts';
 import type { LiveData } from './live.ts';
 import type { SpikeData } from './spike-types.ts';
@@ -73,13 +73,15 @@ export function voiceLines(): Map<string, string> {
     const [team, map] = key.split('|');
     if (team === CLOUD9_GC || map.includes('-before-')) continue;
     const ours = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, ours, last);
-    const at = calls.map((_, i) => wayOf(d, ways, map, calls, calls, i)), jobs = jobsFor(d, live, team, map, calls, ours, at.map((w) => w?.from ?? null));
+    const at = calls.map((_, i) => wayOf(d, ways, map, calls, calls, i)), covers = coversFor(d, ways, usual[key]?.people ?? [], team, map, at, calls, ours),
+      jobs = jobsFor(d, live, team, map, calls, ours, at.map((w) => w?.from ?? null), covers);
     for (const j of jobs) say(`${j.name}, ${j.text}`);
     // The other ways that a coach can choose from the menu.
-    at.forEach((w, i) => w && waysTo(d, ways, map, w.site).slice(1).forEach((x) => jobsFor(d, live, team, map, calls, ours, at.map((y, k) => (k === i ? x.from : y?.from ?? null))).forEach((j) => say(`${j.name}, ${j.text}`))));
+    at.forEach((w, i) => w && waysTo(d, ways, map, w.site).slice(1).forEach((x) => { const other = at.map((y, k) => (k === i ? { ...x, call: i, chosen: true } : y));
+      jobsFor(d, live, team, map, calls, ours, other.map((y) => y?.from ?? null), coversFor(d, ways, usual[key]?.people ?? [], team, map, other, calls, ours)).forEach((j) => say(`${j.name}, ${j.text}`)); }));
     const orders = {
       team, map, calls, jobs, ways: at.filter((w) => w !== null), onWays: at.map((w) => (w ? onWay(d, live, ways, team, map, w) : '')),
-      careful: at.map((w, i) => (w ? careful(d, live, ways, usual[key]?.people ?? [], team, map, w, calls[i].detail) : '')),
+      careful: at.map((w, i) => (w ? careful(d, live, ways, usual[key]?.people ?? [], team, map, w, calls[i].detail, covers[i], at.find((y, k) => y && k !== i)) : '')), covers,
       foeWays: ways.foes[key], people: usual[key]?.people ?? [], sites: usual[key]?.sites,
       pistolWins: pistolWins(read('pistol'), team), lostPistol: lostPistolSay(read('pistol'))
     };

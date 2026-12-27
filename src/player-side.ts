@@ -8,7 +8,7 @@ import { hearBoo } from './boo-hear.ts';
 import type { Card } from './cards.ts';
 import type { MapData, UsualLine, UsualPerson } from './data.ts';
 import { mended } from './listen.ts';
-import { EXPECT, PLAIN, splitDo, weAttack, type Job } from './match-plan.ts';
+import { type Cover, EXPECT, PLAIN, splitDo, weAttack, type Job } from './match-plan.ts';
 import { spoken } from './spoken.ts';
 
 /** What Eka's match plan says right now, with the coach's own words. */
@@ -21,6 +21,7 @@ export type Orders = {
   /** The way into the site, for each attack call that has one. */ ways?: WayIn[];
   /** What we counted of theirs on each of those ways. */ onWays?: string[];
   /** The danger on each of those ways, when there is one. */ careful?: string[];
+  /** Who smokes or flashes which place first, for each call. */ covers?: Cover[][];
   /** Which way they come, and where they stand early. */ foeWays?: FoeWays | null;
   /** The counts behind each call. */ proofs?: string[];
   /** What their players do more often than others: first fights, the Operator, where they start. */ people?: UsualPerson[];

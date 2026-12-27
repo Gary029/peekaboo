@@ -4,7 +4,7 @@ import type { LiveData, Meeting, Move } from '../pipeline/live.ts';
 import { typeOf, type AgentType } from './agent-types.ts';
 import { DEFENCE_ONLY, draft, findHabits, nice, ownSpawn, proof, type Card, type Habit } from './cards.ts';
 import { CLOUD9_GC, type MapData, type UsualData, type UsualPerson } from './data.ts';
-import { abilityKind, type AbilityKind } from './ability-kinds.ts';
+import { abilityKind, listed, type AbilityKind } from './ability-kinds.ts';
 import { few, type LastMatch } from './last-match.ts';
 import { holders } from './operator.ts';
 import { anywhere, counterOf, holding, onTheWay, opening } from './counters.ts';
@@ -329,6 +329,8 @@ export type Job = {
   /** The calls where they go in first. From 0. */ first: number[]
 };
 
+/** Who hides or blinds one place before the first of us goes in there. `own`: the first player does it alone. */
+export type Cover = { player: string; name: string; ability: string; smoke: boolean; place: string; entry: string; own: boolean };
 const TRADES: (AgentType | null)[] = ['Duelist', 'Initiator', 'Sentinel', 'Controller', null];
 /** More than this for one side is too much to remember in a match. */
 export const JOB_WORDS = 30;
@@ -355,9 +357,36 @@ function named(text: string, name: string, all: string[]): string | null {
 const startOf = (rest: string) => { const at = rest.match(/^Look at (.+?) first\./)?.[1]; return at ? `look at ${at} first, then ` : /^Show two early/.test(rest) ? 'show early, wait, then ' : ''; };
 /** What tells us that somebody comes from behind. A Razorvine or a Nanoswarm says nothing. */
 const WATCHES = new Set(['trapwire', 'spycam', 'alarmbot', 'turret', 'trademark', 'sonic-sensor']);
-type Role = { text: string; trade: string; kind: string };
+type Role = { text: string; trade: string; kind: string; /** Another place than the site. */ at?: string };
+/** Whoever is made for it goes in first. A leader who smokes or watches still leads, but from behind. */
+function entryOf(five: Ours[], who: Ours | null): { entry: Ours; order: Ours[] } {
+  const order = [...five].sort((a, b) => TRADES.indexOf(a.type) - TRADES.indexOf(b.type));
+  return { order, entry: who && (who.type === 'Duelist' || !order.some((p) => p.type === 'Duelist')) ? who : order[0] };
+}
+/** Prowler only follows a trail and Storm surge is slow, so a real flash or a smoke comes before them. */
+const WEAK = new Set(['prowler', 'storm-surge']);
+/** One of us who can hide or blind a place, by name: a flash from behind first, then a smoke, a wall, and last the first player's own flash. */
+export function coverFor(d: MapData, map: string, five: Ours[], c: Card, place: string, not: string[] = []): Cover | null {
+  const { entry, order } = entryOf(five, splitLead(five, splitDo(c.detail)[0])[0]), others = order.filter((p) => p !== entry),
+    flash = new Set([...listed].filter((a) => abilityKind(a) === 'flash' && !WEAK.has(a))),
+    // The player who smokes the site keeps that job when somebody else has a flash.
+    helpers = [...others].sort((a, b) => Number(b.type === 'Initiator') - Number(a.type === 'Initiator') || Number(a.type === 'Controller') - Number(b.type === 'Controller'));
+  const find = (l: Ours[], kinds: AbilityKind[], only?: Set<string>): Cover | null => {
+    for (const p of l) if (!not.includes(p.player)) { const ability = tool(d, map, p, kinds, only);
+      if (ability) return { player: p.player, name: p.name, ability, smoke: kinds[0] === 'smoke', place, entry: entry.name, own: p === entry }; }
+    return null;
+  };
+  return find(helpers.filter((p) => p.type !== 'Controller'), ['flash'], flash) ?? find(others, ['smoke'], SMOKES) ?? find(others, ['flash'], flash)
+    ?? find(others, ['wall']) ?? find([entry], ['flash'], flash) ?? find(others, ['flash']);
+}
 /** What one player does when all five of us go to a site. */
-function attackRole(d: MapData, map: string, p: Ours, entry: Ours, trade: Ours | undefined, site: string | null, breaks: string | null, start: string, from = ''): Role {
+function attackRole(d: MapData, map: string, p: Ours, entry: Ours, trade: Ours | undefined, site: string | null, breaks: string | null, start: string, from = '', covers: Cover[] = []): Role {
+  const cover = covers.find((c) => c.player === p.player);
+  if (cover && !cover.own) return {
+    kind: cover.smoke ? `smoke ${cover.place}` : 'cover', at: cover.smoke ? undefined : cover.place, trade: p === trade ? ` Trade ${entry.name}.` : '',
+    text: cover.smoke ? `smoke ${cover.place}${site ? `, then ${site},` : ''} with ${cover.ability}.` : `use ${cover.ability} at ${cover.place} before ${entry.name} goes in.`
+  };
+  if (cover?.own && p === entry) start += `use ${cover.ability} at ${cover.place}, then `;
   const at = site ? ` at ${site}` : '', our = (...k: AbilityKind[]) => tool(d, map, p, k);
   if (p === entry) return {
     kind: 'first', trade: trade ? ` ${trade.name} trades you.` : '',
@@ -384,15 +413,14 @@ function defendRole(d: MapData, map: string, p: Ours, site: string, with_: Ours[
 
 /** Two short lines for each of our players: what they do when we attack and when we defend, where, and who trades whom.
  * `from` is the last place before the site, for each call: only the first one in hears it, the others follow. */
-export function jobsFor(d: MapData, live: LiveData, team: string, map: string, calls: Card[], five: Ours[], from: (string | null)[] = []): Job[] {
+export function jobsFor(d: MapData, live: LiveData, team: string, map: string, calls: Card[], five: Ours[], from: (string | null)[] = [], covers: Cover[][] = []): Job[] {
   void live; void team;
   const tells = findHabits(d, CLOUD9_GC, map).sort((a, b) => b.gap - a.gap), names = five.map((p) => p.name),
-    at = posts(d, map, five), order = [...five].sort((a, b) => TRADES.indexOf(a.type) - TRADES.indexOf(b.type));
+    at = posts(d, map, five), { order } = entryOf(five, null);
   const list = calls.flatMap((c, i) => {
     if (!c.title.trim()) return [];
     const [who, rest] = splitLead(five, splitDo(c.detail)[0]), attack = weAttack(c.title), own = !OURS.test(rest);
-    // Whoever is made for it goes in first. A leader who smokes or watches still leads, but from behind.
-    const entry = who && (who.type === 'Duelist' || !order.some((p) => p.type === 'Duelist')) ? who : order[0];
+    const { entry } = entryOf(five, who);
     return [{ i, who, rest, attack, own, entry, trade: order.find((p) => p !== entry), site: attack ? siteIn(rest) : null,
       what: about(c.title), breaks: attack && rest.includes(`${about(c.title)} is usually there: shoot`) ? about(c.title)! : null, start: attack ? startOf(rest) : '' }];
   });
@@ -407,7 +435,7 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
     const head = (side: string, x: (typeof list)[number]) => `${side}, ${x.who === p ? 'lead ' : ''}call ${x.i + 1}${x.who === p && x.what
       ? ` (their ${x.what})` : ''}: `;
     const way = (i: number) => (from[i] ? ` from ${from[i]}` : '');
-    const role = (x: (typeof list)[number]) => attackRole(d, map, p, x.entry, x.trade, x.site, x.breaks, x.start, way(x.i));
+    const role = (x: (typeof list)[number]) => attackRole(d, map, p, x.entry, x.trade, x.site, x.breaks, x.start, way(x.i), covers[x.i]);
     let a: string;
     const [x, ...more] = attack;
     if (!x) {
@@ -418,12 +446,12 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
       a = `${head(SIDES[0], x)}${own(x) ?? `${r.text}${r.trade}`}`;
       // The call they lead comes before the others, so it is never the one that does not fit.
       for (const y of [...more].sort((m, n) => Number(n.who === p) - Number(m.who === p))) {
-        const s = role(y), text = own(y) ?? (!own(x) && s.kind === r.kind && (r.kind === 'first' ? !y.breaks && !x.start : r.kind !== 'in' || y.entry === x.entry) ? `the same${y.site ? ` at ${y.site}` : ''}${r.kind === 'first' ? way(y.i) : ''}.` : s.text);
+        const s = role(y), text = own(y) ?? (!own(x) && s.kind === r.kind && (r.kind === 'first' ? !y.breaks && !x.start : r.kind !== 'in' || y.entry === x.entry) ? `the same${s.at ?? y.site ? ` at ${s.at ?? y.site}` : ''}${r.kind === 'first' ? way(y.i) : ''}.` : s.text);
         const line = ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: ${text}`;
         // Too long: a short line is better than a call the player does not know about.
         const short = ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: go to ${y.site ?? 'the site we choose'}.`;
         const behind = y.entry === p ? short : ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: follow ${y.entry.name} to ${y.site ?? 'the site'}.`;
-        if (words(a + line) <= JOB_WORDS) a += line; else if (words(a + behind) <= JOB_WORDS + (y.who === p ? 6 : 0)) a += behind; else if (words(a + short) <= JOB_WORDS + (y.who === p ? 6 : 0)) a += short;
+        if (words(a + line) <= JOB_WORDS + (covers[y.i]?.some((c) => c.player === p.player) ? 8 : 0)) a += line; else if (words(a + behind) <= JOB_WORDS + (y.who === p ? 6 : 0)) a += behind; else if (words(a + short) <= JOB_WORDS + (y.who === p ? 6 : 0)) a += short;
         else if (y.who === p) a += ` You lead call ${y.i + 1} too.`;
       }
     }

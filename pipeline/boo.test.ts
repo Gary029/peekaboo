@@ -14,7 +14,7 @@ import { myPage } from '../src/my-page.ts';
 import { aboutPast, hearPlayer, type Orders } from '../src/player-side.ts';
 import type { LiveData } from './live.ts';
 import { useModel } from '../src/understand.ts';
-import { careful, onWay, wayOf, waysTo } from '../src/way-in.ts';
+import { careful, coversFor, onWay, wayOf, waysTo } from '../src/way-in.ts';
 import { gameFact } from '../src/game-facts.ts';
 import type { WaysFile } from './ways-types.ts';
 
@@ -22,8 +22,8 @@ const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `.
 useModel(read('boo-model'));
 const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike = read('spike'), ways: WaysFile = read('ways');
 const team = Object.keys(d.teams).find((t) => d.teams[t] === 'FlyQuest Red')!, five = ourFive(d, live, 'haven'),
-  calls = pickCalls(d, usual, live, team, 'haven', five, read('look-back').last), at = calls.map((_, i) => wayOf(d, ways, 'haven', calls, calls, i)),
-  o: Orders = { team, map: 'haven', calls, jobs: jobsFor(d, live, team, 'haven', calls, five, at.map((w) => w?.from ?? null)), ways: at.filter((w) => w !== null), foeWays: ways.foes[`${team}|haven`], people: usual[`${team}|haven`].people, sites: usual[`${team}|haven`].sites };
+  calls = pickCalls(d, usual, live, team, 'haven', five, read('look-back').last), at = calls.map((_, i) => wayOf(d, ways, 'haven', calls, calls, i)), covers = coversFor(d, ways, usual[`${team}|haven`].people, team, 'haven', at, calls, five),
+  o: Orders = { team, map: 'haven', calls, jobs: jobsFor(d, live, team, 'haven', calls, five, at.map((w) => w?.from ?? null), covers), covers, careful: at.map((w, i) => (w ? careful(d, live, ways, usual[`${team}|haven`].people, team, 'haven', w, calls[i].detail, covers[i], at.find((y, k) => y && k !== i)) : '')), ways: at.filter((w) => w !== null), foeWays: ways.foes[`${team}|haven`], people: usual[`${team}|haven`].people, sites: usual[`${team}|haven`].sites };
 const ask = (name: string, s: string) => {
   const a = hearPlayer(d, live, o, s, o.jobs.find((j) => j.name === name)?.player ?? '', spike);
   return a.kind === 'answer' ? a.say : a.kind;
@@ -60,9 +60,9 @@ test('an unclear question gets at most two buttons, and Boo can answer each of t
 });
 test('no topic fails for any player, opponent or map', () => {
   for (const key of new Set(Object.keys(live.moves).filter((k) => !k.startsWith(CLOUD9_GC) && !k.includes('-before-')).map((k) => k.split('|').slice(0, 2).join('|')))) {
-    const [t, map] = key.split('|'), us = ourFive(d, live, map), c = pickCalls(d, usual, live, t, map, us, read('look-back').last), way = c.map((_, i) => wayOf(d, ways, map, c, c, i)),
-      from: Orders = { team: t, map, calls: c, jobs: jobsFor(d, live, t, map, c, us, way.map((w) => w?.from ?? null)), ways: way.filter((w) => w !== null),
-        onWays: way.map((w) => (w ? onWay(d, live, ways, t, map, w) : '')), careful: way.map((w, i) => (w ? careful(d, live, ways, usual[key]?.people ?? [], t, map, w, c[i].detail) : '')), foeWays: ways.foes[key], people: usual[key]?.people, sites: usual[key]?.sites };
+    const [t, map] = key.split('|'), us = ourFive(d, live, map), c = pickCalls(d, usual, live, t, map, us, read('look-back').last), way = c.map((_, i) => wayOf(d, ways, map, c, c, i)), cov = coversFor(d, ways, usual[key]?.people ?? [], t, map, way, c, us),
+      from: Orders = { team: t, map, calls: c, jobs: jobsFor(d, live, t, map, c, us, way.map((w) => w?.from ?? null), cov), covers: cov, ways: way.filter((w) => w !== null),
+        onWays: way.map((w) => (w ? onWay(d, live, ways, t, map, w) : '')), careful: way.map((w, i) => (w ? careful(d, live, ways, usual[key]?.people ?? [], t, map, w, c[i].detail, cov[i], way.find((y, k) => y && k !== i)) : '')), foeWays: ways.foes[key], people: usual[key]?.people, sites: usual[key]?.sites };
     for (const j of from.jobs) for (const q of Object.values(TOPICS)) {
       const a = hearPlayer(d, live, from, q, j.player, spike);
       if (a.kind !== 'answer') continue;
@@ -165,7 +165,7 @@ test('the way into a call says what waits there', () => {
     const w = waysTo(d, ways, map, site).find((x) => x.from === from)!;
     return careful(d, live, ways, usual[`52324|${map}`].people, '52324', map, { ...w, call: 1, chosen: false }, '');
   };
-  assert.match(say('haven', 'A Site', 'A Long'), /One of them was at A Long early in \d+ of \d+ rounds\. edith .*Operator.*A Long.*Smoke or flash A Long/);
+  assert.match(say('haven', 'A Site', 'A Long'), /One of them was at A Long early in \d+ of \d+ rounds\. edith .*Operator.*A Long.*None of us has a smoke or a flash for A Long/);
   // Also for a way that only a coach chooses.
   assert.match(say('haven', 'C Site', 'Garage'), /Toxic screen at Garage.*Turret at Garage/);
 });
@@ -202,4 +202,28 @@ test('Boo knows my ultimate, where an ability goes, and what to do with no abili
   assert.match(ask('gia', "three of them walk onto B and it's just me"), /^You (?:are|hold B Site) alone/);
   assert.match(ask('gia', 'I have no abilities left. What now?'), /^Our idea without abilities/);
   assert.match(ask('gia', 'which site do they attack most'), /^With three or more of them, they went into C Site in \d+ rounds/);
+});
+test('a dangerous place is given to one of us by name, and the job says the same', () => {
+  for (const key of new Set(Object.keys(live.moves).map((k) => k.split('|').slice(0, 2).join('|')))) {
+    const [t, map] = key.split('|');
+    if (t === CLOUD9_GC || map.includes('-before-')) continue;
+    const us = ourFive(d, live, map), c = pickCalls(d, usual, live, t, map, us, read('look-back').last), way = c.map((_, i) => wayOf(d, ways, map, c, c, i)),
+      cov = coversFor(d, ways, usual[key]?.people ?? [], t, map, way, c, us), jobs = jobsFor(d, live, t, map, c, us, way.map((w) => w?.from ?? null), cov);
+    way.forEach((w, i) => {
+      if (!w) return;
+      const say = careful(d, live, ways, usual[key]?.people ?? [], t, map, w, c[i].detail, cov[i], way.find((y, k) => y && k !== i));
+      assert.doesNotMatch(say, /Smoke or flash/, key);
+      if (/One of them was at|holds the Operator/.test(say)) assert.ok(cov[i].some((x) => x.place === w.from), `${key} call ${i + 1}: ${say}`);
+      for (const x of cov[i]) {
+        const job = jobs.find((j) => j.player === x.player)!.text.split('\n')[0];
+        assert.ok(job.includes(x.ability) && job.includes(x.place), `${key} call ${i + 1}, ${x.name}: ${job}`);
+      }
+    });
+  }
+});
+test('call 1 says when it goes to their busiest site, and Boo says it too', () => {
+  assert.match(o.careful![0], /^Early, they stand at C Site most often: \d+ of \d+ rounds, A Site \d+\. If it is full, switch to call 2, A Site\./);
+  assert.match(ask('yunie', 'What is my job on call 1?'), /they stand at C Site most often/);
+  assert.match(ask('marceline', 'Who flashes for me on call 2?'), /yunie uses Curveball at A Long before you go in/);
+  assert.match(ask('yunie', 'What is my job on call 2?'), /[Uu]se Curveball at A Long before marceline goes in/);
 });

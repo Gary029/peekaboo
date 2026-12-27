@@ -8,7 +8,7 @@ import type { WaysFile } from './ways-types.ts';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import type { LookBackFile } from '../src/look-back-logic.ts';
 import { JOB_WORDS, jobsFor, LEAD_WORDS, ourFive, pickCalls, words } from '../src/match-plan.ts';
-import { isWayCard, siteOfCall, wayCard, wayOf, waysTo, wayText } from '../src/way-in.ts';
+import { coversFor, isWayCard, siteOfCall, wayCard, wayOf, waysTo, wayText } from '../src/way-in.ts';
 import { readPlan } from '../server/src/plan.ts';
 
 const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../public/results/${n}.json`), 'utf8')),
@@ -34,7 +34,7 @@ test('every attack call that we write has a way in, the first player hears it, a
   assert.ok(plans.length > 20);
   for (const [team, map] of plans) {
     const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five, last), at = calls.map((_, i) => wayOf(d, ways, map, calls, calls, i)),
-      jobs = jobsFor(d, live, team, map, calls, five, at.map((w) => w?.from ?? null));
+      jobs = jobsFor(d, live, team, map, calls, five, at.map((w) => w?.from ?? null), coversFor(d, ways, usual[`${team}|${map}`]?.people ?? [], team, map, at, calls, five));
     calls.forEach((c, i) => assert.equal(!!at[i], !!siteOfCall(c), `${team} ${map} call ${i + 1}: ${c.detail}`));
     const first = at.find((w) => w);
     if (first) assert.ok(jobs.some((j) => j.text.includes(` from ${first.from}`)), `${team} ${map}\n${jobs.map((j) => j.text).join('\n')}`);
