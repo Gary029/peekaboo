@@ -2,7 +2,7 @@
 
 ![Peekaboo, with its three scouts: Pe knows it, Eka practises it, Boo spots it](docs/images/hero.jpg)
 
-**Peekaboo is a scouting app for Cloud9 GC, Cloud9's team in the VALORANT Game Changers league. It finds what an opponent usually does and turns it into a match plan the team can practise.**
+**Peekaboo is a scouting app for Cloud9's VALORANT coaches and players, shown on the 2026 matches of its Game Changers team (Cloud9 GC). It finds what an opponent usually does and turns it into a match plan the team can practise.**
 
 [![checks](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml/badge.svg)](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml)
 Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1. It works on your computer today; an online version is coming.

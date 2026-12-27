@@ -32,7 +32,7 @@ with sync_playwright() as p:
             versus.get_by_label('Map').select_option(value=choice['map'])
             card = page.locator('#plan .card.stop').first
             card.get_by_label('From the counts').select_option(value=choice['id'])
-            card.locator('.answers').is_visible() or card.locator('summary').click()
+            card.locator('.answers').is_visible() or card.get_by_text('What other teams did against it').click()
             panel = card.locator('.answers')
             assert panel.is_visible()
             assert panel.locator('li').count() == len(choice['answers'])
@@ -54,7 +54,7 @@ with sync_playwright() as p:
         versus.get_by_label('Map').select_option(value=choice['map'])
         card = page.locator('#plan .card.stop').first
         card.get_by_label('From the counts').select_option(value=choice['id'])
-        card.locator('summary').click()
+        card.get_by_text('What other teams did against it').click()
         before = card.get_by_label('We do').input_value()
         card.get_by_role('button', name='Add to card').first.click()
         after = card.get_by_label('We do').input_value()

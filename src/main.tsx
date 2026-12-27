@@ -1,4 +1,5 @@
 // Start of the app: loads the results, the choice of opponent and map, and the screens.
+import { useModel } from './understand.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BooView, type GearCheck, type MatchUp, type Spot } from './Boo';
@@ -230,6 +231,7 @@ function Game({
   const strong = teams.filter(([id]) => clear.has(`${id}|${match.map}`)), weak = teams.filter(([id]) => !clear.has(`${id}|${match.map}`)),
     names = (l: typeof teams) => l.map(([id, n]) => <option key={id} value={id}>{n}</option>);
   return <>
+    <p className="purpose">Know what your next opponent usually does, practise the answer, and hear it when it matters.</p>
     <div className="versus" role="group" aria-label="Match-up">
       <b>Cloud9 GC</b><i>vs</i>
       <label><span>Opponent</span><select value={match.team}
@@ -470,6 +472,7 @@ function App() {
       live,
       lookBack
     }), (e) => setError(String(e.message ?? e)));
+    get('boo-model').then(useModel, () => {});
     get('habit-check').then(setCheck, () => {});
     get('usual-check').then(setUsualCheck, () => {});
     get('gear-check').then(setGearCheck, () => {});

@@ -26,6 +26,8 @@ Each test learns from earlier matches and is checked on later ones. The numbers 
 
 Before a round starts, a team's past plants said little about where it goes next, so the app shows them as background only. During a round there are signs, such as abilities and players near a site. Those signs do point to a site, and that is what Boo reads.
 
+The same is true for set-ups such as traps. Seen in the round, each kind costs the attackers there about 2.7 points (9,316 rounds, standard error 0.5). Counted in earlier matches, they do not tell which site is better (4,032 rounds, 0.4 points, standard error 1.2). So the match plan says "look first, then decide".
+
 ## Limits
 
 - Only Lotus, Haven, Split and Pearl. The two Lotus layouts are counted apart, and Pearl before patch 11.08 is left out.

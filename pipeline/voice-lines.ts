@@ -7,18 +7,18 @@ import type { LookBackFile } from '../src/look-back-logic.ts';
 import { jobsFor, ourFive, pickCalls } from '../src/match-plan.ts';
 import { lostPistolSay } from '../src/pistol-logic.ts';
 import { callText, hearPlayer } from '../src/player-side.ts';
+import { NO_BUTTON, TOPICS, type Topic } from '../src/boo-topics.ts';
 import { about, clipId, saidMove, spoken } from '../src/spoken.ts';
+import { useModel } from '../src/understand.ts';
 import type { LiveData } from './live.ts';
 import type { SpikeData } from './spike-types.ts';
-
 const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../public/results/${n}.json`), 'utf8'));
+useModel(read('boo-model'));
 
-export const QUESTIONS = ['who trades me', 'who do I trade', 'where do I smoke', 'what if it does not come', 'who has the operator', 'they rush A', 'they rush B', 'they rush C', 'what if the wall does not come', 'who goes in first', 'which site', 'who dies', 'what if they stack A', 'who trades me on attack',
-  'what do I do on attack', 'what do I do on defence', 'who leads', 'who leads call one', 'what is the plan', 'where do they plant',
-  'they planted C', 'how do they retake', 'what can they read about me', 'who trades me on defence', 'what should I do in the pistol', 'should I peek',
-  'am I alone', 'do I go first', 'do they have an op', 'what if we lose pistol', 'what should I watch out for', 'who holds A', 'who holds B', 'who holds C',
-  'where am I on defence', 'they stack B', 'they stack C', 'what if they stack C', 'first call failed, what now', 'we planted', 'we are 4v5', 'we are 5v4', 'where do I go next', 'am I the anchor',
-  'should I rotate', 'what is the short version', 'who goes with me', 'where do they plant fastest', 'what do I do after the plant'];
+/** Every question on a button, and the site questions once for each site. */
+export const QUESTIONS = [...Object.entries(TOPICS).filter(([k]) => !NO_BUTTON.has(k as Topic)).map(([, q]) => q),
+  ...['A', 'B', 'C'].flatMap((l) => [`they rush ${l}`, `who holds ${l}`, `they stack ${l}`, `what is at ${l}`, `can we go ${l}`]),
+  'who trades me on attack', 'who trades me on defence', 'we are 4v5', 'we are 5v4', 'who leads call one', 'where do they plant fastest', 'thanks boo'];
 
 export function voiceLines(): Map<string, string> {
   const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike: SpikeData = read('spike'),
@@ -63,7 +63,7 @@ export function voiceLines(): Map<string, string> {
   for (const key of Object.keys(live.moves)) {
     const [team, map] = key.split('|');
     if (team === CLOUD9_GC || map.includes('-before-')) continue;
-    const ours = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, ours, last, spike);
+    const ours = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, ours, last);
     for (const j of jobsFor(d, live, team, map, calls, ours)) say(`${j.name}, ${j.text}`);
     const orders = {
       team, map, calls, jobs: jobsFor(d, live, team, map, calls, ours), people: usual[key]?.people ?? [], sites: usual[key]?.sites,

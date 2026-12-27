@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
-import { DETAIL, ourFive, pickCalls } from '../src/match-plan.ts';
+import { DETAIL, ourFive, pickCalls, weAttack } from '../src/match-plan.ts';
 import { rankSites, share, siteProof } from '../src/site-choice.ts';
 import type { LiveData } from './live.ts';
 
@@ -18,11 +18,11 @@ test('the counts behind each site add up', () => {
     assert.ok(s.few[0] + s.many[0] <= s.all[0]);
   }
 });
-test('a clear result after a plant moves a site, and without counts nothing breaks', () => {
-  const sites = (l: LiveData | null) => rankSites(d, l, null, teams[0], 'haven').map((c) => c.site);
+test('the site with the best results comes first, and without counts nothing breaks', () => {
+  const sites = (l: LiveData | null) => rankSites(d, l, 'haven').map((c) => c.site);
   assert.deepEqual([...sites(live)].sort(), ['A Site', 'B Site', 'C Site']);
   assert.equal(sites(null).length, 3);
-  const rows = rankSites(d, live, null, teams[0], 'haven').filter((c) => !c.rare);
+  const rows = rankSites(d, live, 'haven').filter((c) => !c.rare);
   for (let i = 1; i < rows.length; i++) assert.ok(rows[i - 1].wins >= rows[i].wins);
 });
 test('the page shows a proof only with enough rounds', () => {
@@ -32,8 +32,10 @@ test('the page shows a proof only with enough rounds', () => {
 });
 test('every opponent gets one main site, a sign to switch, and no count in the text', () => {
   for (const team of teams) for (const map of maps) {
-    const calls = pickCalls(d, usual, live, team, map, ourFive(d, live, map), read('look-back').last, spike), text = calls.map((c) => c.detail).join('\n');
-    assert.match(text, /Three or more there early\?/, `${team} ${map}`);
+    const calls = pickCalls(d, usual, live, team, map, ourFive(d, live, map), read('look-back').last), text = calls.map((c) => c.detail).join('\n');
+    assert.match(text, /The switch\. Go to [ABC] Site when [ABC] Site is full/, `${team} ${map}`);
+    assert.equal(calls.length, 3);
+    assert.equal(calls.filter((c) => !weAttack(c.title)).length, 1, 'always a call for our defence');
     assert.doesNotMatch(text, /\b\d+ of \d+\b/);
     for (const c of calls) assert.ok(c.detail.length <= DETAIL);
   }

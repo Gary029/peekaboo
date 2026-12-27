@@ -1,4 +1,5 @@
 // Part of Eka: which map first, what to practise and for how long.
+import type { Card } from './cards.ts';
 import { HOURS, practicePlan, scrims, type MapOrder } from './practice-plan.ts';
 
 export function PracticePlanView({ hours, onHours, maps, map, calls, onTrain, onPlan }: {
@@ -6,7 +7,7 @@ export function PracticePlanView({ hours, onHours, maps, map, calls, onTrain, on
   onHours: (h: number) => void;
   maps: MapOrder[];
   map: string;
-  calls: number;
+  calls: Card[];
   onTrain: (map: string) => void;
   onPlan: (map: string) => void
 }) {
@@ -31,13 +32,13 @@ export function PracticePlanView({ hours, onHours, maps, map, calls, onTrain, on
         in the map pool in December 2026. Check that it can still come up.</p>}
       <ol className="hoursplan">{plan.map((h) => <li key={h.hour}><h4>Hour {h.hour}</h4>
         <ul>{h.blocks.map((b, i) => <li key={i} className={b.kind}><span className="min">{b.minutes} min</span>
-          <div><b>{b.what}</b><p>{b.how}</p><p className="done">Done when: {b.done}</p>{b.kind === 'run' && h.hour === 1
+          <div><b>{b.what}</b><p>{b.how}</p><p className="done">Done when: {b.done}</p>{b.kind === 'run' && h.hour === 1 && h.blocks[i + 1]?.kind !== 'run'
             && <button type="button" className="link" onClick={() => onTrain(first.map)}>Open Boo's training mode
               for {first.name}</button>}</div>
         </li>)}</ul>
       </li>)}</ol>
-      <p className="small">The map order comes from the match data. The minutes and "7 of 10" are our suggestion. Nobody
-        has tested them with a team yet.</p>
+      <p className="small">The map order comes from the match data. The minutes and "7 of 10" are our suggestion: a rule for when to
+        stop, not a proof. Nobody has tested them with a team yet.</p>
     </> : <p>We have no maps for this team, so we cannot say where to start.</p>}
   </div>;
 }

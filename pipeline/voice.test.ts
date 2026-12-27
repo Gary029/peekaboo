@@ -9,6 +9,7 @@ import { clipsFor, spoken } from '../src/spoken.ts';
 import { fresh, lettersFor, putAt, tell } from '../src/live-logic.ts';
 import { hearPlayer } from '../src/player-side.ts';
 import { script } from '../src/training.ts';
+import { useModel } from '../src/understand.ts';
 import { voiceLines } from './voice-lines.ts';
 
 const dir = join(import.meta.dirname, '../public/voice');
@@ -42,6 +43,7 @@ test('Boo has a recording for every answer in a live match and in training', () 
   const read = (n: string) => JSON.parse(readFileSync(join(dir, `../results/${n}.json`), 'utf8')),
     data = read('map'), live = read('live'), spike = read('spike'), usual = read('usual'),
     have = new Set<string>(JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8'))), silent = new Set<string>();
+  useModel(read('boo-model'));
   let n = 0;
   const check = (text: string) => {
     n++;

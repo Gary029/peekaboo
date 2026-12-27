@@ -25,10 +25,11 @@ Playwright's own Chromium freezes on the browser's speech feature. Switch `Speec
 | --- | --- |
 | Start of the app, choice of opponent and map | `src/main.tsx`, `src/data.ts` (shapes of the result files) |
 | Pe: habits | `src/Pe.tsx`, `src/OurLoss.tsx`, `src/FirstLook.tsx`, `src/thin.ts` (weaker proof), `src/usual.ts`, `src/cards.ts` (the rule for a habit) |
-| Eka: match plan and practice plan | `src/Plan.tsx`, `src/MatchPlan.tsx`, `src/match-plan.ts`, `src/sites.ts` (which site, and what the spike data says), `src/site-choice.ts` (which site first, and when to switch), `src/practice-plan.ts` |
+| Eka: match plan and practice plan | `src/Plan.tsx`, `src/MatchPlan.tsx`, `src/match-plan.ts`, `src/sites.ts` (which site, and what the spike data says), `src/site-choice.ts` (which site first, and when to switch), `src/counters.ts` (how to answer each ability; check it after a big patch), `src/practice-plan.ts` |
 | Boo: unusual rounds | `src/Boo.tsx`, `pipeline/watch.ts`, `pipeline/surprises.ts` |
 | Boo: what the voice says | `src/spoken.ts`, `src/voice.ts`, `pipeline/voice-lines.ts`. After new words, counts or places run `npm run voice` (a test lists what is missing) |
 | Boo: voice and odds | `src/Live.tsx`, `src/listen.ts`, `src/live-logic.ts`, `src/site-model.ts` |
+| Boo: what a question means, and its answer | `src/boo-hear.ts`, `src/boo-words.ts` (names in a sentence), `src/understand.ts` (the model), `src/boo-topics.ts`, `src/boo-answers.ts`, `pipeline/train-boo.ts` |
 | Training and one player's page | `src/training.ts`, `src/player-side.ts`, `src/my-page.ts` |
 | Map and 3D | `src/MapView.tsx`, `src/Map3D.tsx`, `src/map-effects.ts`, `src/toys.ts`, `src/mochi.js` |
 | Practice round | `src/Practice.tsx`, `src/bots.ts`, `src/round.ts` (the server uses these too) |
@@ -41,12 +42,15 @@ Tests for `src/` are in `pipeline/*.test.ts`, next to the tests for the scripts.
 **What Boo understands or answers, such as "three at A":**
 1. `src/listen.ts` turns the sentence into facts. 2. `src/site-model.ts` holds the odds and forgets positions after five seconds. 3. `tell` in `src/live-logic.ts` writes the answer. 4. Add cases: sentences and odds in `pipeline/site-model.test.ts`, answers in `pipeline/live.test.ts`. 5. Run `scripts/live-browser-check.py`.
 
+**What Boo understands when a player asks about the plan:**
+1. Add example sentences to the right topic in `pipeline/boo-examples.json`. 2. Run `npm run train:boo`. 3. A new topic also needs a line in `src/boo-topics.ts` and an answer in `src/boo-answers.ts`. 4. Add cases to `pipeline/boo.test.ts`. Do not add a rule for one sentence.
+
 **Add a map:** follow [docs/ADD_A_MAP.md](docs/ADD_A_MAP.md). It needs the match data.
 
 **Add a new agent or gun:** `src/agent-types.ts` and `src/ability-kinds.ts`, or `src/gun-kinds.ts`.
 
 ## Rules
-- Never commit GRID match data, or an extract, cache or database made from it. Extracts go to `PEEKABOO_DERIVED_DIR`, outside this repository. The trained model in `public/model/` is private too.
+- Never commit GRID match data, or an extract, cache or database made from it. Extracts go to `PEEKABOO_DERIVED_DIR`, outside this repository. The trained model in `public/model/` is private too. `public/results/boo-model.json` is not: it learned only from our own questions.
 - Keep lines under 120 characters where you can. The style is in `.editorconfig` and `.idea/codeStyles`, made for WebStorm: use its Reformat Code. In JSX, write a space before a tag as `{' '}`, or formatting removes it.
 - Never skip the git hooks with `--no-verify`.
 - Read match data from `STL_DATA_DIR`. Stream the `.zst` files; do not unpack them to disk.

@@ -126,7 +126,7 @@ export function PlanView({
       map,
       notes: '',
       cards: slots([
-        ...pickCalls(data, usual, live, team, map, ourFive(data, live, map), lookBack?.last, spike),
+        ...pickCalls(data, usual, live, team, map, ourFive(data, live, map), lookBack?.last),
         ...(ours ? [draft(data, 'hide', ours)] : [])
       ])
     };
@@ -258,12 +258,13 @@ export function PlanView({
     if (s) return s;
     const u = c.habit.startsWith('usual|') && findUsual(usual, c.habit);
     if (u) return `${usualProof(u)}${u.last ? ` ${lastLine(u.last)}` : ''}`;
-    if (c.habit.startsWith(PLAIN)) return 'Nothing they do on defence stands out for this call, so it only chooses our site.';
+    if (c.habit.startsWith(PLAIN)) return weAttack(c.title) ? 'Nothing they do on defence stands out for this call, so it only chooses our site.'
+      : 'Nothing they do on attack stands out for this call.';
     return c.habit ? 'This habit is no longer in the latest results.' : '';
   };
   const extra = (c: Card) => {
     const h = c.kind === 'stop' && habitOf(c);
-    const facts = c.kind === 'stop' && c.title.trim() ? siteText(live, spike, team, map, c) : '';
+    const facts = c.kind === 'stop' && c.title.trim() ? siteText(live, map, c) : '';
     return h ? [facts, timing(live, h), SMOKES.has(h.ability) && 'The place is where they stood, not where the smoke landed.', !h.id.startsWith('many|') && againstUs(live, h)].filter(Boolean).join(' ') : facts;
   };
   const auto = useMemo(() => jobsFor(data, live, team, map, calls, five), [data, live, team, map, plan.cards, five]);
@@ -316,12 +317,16 @@ export function PlanView({
     () => setSay('Copied. Paste it in Discord or any chat.'),
     () => setSay('This browser did not allow copying.')
   );
+  const [old, setOld] = useState<{ i: number; card: Card } | null>(null);
+  useEffect(() => setOld(null), [team, map]);
   const choose = (i: number, id: string) => {
+    // Another habit writes new words, so the old call can come back with one click.
+    setOld(calls[i].title.trim() ? { i, card: calls[i] } : null);
     const h = [...theirs, ...soFar].find((x) => x.id === id),
       p = people.find((x) => id === `p${people.indexOf(x)}`),
       busyNow = new Set<string>(),
       // Another call may already go to a site, and two calls should not go to the same one.
-      used = new Set(calls.flatMap((c, k) => (k === i || !c.title.trim() ? [] : siteIn(splitDo(c.detail)[0]) ?? []))), around = { live, spike, used };
+      used = new Set(calls.flatMap((c, k) => (k === i || !c.title.trim() ? [] : siteIn(splitDo(c.detail)[0]) ?? []))), around = { live, usual, used };
     edit(i, h ? callFor(data, h, five, busyNow, around) : p ? callForPerson(data, team, map, p, five, busyNow, around) : blank('stop'));
   };
   const chosen = (c: Card) => (habitOf(c) ? c.habit : (() => {
@@ -330,7 +335,7 @@ export function PlanView({
     return i < 0 ? '' : `p${i}`;
   })());
   const label = (h: Habit) => `${draft(data, 'stop', h).title} (${h.side === 'attack' ? 'attack' : 'defence'})`;
-  const hide = plan.cards[HIDE], drill = plan.cards[EXTRA], schedule = practicePlan(hours, order, map, filled.length);
+  const hide = plan.cards[HIDE], drill = plan.cards[EXTRA], schedule = practicePlan(hours, order, map, filled);
 
   return (
     <>
@@ -369,6 +374,8 @@ export function PlanView({
             </Call>;
           })}
         </div>
+        {old && <p className="small" role="status">Call {old.i + 1} has new words. <button type="button" className="link"
+          onClick={() => { edit(old.i, old.card); setOld(null); }}>Bring the old call back</button></p>}
         <Jobs jobs={jobs} onChange={setJob} onReset={(p) => setJob(p, null)} />
         <div className="actions next"><button type="button" onClick={onPages}>Next: open a player's page</button></div>
         {(hide.title.trim() || ours.length > 0) && <fieldset className="card hide">
@@ -402,7 +409,7 @@ export function PlanView({
           onHours={setHours}
           maps={order}
           map={map}
-          calls={filled.length}
+          calls={filled}
           onTrain={(m) => {
             onMatch({ team, map: m });
             onTrain();

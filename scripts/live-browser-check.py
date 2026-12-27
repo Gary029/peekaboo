@@ -23,6 +23,7 @@ with sync_playwright() as p:
     # The match plan: last time first, three calls, five jobs, and a job the coach changed stays changed.
     assert 'We lost on Haven' in plan.locator('.last').inner_text() and '9:13' in plan.locator('.score').inner_text().replace('\n', '')
     assert plan.locator('.card.stop').count() == 3 and plan.locator('.jobs li').count() == 5 and fits()
+    plan.get_by_text('Why this call').first.click()
     assert 'Against us: 11 of 12 rounds' in plan.inner_text()
     versus.nth(1).select_option('pearl'); assert 'Start with Pearl' in plan.inner_text() and 'Watch Pearl' in plan.locator('.hoursplan').inner_text(); plan.get_by_role('button', name='Open the match plan for Haven').click(); assert 'We lost on Haven' in plan.locator('.last').inner_text()
     if shots: plan.screenshot(path=f'{shots}/plan-{width}.png')
@@ -44,7 +45,7 @@ with sync_playwright() as p:
     live.get_by_text('2 abilities near A').first.wait_for(); answer = live.locator('.bubble:visible').inner_text()
     assert answer.startswith('Likely A') and page.evaluate('spoken.at(-1)').startswith('Likely A') and fits()
     if shots: live.screenshot(path=f'{shots}/live-{width}.png')
-    page.evaluate('hearing("banana pancakes tomorrow")'); live.get_by_text('I did not understand that').wait_for(); assert 'I did not catch that' in page.evaluate('spoken.at(-1)')
+    page.evaluate('hearing("banana pancakes tomorrow")'); live.get_by_text('I only help with the match plan').wait_for(); assert 'I only help' in page.evaluate('spoken.join(" ")')
     page.evaluate('hearing("they planted B, three against four")'); live.get_by_text('Spike down at B').wait_for(); assert '3 against 4' in live.locator('.bubble:visible').inner_text(); live.get_by_role('button', name='New round').click()
     page.evaluate('hearing("they rush B")'); live.get_by_text('4 of them near B').wait_for(); live.get_by_role('group', name='How many near B?').get_by_role('button', name='2', exact=True).click(); live.get_by_text('Players at B: 2').wait_for(); assert 'These odds are from all teams, not only FlyQuest Red' in live.inner_text() and fits()
     live.get_by_role('button', name='Stop listening').click(); live.get_by_label('Tell Boo', exact=True).fill('five against four'); live.locator('form button:visible').click()

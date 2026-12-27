@@ -250,8 +250,8 @@ test('there is a call for each side when we know one, and a sure thing is planne
     if (known.some((x) => x.side === 'attack')) assert.ok(attack > 0, `${team} ${map} attack`);
     if (known.some((x) => x.side === 'defend')) assert.ok(attack < calls.length, `${team} ${map} defence`);
   }
-  const team = id('FlyQuest Red'), five = ourFive(d, live, 'haven'), calls = pickCalls(d, usual, live, team, 'haven', five);
-  assert.match(calls.find((c) => c.title.includes('Toxic screen from Garage'))!.detail, /Look first, then go to C Site\. Three or more there early\? Switch to A Site\./);
+  const team = id('FlyQuest Red'), five = ourFive(d, live, 'haven'), calls = pickCalls(d, usual, live, team, 'haven', five, read('look-back').last);
+  assert.match(calls.find((c) => c.title.includes('Alarmbot from B Site'))!.detail, /Look at B Site first\. Alarmbot there\? Shoot it .* Then go to C Site together\. Jazzyk1ns sometimes starts there\./);
   assert.ok(calls.some((c) => c.title.includes('(they attack)')));
 });
 test('every job says an action, and somebody trades each leader', () => {
@@ -288,9 +288,9 @@ test('changing who leads never gives a player an ability of another agent', () =
 });
 test('a call on attack names a site, two calls name two sites, and everybody has a place on defence', () => {
   for (const [team, map] of pairs) {
-    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five, {}, read('spike')), jobs = jobsFor(d, live, team, map, calls, five),
+    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five), jobs = jobsFor(d, live, team, map, calls, five),
       sites = d.maps[map].places.filter((p) => p.kind === 'site').map((p) => p.name),
-      to = calls.filter((c) => /^\S+.* leads\. (?:Look first, then go to|The switch\. Go to) /.test(c.detail)).map((c) => siteIn(splitDo(c.detail)[0]));
+      to = calls.filter((c) => !/\(they attack\)|on attack$/.test(c.title)).map((c) => siteIn(splitDo(c.detail)[0]));
     for (const c of calls) assert.match(splitLead(five, splitDo(c.detail)[0])[1], OURS, 'the page knows its own first version');
     assert.ok(to.every((s) => s && sites.includes(s)));
     assert.equal(new Set(to).size, Math.min(to.length, sites.length), `${team} ${map}: ${to}`);
@@ -299,7 +299,7 @@ test('a call on attack names a site, two calls name two sites, and everybody has
 });
 test('a player who leads two calls reads about both', () => {
   for (const [team, map] of pairs) {
-    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five, {}, read('spike'));
+    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five);
     for (const lead of five) {
       const all = calls.map((c) => ({ ...c, detail: joinDo(joinLead(lead, splitLead(five, splitDo(c.detail)[0])[1]), splitDo(c.detail)[1]) })),
         job = jobsFor(d, live, team, map, all, five).find((j) => j.player === lead.player)!.text;
@@ -354,17 +354,17 @@ test('the practice plan fills the hours, starts with the chosen map, and plays s
   for (const t of teams) {
     const maps = mapOrder(d, live, t, out);
     for (const h of [1, 2, 4, 6, 10]) {
-      const p = practicePlan(h, maps, maps[0]?.map ?? '', 3);
+      const p = practicePlan(h, maps, maps[0]?.map ?? '', maps[0] ? pickCalls(d, usual, live, t, maps[0].map, ourFive(d, live, maps[0].map)) : []);
       assert.equal(p.length, h);
       assert.ok(p.every((x) => x.blocks.reduce((n, b) => n + b.minutes, 0) === 60));
       if (h === 1) assert.equal(scrims(p), 0); else assert.ok(scrims(p) >= 1);
     }
     if (maps.some((m) => !m.out)) assert.ok(!maps[0].out);
   }
-  assert.deepEqual(practicePlan(2, [], '', 0), []);
+  assert.deepEqual(practicePlan(2, [], '', []), []);
   for (const t of teams) {
     const maps = mapOrder(d, live, t, out);
-    for (const m of maps) assert.equal(practicePlan(2, maps, m.map, 3)[0].blocks[0].what, `Watch ${m.name}`, 'the chosen map comes first');
+    for (const m of maps) assert.equal(practicePlan(2, maps, m.map, [])[0].blocks[0].what, `Watch ${m.name}`, 'the chosen map comes first');
   }
 });
 test('training rounds repeat for the same number and use each move about as often as they did', () => {

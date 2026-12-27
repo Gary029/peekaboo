@@ -1,0 +1,23 @@
+// Every topic a player can ask Boo about, with a short example. The example is also the button when Boo is not sure.
+export const TOPICS = {
+  job_all: 'What is my job?', job_attack: 'What do I do on attack?', job_defence: 'What do I do on defence?', my_site: 'Which site do I hold?',
+  am_i_first: 'Do I go in first?', who_trades_me: 'Who trades me?', who_do_i_trade: 'Who do I trade?', alone: 'Am I alone on my site?',
+  my_smoke: 'Where do I smoke?', my_ability: 'When do I use my ability?', read_me: 'What can they read about me?',
+  who_first: 'Who of us goes in first?', mate_job: 'What does a teammate do?', who_holds_site: 'Who holds a site?', everyone: 'Where is everyone on defence?',
+  who_leads: 'Who leads each call?', read_us: 'What can they read about us?',
+  plan_short: 'What is the plan?', call_n: 'What is call 1?', our_site: 'Which site do we go to?', can_we_go: 'Can we go to another site?',
+  site_full: 'What if the site is full?', call_failed: 'What if our call fails?', not_come: 'What if it does not come?', against_ability: 'What do we do against their ability?',
+  they_plant: 'Where do they plant?', they_speed: 'How fast are they?', they_op: 'Who has the Operator?', against_op: 'What do we do against the Operator?',
+  their_team: 'Who is in their team?', their_type: 'Who is their sentinel?', foe_does: 'What does one of their players do?', foe_ability: 'Where do they use an ability?',
+  at_site: 'What is waiting at a site?', mid: 'What about the middle?', watch_for: 'What do I watch out for?', their_money: 'What do they buy after a loss?',
+  their_pistol: 'What do they do in the pistol?', weak_site: 'Which site is weak?', fake_lurk: 'Do they fake or flank?',
+  they_rush: 'They rush my site. What do I do?', rotate: 'Do I leave my site?', they_planted: 'They planted. What now?', we_planted: 'We planted. What now?',
+  how_they_retake: 'How do they retake?', numbers: 'We are four against five. What now?', mate_dead: 'What if a teammate dies?', late_round: 'There is no time left. What now?',
+  our_money: 'What do we do on a save round?', lost_pistol: 'What if we lose the pistol?',
+  evidence: 'How do you know that?', live_now: 'Where are they now?', predict: 'Will we win?', coach_said: 'What did the coach say?', feelings: 'I am nervous.',
+  settings: 'Help with my aim.', hello: 'Hi Boo!', off_topic: 'Something else', worked: 'It worked.', failed: 'It did not work.', undo: 'Take that back.',
+  score: 'How many tries so far?', next: 'Next try.'
+} as const;
+export type Topic = keyof typeof TOPICS;
+/** Not offered as a button: they are no questions. */
+export const NO_BUTTON = new Set<Topic>(['live_now', 'predict', 'coach_said', 'feelings', 'settings', 'hello', 'off_topic', 'worked', 'failed', 'undo', 'next', 'score']);

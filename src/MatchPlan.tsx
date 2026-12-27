@@ -65,7 +65,8 @@ export function Call({ n, card, five, proof, more, says, pick, onChange, childre
       value={card.title}
       maxLength={80}
       onChange={(e) => onChange({ title: e.target.value.replace(/\n/g, ' ') })} /></label>
-    {proof && <p className="proofline">{proof}{more && <span> {more}</span>}</p>}
+    {proof && <p className="proofline">{proof}</p>}
+    {more && <details className="why"><summary>Why this call</summary><p className="proofline"><span>{more}</span></p></details>}
     <label>Who leads<select value={lead?.player ?? ''}
       onChange={(e) => onChange({
         detail: joinDo(joinLead(five.find((p) => p.player === e.target.value), we), no)

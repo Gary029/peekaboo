@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { standKey } from '../src/site-model.ts';
-import { AT, SEEN, TOGETHER, type SiteCount } from '../src/site-choice.ts';
+import { AT, SEEN, TOGETHER, type LookCount, type SiteCount } from '../src/site-choice.ts';
 import { ASKED } from '../src/live-logic.ts';
 import { cellOf, turn } from './map-counts.ts';
 import { letterOf, lettersOf, liveRound, type Signs } from './live.ts';
@@ -85,4 +85,25 @@ export function countStand(rounds: Round[], m: PistolMap, near: Near): Record<st
     });
     return [at, out];
   }));
+}
+
+const SET_UP = new Set(['trademark', 'trapwire', 'sonic-sensor', 'alarmbot', 'turret', 'nanoswarm', 'chokehold', 'shear', 'razorvine', 'cyber-cage', 'spycam']);
+/** How many kinds of set-up the defenders put at one site in the first seconds. */
+export const setUpsAt = (r: Round, m: PistolMap, letters: string[], site: string): number => new Set(r.casts.filter((c) => c.team === r.defend.team && c.t <= SEEN && SET_UP.has(c.ability))
+  .filter((c) => { const cell = cellOf(turn(c), m); return cell !== null && m.near[cell] >= 0 && letterOf(m.places[m.near[cell]].name, letters) === site; }).map((c) => c.ability)).size;
+/** Rounds with one defender or nobody at the site three attackers went to, by the set-ups there: none, or two and more. */
+export function countSetUps(rounds: Round[], m: PistolMap, attackers: Near, defenders: Near, out: LookCount): LookCount {
+  const letters = lettersOf(m);
+  for (const r of rounds) {
+    const { end } = liveRound(r, m);
+    if (!r.winner || (end !== null && end <= AT)) continue;
+    const i = attackers(r, AT).findIndex((n) => n >= TOGETHER);
+    if (i < 0 || defenders(r, SEEN)[i] > 1) continue;
+    const there = setUpsAt(r, m, letters, letters[i]), c = there === 0 ? out.none : there >= 2 ? out.set : null;
+    if (c) {
+      c[0]++;
+      c[1] += Number(r.winner === r.attack.team);
+    }
+  }
+  return out;
 }

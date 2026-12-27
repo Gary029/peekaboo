@@ -31,7 +31,7 @@ export function MyPageView({ data, usual, orders, standing, live, me, onMe, onSh
   const kind = (agent: string | null) => (agent ? typeOf(agent) : null), mine = page && kind(page.job.agent);
   return <section id="me" className="me-view" aria-labelledby="me-title">
     <h2 id="me-title">My page</h2>
-    {!page ? <><p>For Cloud9 GC players. Who are you?</p>
+    {!page ? <><p>For the players of Cloud9's Game Changers team (2026 matches). Who are you?</p>
         <ul className="who-am-i">{orders.jobs.map((j) => {
           const t = kind(j.agent);
           return <li key={j.player}>

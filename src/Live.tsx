@@ -124,13 +124,14 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     cheer();
     if (loud.current) aloud(a.say);
   };
-  const said = async (s: string) => {
+  /** `stream`: words from a tab, so casters and not our own player. Boo counts what they see and answers no questions. */
+  const said = async (s: string, stream = false) => {
     if (!s.trim()) return;
     const h = hear(data, map, current(), s);
     setHeard({ said: s, got: h.heard, guess: h.guess });
     keep(h.now);
     // A question about the opponent, not about the round: the match plan and the counts answer it.
-    if (orders && h.heard.every((x) => /^(I count only their abilities|I need a place)/.test(x))) {
+    if (orders && !stream && h.heard.every((x) => /^(I count only their abilities|I need a place)/.test(x))) {
       const a = hearPlayer(data, live, orders, s, me, spike);
       if (a.kind === 'answer') {
         setHeard({ said: s, got: ['A question for the match plan'] });
@@ -220,7 +221,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     stop.current = listen({
       local: where === 'here',
       track,
-      onSaid: (t) => void saidNow.current(t),
+      onSaid: (t) => void saidNow.current(t, kind === 'tab'),
       onStop: (why) => {
         stop.current = null;
         setEars('');

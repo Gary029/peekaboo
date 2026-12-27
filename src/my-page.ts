@@ -16,7 +16,7 @@ export type MyPage = {
 };
 /** More than two things to change is too many to remember. */
 export const TELLS = 2;
-const NEAR = 20, OFTEN = 0.3; // fewer rounds, or a rarer ability, is not worth watching for
+const NEAR = 20, OFTEN = 0.3, ALWAYS = 0.9; // fewer rounds, or a rarer ability, is not worth watching for. What always comes is no sign
 
 export function myPage(d: MapData, usual: UsualData, o: Orders, player: string, live?: LiveData | null): MyPage | null {
   const job = o.jobs.find((j) => j.player === player);
@@ -27,11 +27,12 @@ export function myPage(d: MapData, usual: UsualData, o: Orders, player: string, 
   // Somebody else leads that call: then what comes most to the site they hold is more useful for them.
   const leads = c && splitDo(c.detail)[0].startsWith(`${job.name} `), letter = job.post?.[0],
     near = leads || !letter ? undefined : [...live?.moves[`${o.team}|${o.map}|attack`] ?? []].filter((m) => m.rounds >= NEAR && m.n / m.rounds >= OFTEN
-      && d.maps[o.map].places[m.place].name.startsWith(`${letter} `)).sort((a, b) => b.n / b.rounds - a.n / a.rounds)[0];
+      && d.maps[o.map].places[m.place].name.startsWith(`${letter} `)).sort((a, b) => Number(a.n / a.rounds >= ALWAYS) - Number(b.n / b.rounds >= ALWAYS) || b.n / b.rounds - a.n / a.rounds)[0];
   const watch: Watch | null = near ? {
     call: 0,
     title: `${moveText(d, o.map, near)} (they attack)`,
-    we: `This comes near your site, ${job.post}. Say it when you see it, and hold. One ability does not mean that they all come.`,
+    we: near.n / near.rounds >= ALWAYS ? `This comes near your site, ${job.post}, in nearly every round, so it does not tell you where they go. Expect it, and wait for a second sign.`
+      : `This comes near your site, ${job.post}. Say it when you see it, and hold. One ability does not mean that they all come.`,
     ifNot: '',
     proof: `${near.n} of ${near.rounds} of their attacking rounds with this agent.`,
     habit: findHabits(d, o.team, o.map).find((h) => h.side === 'attack' && h.player === near.player && h.ability === near.ability && h.place === near.place) ?? null
