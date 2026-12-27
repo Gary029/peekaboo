@@ -1,8 +1,8 @@
 // Every topic a player can ask Boo about, with a short example. The example is also the button when Boo is not sure.
 export const TOPICS = {
-  job_all: 'What is my job?', job_attack: 'What do I do on attack?', job_defence: 'What do I do on defence?', my_site: 'Which site do I hold?',
+  job_all: 'What is my job?', job_attack: 'What do I do on attack?', job_defence: 'What do I do on defence?', my_site: 'Which site do I hold?', my_agent: 'Which agent do I play?',
   am_i_first: 'Do I go in first?', who_trades_me: 'Who trades me?', who_do_i_trade: 'Who do I trade?', alone: 'Am I alone on my site?',
-  my_smoke: 'Where do I smoke?', my_ability: 'When do I use my ability?', read_me: 'What can they read about me?',
+  my_smoke: 'Where do I smoke?', my_ability: 'When do I use my ability?', read_me: 'What can they read about me?', my_practice: 'What do I practise?',
   who_first: 'Who of us goes in first?', mate_job: 'What does a teammate do?', who_holds_site: 'Who holds a site?', everyone: 'Where is everyone on defence?',
   who_leads: 'Who leads each call?', read_us: 'What can they read about us?',
   plan_short: 'What is the plan?', call_n: 'What is call 1?', our_site: 'Which site do we go to?', can_we_go: 'Can we go to another site?',

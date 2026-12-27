@@ -1,5 +1,7 @@
 // Player slang and site letters in plain words.
 const WORDS: [RegExp, string][] = [
+  // One spelling for both sides of the ocean, so "on defense" is "on defence".
+  [/\bdefense\b/g, 'defence'], [/\b(?:offense|offence)\b/g, 'attack'], [/\bpractice\b/g, 'practise'],
   [/\bgonna\b/g, 'going to'], [/\bwanna\b/g, 'want to'], [/\b(?:gotta|gotto)\b/g, 'have to'], [/\b(?:rn|atm)\b/g, 'now'], [/\b(?:def|d side|on d)\b/g, 'on defence'],
   [/\b(?:atk|att|t side)\b/g, 'attack'], [/\bkj\b/g, 'killjoy'], [/\b(?:bomb|spike)\b/g, 'spike'], [/\b(?:nt|gg|yo|bro|boo|pls|plz|please|lol|lmao|fr|tbh|btw|ok|okay|hey|uh|um|just|like|really|actually|literally)\b/g, ' '],
   [/\bu\b/g, 'you'], [/\bur\b/g, 'your'], [/\br\b/g, 'are'], [/\by\b/g, 'why'], [/\bw\b/g, 'with'], [/\bdont\b/g, 'do not'], [/\bdoesnt\b/g, 'does not'], [/\bdidnt\b/g, 'did not'], [/\bcant\b/g, 'can not'],

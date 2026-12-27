@@ -74,10 +74,10 @@ export function splitLead(five: Ours[], detail: string): [lead: Ours | null, res
 export const joinLead = (lead: Ours | null | undefined, rest: string) => (lead ? `${called(lead)} leads. ` : '') + rest;
 
 /** The ability of one kind that this player uses most here with this agent, so a call can name something they have. */
-function tool(d: MapData, map: string, who: Ours | null, kinds: AbilityKind[]): string | null {
+function tool(d: MapData, map: string, who: Ours | null, kinds: AbilityKind[], only?: Set<string>): string | null {
   const n = new Map<string, number>();
   if (who) for (const r of d.abilities) if (r[0] === CLOUD9_GC && r[1] === map && r[3] === who.player && r[4]
-    === who.agent && kinds.includes(abilityKind(r[5]))) for (let i = 1; i < r[7].length; i += 3) n.set(
+    === who.agent && kinds.includes(abilityKind(r[5])) && (!only || only.has(r[5]))) for (let i = 1; i < r[7].length; i += 3) n.set(
     r[5],
     (n.get(r[5]) ?? 0) + r[7][i]
   );
@@ -105,7 +105,7 @@ export const inMost = (h: Pick<Habit, 'n' | 'rounds'>) => h.n / h.rounds >= MOST
 /** What a call can lean on besides the habit: all teams' results per site, this opponent's lines, and sites that other calls already go to. */
 export type Around = { live?: LiveData; usual?: UsualData | null; used?: Set<string> };
 /** Sentences in order of weight, as many as fit in the box on the page. */
-const fit = (parts: (string | false | null | undefined)[]) => parts.reduce<string>((all, p) => (!p || all.length + p.length + 1 > FIRST
+const fit = (parts: (string | false | null | undefined)[]) => parts.flatMap((p) => (p ? p.split(/ (?=Also expect )/) : [])).reduce<string>((all, p) => (!p || all.length + p.length + 1 > FIRST
   ? all : `${all}${all && ' '}${p}`), '');
 const nameOf = (d: MapData, p: string) => d.players[p] ?? p;
 /** The place where a player of `usual.json` starts, or where they were seen most with the Operator. -1 when we do not know. */
@@ -124,7 +124,7 @@ export function alsoThere(d: MapData, live: LiveData | null | undefined, team: s
   const list = [...new Map(all.map((x) => [`${x.player}|${x.ability}`, x])).values()].slice(0, 2),
     people = (usual?.[`${team}|${map}`]?.people ?? []).filter((x) => x.side === 'defend' && x.kind !== 'first' && !(x.player === not?.player && x.kind === not.ability))
       .filter((x) => { const at = spotOf(d, team, map, x); return at >= 0 && siteOfPlace(d, map, at) === site; })
-      .map((x) => `${nameOf(d, x.player)} ${howOften(x)} ${x.kind === 'op' ? 'holds the Operator' : 'starts'} there.`);
+      .map((x) => `${nameOf(d, x.player)} ${howOften(x)} ${x.kind === 'op' ? 'holds the Operator' : 'starts'} there${x.last && !x.last.back ? ', but not in their last match' : ''}.`);
   return [people[0], list.length && `Also expect ${list.map((x, i) => (i && x.player === list[0].player ? '' : `${nameOf(d, x.player)}'s `)
     + nice(x.ability)).join(' and ')} there.`].filter(Boolean).join(' ');
 }
@@ -144,7 +144,7 @@ const theSwitch = (g: Going) => `The switch. Go to ${g.site} when ${g.other} is 
 /** The site they plant at most, when it is clear. Plant sites partly come back in later matches (docs/RESULTS.md). */
 function plantsMost(usual: UsualData | null | undefined, team: string, map: string): string {
   const [a, b] = [...usual?.[`${team}|${map}`]?.sites ?? []].sort((x, y) => y.n - x.n);
-  return a && a.rounds >= 20 && a.n / a.rounds >= 0.5 && a.n >= 1.25 * (b?.n ?? 0) ? `They plant most at ${a.what}, so help goes there first.` : '';
+  return a && a.rounds >= 20 && a.n / a.rounds >= 0.5 && a.n >= 1.25 * (b?.n ?? 0) ? `They plant most at ${a.what}, so be ready to help there.` : '';
 }
 
 export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, { live, usual, used = new Set() }: Around = {}): Card {
@@ -160,7 +160,7 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
   );
   const g = goTo(rankSites(d, live, h.map), used, smoke ? null : home), also = alsoThere(d, live, h.team, h.map, g.site, h, usual),
     flash = five.some((p) => tool(d, h.map, p, ['flash'])) ? 'flash before you go in' : 'go in pairs';
-  if (!g.first) return card(fit([theSwitch(g), onTheWay(h.ability, what, home === g.site ? null : home, g.site), also]),
+  if (!g.first) return card(fit([theSwitch(g), onTheWay(h.ability, what, home === g.site ? null : home), also]),
     `say "no ${what}". ${next ? `It may be at ${next.place}, so look there too.` : `They can still use it, so ${flash}.`}`);
   return card(
     fit([...opening(h.ability, what, where, g.site), also, 'Go with 40 seconds left at the latest.']),
@@ -329,7 +329,7 @@ export type Job = {
 
 const TRADES: (AgentType | null)[] = ['Duelist', 'Initiator', 'Sentinel', 'Controller', null];
 /** More than this for one side is too much to remember in a match. */
-export const JOB_WORDS = 28;
+export const JOB_WORDS = 30;
 /** A player must always know which calls they lead, so that may take a few words more. */
 export const LEAD_WORDS = 40;
 export const SIDES = ['On attack', 'On defence'] as const;
@@ -350,6 +350,8 @@ function named(text: string, name: string, all: string[]): string | null {
 
 /** What the first player does before they go in, out of our own first sentence. */
 const startOf = (rest: string) => { const at = rest.match(/^Look at (.+?) first\./)?.[1]; return at ? `look at ${at} first, then ` : /^Show two early/.test(rest) ? 'show early, wait, then ' : ''; };
+/** What tells us that somebody comes from behind. A Razorvine or a Nanoswarm says nothing. */
+const WATCHES = new Set(['trapwire', 'spycam', 'alarmbot', 'turret', 'trademark', 'sonic-sensor']);
 type Role = { text: string; trade: string; kind: string };
 /** What one player does when all five of us go to a site. */
 function attackRole(d: MapData, map: string, p: Ours, entry: Ours, trade: Ours | undefined, site: string | null, breaks: string | null, start: string): Role {
@@ -359,11 +361,11 @@ function attackRole(d: MapData, map: string, p: Ours, entry: Ours, trade: Ours |
     text: breaks ? `break the ${breaks}${at}, then go in.` : `${start}go in first${at || ' when we choose a site'}.`
   };
   const back = p === trade ? ` Trade ${entry.name}.` : '', scout = p.type === 'Initiator' ? our('scout', 'flash') : null,
-    smoke = p.type === 'Controller' ? our('smoke', 'wall') : null, trap = p.type === 'Sentinel' ? our('trap', 'scout') : null;
+    smoke = p.type === 'Controller' ? our('smoke', 'wall') : null, trap = p.type === 'Sentinel' ? tool(d, map, p, ['trap', 'scout'], WATCHES) : null;
   return {
     trade: back, kind: scout ? 'scout' : smoke ? 'smoke' : trap ? 'trap' : 'in',
     text: scout ? `use ${scout}${at} before ${entry.name} goes in.` : smoke ? `smoke ${site ?? 'the way in'} with ${smoke}.`
-      : trap ? `watch our back with ${trap}${site ? ` on the way to ${site}` : ''}.` : `go in right behind ${entry.name}${at}.`
+      : trap ? `watch our back with ${trap}${site ? ` on the way to ${site}` : ''}.` : p.type === 'Sentinel' ? `go in last${at} and look back.` : `go in right behind ${entry.name}${at}.`
   };
 }
 /** What one player does on the site they hold. */
@@ -399,7 +401,7 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
       return x.own && x.who === p && x.rest.trim() ? x.rest.trim().match(/^.*?[.!?](?= |$)|^.+/s)![0].replace(/([^.!?])$/, '$1.') : null;
     };
     const head = (side: string, x: (typeof list)[number]) => `${side}, ${x.who === p ? 'lead ' : ''}call ${x.i + 1}${x.who === p && x.what
-      ? ` (${x.what})` : ''}: `;
+      ? ` (their ${x.what})` : ''}: `;
     const role = (x: (typeof list)[number]) => attackRole(d, map, p, x.entry, x.trade, x.site, x.breaks, x.start);
     let a: string;
     const [x, ...more] = attack;
@@ -415,7 +417,8 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
         const line = ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: ${text}`;
         // Too long: a short line is better than a call the player does not know about.
         const short = ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: go to ${y.site ?? 'the site we choose'}.`;
-        if (words(a + line) <= JOB_WORDS) a += line; else if (words(a + short) <= JOB_WORDS + (y.who === p ? 6 : 0)) a += short;
+        const behind = y.entry === p ? short : ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: follow ${y.entry.name} to ${y.site ?? 'the site'}.`;
+        if (words(a + line) <= JOB_WORDS) a += line; else if (words(a + behind) <= JOB_WORDS + (y.who === p ? 6 : 0)) a += behind; else if (words(a + short) <= JOB_WORDS + (y.who === p ? 6 : 0)) a += short;
         else if (y.who === p) a += ` You lead call ${y.i + 1} too.`;
       }
     }

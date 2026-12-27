@@ -231,7 +231,7 @@ function Game({
   const strong = teams.filter(([id]) => clear.has(`${id}|${match.map}`)), weak = teams.filter(([id]) => !clear.has(`${id}|${match.map}`)),
     names = (l: typeof teams) => l.map(([id, n]) => <option key={id} value={id}>{n}</option>);
   return <>
-    <p className="purpose">Know what your next opponent usually does, practise the answer, and hear it when it matters.</p>
+    <p className={`purpose${chose ? ' chosen' : ''}`}>Know what your next opponent usually does, practise the answer, and hear it when it matters.</p>
     <div className="versus" role="group" aria-label="Match-up">
       <b>Cloud9 GC</b><i>vs</i>
       <label><span>Opponent</span><select value={match.team}
@@ -309,6 +309,7 @@ function Game({
         orders={orders}
         standing={standing}
         live={live}
+        spike={spike}
         me={me}
         onMe={setMe}
         onShow={show}

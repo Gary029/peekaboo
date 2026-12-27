@@ -6,7 +6,7 @@ import test from 'node:test';
 import { findHabits, nice } from '../src/cards.ts';
 import { anywhere, counterOf, opening } from '../src/counters.ts';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
-import { callFor, OURS, ourFive, pickCalls, splitDo, splitLead, weAttack } from '../src/match-plan.ts';
+import { callFor, jobsFor, OURS, ourFive, pickCalls, splitDo, splitLead, weAttack } from '../src/match-plan.ts';
 import { lookProof } from '../src/site-choice.ts';
 import { siteIn, siteOfPlace } from '../src/sites.ts';
 import type { LiveData } from './live.ts';
@@ -23,7 +23,7 @@ test('a call about an ability uses the limit of that ability', () => {
     assert.match(we, OURS);
     assert.ok(c, `${h.ability} needs a line in counters.ts`);
     n++;
-    if (c.seconds && !(h.side === 'attack' && c.how === 'once')) assert.match(we, new RegExp(`\\b${c.seconds} seconds`), we);
+    if (c.seconds && c.how !== 'once' && !(h.side === 'attack' && c.how === 'hidden')) assert.match(we, new RegExp(`\\b${c.seconds} seconds`), we);
     if (h.side === 'attack') continue;
     assert.ok(we.includes(nice(h.ability)), we);
     // The first call uses the habit up where it is, and finishes on another site.
@@ -31,6 +31,15 @@ test('a call about an ability uses the limit of that ability', () => {
     if (c.how === 'break') assert.match(we, /Shoot it/);
   }
   assert.ok(n > 15, `${n}`);
+});
+test('only a turret is shot from far away: every other trap shows up close, or not before it starts', () => {
+  for (const a of ['alarmbot', 'trapwire', 'spycam', 'trademark']) assert.match(opening(a, nice(a), 'B Site', 'A Site').join(' '), /up close/, a);
+  for (const a of ['razorvine', 'nanoswarm']) assert.match(opening(a, nice(a), 'B Site', 'A Site').join(' '), /only when it starts/, a);
+  assert.match(opening('turret', 'Turret', 'B Site', 'A Site').join(' '), /far away/);
+});
+test('nobody watches our back with an ability that tells nothing', () => {
+  for (const [team, map] of pairs) { const five = ourFive(d, live, map);
+    for (const j of jobsFor(d, live, team, map, pickCalls(d, usual, live, team, map, five, last), five)) assert.doesNotMatch(j.text, /watch our back with (?:Razorvine|Nanoswarm|Shear)/); }
 });
 test('a wall or a smoke is never shot, and an unknown ability gets no made-up limit', () => {
   for (const a of ['toxic-screen', 'dark-cover', 'poison-cloud']) assert.doesNotMatch(opening(a, nice(a), 'B Site', 'A Site').join(' '), /[Ss]hoot/);

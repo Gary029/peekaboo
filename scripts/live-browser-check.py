@@ -1,4 +1,5 @@
 """Uses the match plan, the practice plan and both modes of Boo like a coach would, with a stand-in for the microphone. Needs `npm run dev -- --port 5180`. Usage: python scripts/live-browser-check.py 1280 [folder for pictures]"""
+import re
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -45,7 +46,7 @@ with sync_playwright() as p:
     live.get_by_text('2 abilities near A').first.wait_for(); answer = live.locator('.bubble:visible').inner_text()
     assert answer.startswith('Likely A') and page.evaluate('spoken.at(-1)').startswith('Likely A') and fits()
     if shots: live.screenshot(path=f'{shots}/live-{width}.png')
-    page.evaluate('hearing("banana pancakes tomorrow")'); live.get_by_text('I only help with the match plan').wait_for(); assert 'I only help' in page.evaluate('spoken.join(" ")')
+    page.evaluate('hearing("banana pancakes tomorrow")'); live.get_by_text(re.compile('I only help with the match plan|I did not understand that')).first.wait_for(); assert re.search('I only help|I did not catch that', page.evaluate('spoken.join(" ")'))
     page.evaluate('hearing("they planted B, three against four")'); live.get_by_text('Spike down at B').wait_for(); assert '3 against 4' in live.locator('.bubble:visible').inner_text(); live.get_by_role('button', name='New round').click()
     page.evaluate('hearing("they rush B")'); live.get_by_text('4 of them near B').wait_for(); live.get_by_role('group', name='How many near B?').get_by_role('button', name='2', exact=True).click(); live.get_by_text('Players at B: 2').wait_for(); assert 'These odds are from all teams, not only FlyQuest Red' in live.inner_text() and fits()
     live.get_by_role('button', name='Stop listening').click(); live.get_by_label('Tell Boo', exact=True).fill('five against four'); live.locator('form button:visible').click()

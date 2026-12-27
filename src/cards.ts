@@ -110,7 +110,7 @@ const JOB: Record<string, string> = {
   alarmbot: 'One player goes first and shoots it. A second player is ready for the fight that follows.',
   turret: 'Break the turret first, together. Alone, it shows them where you are.',
   nanoswarm: 'Do not stand still, plant or defuse there until the ground is checked.',
-  trademark: 'Break the trap from far away, or go another way. It slows the first player in.',
+  trademark: 'Shoot the trap while a teammate covers you, or go another way. It slows the first player in.',
   'sonic-sensor': 'Walk, do not run or shoot, until the sensor is broken.',
   'barrier-mesh': 'Shoot the middle of the barrier, or change to the second route early.',
   gravnet: 'Spread out, so one net cannot hold two of us.',

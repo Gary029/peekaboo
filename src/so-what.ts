@@ -48,7 +48,7 @@ export function peAnswer(d: MapData, ours: boolean, habits: Habit[], people: Usu
     stand: `${who(d, p.player)} ${howOften(p)} starts at ${p.what} on ${sideName(p.side)}. Agree who checks it.`
   }[p.kind];
   return {
-    coach: h ? `Plan around one thing first: ${who(
+    coach: h ? `The clearest thing they do: ${who(
       d,
       h.player
     )}'s ${nice(h.ability)} from ${place} on ${sideName(h.side)} (${pct(h.n, h.rounds)} of rounds, others ${Math.round(

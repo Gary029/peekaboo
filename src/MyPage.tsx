@@ -1,8 +1,10 @@
 // Screen: My page, for one of our players.
 import { typeOf } from './agent-types.ts';
+import { AskBoo } from './AskBoo.tsx';
 import { Bars } from './Bars.tsx';
 import { nice, proof, type Habit } from './cards.ts';
 import type { LiveData } from '../pipeline/live.ts';
+import type { SpikeData } from '../pipeline/spike-types.ts';
 import type { MapData, UsualData } from './data.ts';
 import { myPage } from './my-page.ts';
 import { forPlayer, type PlayerFile } from './player-logic.ts';
@@ -11,12 +13,13 @@ import { Toy } from './Toy.tsx';
 import { usualProof, usualTitle } from './usual.ts';
 
 /** For one of our players: four short answers, and nothing about who is better. */
-export function MyPageView({ data, usual, orders, standing, live, me, onMe, onShow, onTrain }: {
+export function MyPageView({ data, usual, orders, standing, live, spike, me, onMe, onShow, onTrain }: {
   data: MapData;
   usual: UsualData;
   orders: Orders | null;
   standing: PlayerFile | null;
   live: LiveData;
+  spike: SpikeData | null;
   me: string;
   onMe: (player: string) => void;
   onShow: (h: Habit) => void;
@@ -51,6 +54,7 @@ export function MyPageView({ data, usual, orders, standing, live, me, onMe, onSh
             <p className="small">{page.job.name}{page.job.agent && `, ${nice(page.job.agent)}`},
               against {name} on {where}. Your coach can change it in the match plan.</p></div>
         </div>
+        <AskBoo data={data} live={live} orders={orders} spike={spike} me={me} />
         <div className="my-cards">
           <article><h3>Who I watch</h3>
             {page.watch ? <><h4>{page.watch.title}</h4><p>{page.watch.we}</p>{page.watch.ifNot && <p><b>If it does not

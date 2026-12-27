@@ -83,6 +83,26 @@ button {
   text-wrap: balance;
 }
 
+/* The welcome sentence makes room once somebody works in the app */
+.purpose.chosen {
+  display: none;
+}
+
+.ask-boo {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 20px;
+}
+
+.ask-boo:has(.boo-says) .tokens:empty {
+  display: none;
+}
+
+.boo-says {
+  margin: 0;
+  max-width: 70ch;
+}
+
 .versus {
   justify-self: end;
   display: flex;
@@ -2852,5 +2872,17 @@ details summary {
 
   .my-job .toy {
     display: none;
+  }
+}
+
+/* A phone: the job and the question box fit on one screen */
+@media (max-width: 760px) {
+  .my-job {
+    margin: 10px 0;
+    padding: 14px 16px;
+  }
+
+  .my-job .big-line {
+    font-size: 18px;
   }
 }

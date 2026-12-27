@@ -1,0 +1,38 @@
+// A question box for Boo on My page: type, read the answer in the same place. For the voice there is the training screen.
+import { useEffect, useState, type FormEvent } from 'react';
+import type { LiveData } from '../pipeline/live.ts';
+import type { SpikeData } from '../pipeline/spike-types.ts';
+import type { MapData } from './data.ts';
+import { hearPlayer, jobText, type Orders } from './player-side.ts';
+
+const FIRST = ['Who trades me?', 'What is call 1?', 'They rush my site. What do I do?'];
+
+export function AskBoo({ data, live, orders, spike, me }: {
+  data: MapData;
+  live: LiveData;
+  orders: Orders;
+  spike: SpikeData | null;
+  me: string
+}) {
+  const [text, setText] = useState(''), [asked, setAsked] = useState(''), [say, setSay] = useState(''), [near, setNear] = useState<string[]>([]);
+  // Another player, opponent or map: an old answer would be wrong.
+  useEffect(() => { setAsked(''); setSay(''); setNear([]); }, [me, orders.team, orders.map]);
+  const ask = (q: string) => {
+    if (!q.trim()) return;
+    const a = hearPlayer(data, live, orders, q, me, spike), close = 'near' in a && a.near ? a.near : [];
+    setAsked(q);
+    setNear(close);
+    setSay(a.kind === 'answer' ? a.say : a.kind === 'job' ? jobText(orders, me)
+      : a.kind === 'none' ? close.length ? 'I am not sure what you mean. Is it one of these?' : 'I did not understand that. Ask me about your job, a call or what they do.'
+        : 'I count your tries when you practise with me.');
+  };
+  return <div className="ask-boo">
+    <form className="say-it" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(text); setText(''); }}>
+      <input aria-label="Ask Boo" value={text} maxLength={200} placeholder="Ask Boo: who trades me?" onChange={(e) => setText(e.target.value)} />
+      <button className="go" disabled={!text.trim()}>Ask</button>
+    </form>
+    <div aria-live="polite">{say && <p className="boo-says"><span className="small">You: "{asked}"</span><br /><b>Boo:</b> {say}</p>}</div>
+    <div className="tokens" role="group" aria-label={near.length ? 'Did you mean' : 'Or tap a question'}>{(near.length ? near : say ? [] : FIRST).map((q) =>
+      <button key={q} type="button" className="wide" onClick={() => ask(q)}>{q}</button>)}</div>
+  </div>;
+}

@@ -46,20 +46,23 @@ export function myPage(d: MapData, usual: UsualData, o: Orders, player: string, 
   } : null;
   const tells = findHabits(d, CLOUD9_GC, o.map).filter((h) => h.player === player).sort((a, b) => b.gap
     - a.gap).slice(0, TELLS);
-  const person = usual[`${CLOUD9_GC}|${o.map}`]?.people.find((p) => p.player === player) ?? null, t = tells[0];
-  const practise = t
-    ? {
-      what: `Find a second place for your ${nice(t.ability)}. Now it comes from ${d.maps[o.map].places[t.place].name} in ${Math.round(
-        100 * t.n / t.rounds)}% of rounds on ${t.side === 'attack' ? 'attack' : 'defence'}.`,
-      done: 'Done when: you used the new place in 3 practice rounds, and your team knows it.'
-    }
-    : watch ? {
-        what: `Ask Boo "they rush ${job.post?.[0] ?? 'A'}" ${watch.call ? `and "call ${watch.call}"` : 'and "who trades me"'}, then play both in a custom game.`,
-        done: 'Done when: you did your job in 7 of 10 tries.'
-      }
-      : {
-        what: 'Play your normal game, and say early what you see.',
-        done: 'Done when: your team heard you in every round.'
-      };
-  return { job, watch, tells, person, practise };
+  const person = usual[`${CLOUD9_GC}|${o.map}`]?.people.find((p) => p.player === player) ?? null;
+  return { job, watch, tells, person, practise: practise(d, o, player, job.post, watch) };
+}
+
+/** The clearest thing others can read about this player, else the job itself. */
+export function practise(d: MapData, o: Orders, player: string, post: string | null, watch: { call: number | null } | null = null): MyPage['practise'] {
+  const t = findHabits(d, CLOUD9_GC, o.map).filter((h) => h.player === player).sort((a, b) => b.gap - a.gap)[0];
+  if (t) return {
+    what: `Find a second place for your ${nice(t.ability)}. Now it comes from ${d.maps[o.map].places[t.place].name} in ${Math.round(
+      100 * t.n / t.rounds)}% of rounds on ${t.side === 'attack' ? 'attack' : 'defence'}.`,
+    done: 'Done when: you used the new place in 3 practice rounds, and your team knows it.'
+  };
+  return watch || o.calls.some((c) => c.title.trim()) ? {
+    what: `Ask Boo "they rush ${post?.[0] ?? 'A'}" ${watch?.call ? `and "call ${watch.call}"` : 'and "who trades me"'}, then play both in a custom game.`,
+    done: 'Done when: you did your job in 7 of 10 tries.'
+  } : {
+    what: 'Play your normal game, and say early what you see.',
+    done: 'Done when: your team heard you in every round.'
+  };
 }

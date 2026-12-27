@@ -44,10 +44,14 @@ export function LastTime({ data, last, map, name, rounds }: {
 }
 
 /** One call: what we see, what we do, and what if it does not come. */
-export function Call({ n, card, five, proof, more, says, pick, onChange, children }: {
+export function Call({ n, card, five, home, before, proof, more, says, pick, onChange, children }: {
   n: number;
   five: Ours[];
   card: Card;
+  /** The site where their habit is: naming it in the way out is no mistake. */
+  home?: string | null;
+  /** Where call 1 goes, for the call that is its switch. */
+  before?: string | null;
   proof: string;
   more: string;
   /** What the title is: a sign to watch for, something we expect, or only our own plan. */ says: string;
@@ -57,7 +61,9 @@ export function Call({ n, card, five, proof, more, says, pick, onChange, childre
 }) {
   const [all, no] = splitDo(card.detail), [lead, we] = splitLead(five, all), to = siteIn(we),
     // The coach sent the call somewhere else, and the way out still names a site that is nowhere in it.
-    old = no.match(/\b[A-C] Site\b/g)?.find((s) => !we.includes(s) && s !== to);
+    old = no.match(/\b[A-C] Site\b/g)?.find((s) => !we.includes(s) && s !== to && s !== home),
+    // Call 1 was changed, and this one still waits for the old site.
+    late = before && we.match(/when ([A-C] Site) is full/)?.[1], stale = late && late !== before && to !== before ? late : null;
   return <fieldset className="card stop">
     <legend>Call {n}</legend>
     {pick}
@@ -83,6 +89,9 @@ export function Call({ n, card, five, proof, more, says, pick, onChange, childre
       onChange={(e) => onChange({ detail: joinDo(all, e.target.value) })} /></label>
     {to && old && <p className="unsure">This still says {old}, but the call goes to {to}. <button type="button" className="link"
       onClick={() => onChange({ detail: joinDo(all, no.replaceAll(old, to)) })}>Change it to {to}</button></p>}
+    {before && to === before && <p className="unsure">Call 1 goes to {to} too, so this is no switch. Choose another site here.</p>}
+    {stale && <p className="unsure">This still waits for {stale}, but call 1 goes to {before}. <button type="button" className="link"
+      onClick={() => onChange({ detail: joinDo(joinLead(lead, we.replaceAll(stale, before!)), no) })}>Change it to {before}</button></p>}
     {children}
   </fieldset>;
 }

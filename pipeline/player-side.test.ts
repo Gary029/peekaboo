@@ -27,6 +27,11 @@ const o = orders(id('FlyQuest Red'), 'haven'),
     return (a as { say: string }).say;
   };
 
+test('American and British spelling give the same answer, and a question about a teammate is about them', () => {
+  for (const [a, b] of [['where do they set up on defense', 'where do they set up on defence'], ['what do i do on offense', 'what do i do on attack']]) assert.deepEqual(ask(a), ask(b), a);
+  const a = hearPlayer(d, live, o, 'whats leelee doing while im doing my thing', o.jobs.find((j) => j.name === 'yunie')!.player);
+  assert.match((a as { say: string }).say, /^leelee/);
+});
 test('Boo understands what a player says between tries', () => {
   for (const s of ['it worked', 'I did my job', 'yes', 'Done!']) assert.equal(ask(s).kind, 'good', s);
   for (const s of

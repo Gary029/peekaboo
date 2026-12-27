@@ -2,16 +2,18 @@
 import type { Card } from './cards.ts';
 import { HOURS, practicePlan, scrims, type MapOrder } from './practice-plan.ts';
 
-export function PracticePlanView({ hours, onHours, maps, map, calls, onTrain, onPlan }: {
+export function PracticePlanView({ hours, onHours, maps, map, calls, most: often, onTrain, onPlan }: {
   hours: number;
   onHours: (h: number) => void;
   maps: MapOrder[];
   map: string;
   calls: Card[];
+  /** They do this in most rounds, so the copying side shows it more often. */
+  most?: (c: Card) => boolean;
   onTrain: (map: string) => void;
   onPlan: (map: string) => void
 }) {
-  const plan = practicePlan(hours, maps, map, calls), games = scrims(plan), most = maps.find((m) => !m.out) ?? maps[0],
+  const plan = practicePlan(hours, maps, map, calls, often), games = scrims(plan), most = maps.find((m) => !m.out) ?? maps[0],
     first = maps.find((m) => m.map === map) ?? most;
   return <div className="practice"><h3 className="part">Practice plan</h3>
     <label className="hours">Practice hours before the match<select value={hours}

@@ -73,11 +73,13 @@ export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
   if (place !== null) take(d.maps[o.map].places[place].name.replace(/^[ABC] /, ''), 'xplace');
   // "Where does Evv dart from on defence?": then they defend, so we attack.
   const them = (foe || /\b(?:they|their|them)\b/.test(t) || mark.includes('xfoe')) && !/\b(?:we|i|my|our|us|me)\b/.test(t) ? /\bon attack\b/.test(t) ? 'defend' : /\bon defen[cs]e\b/.test(t) ? 'attack' : null : null;
+  // "How do I stop them taking A": they come, so we defend.
+  const stopThem = /\b(?:stop|keep) (?:them|her|him|it) (?:from )?(?:tak|com|gett|push|hitt|plant|rush|enter)\w*/.test(t);
   const attack = /\b(?:we|i|us) (?:are |am )?(?:on |to )?(?:attack|go|hit|push|execute|entry)\w*|\bour attack\b|\bthey (?:are )?(?:on )?defen|\bon (?:the )?(?:attack|hit|exec\w*|entry)\b|\bmy (?:slide|entry|dash)\b|\bwhen we (?:get|enter|come)\b/.test(t) && !/\bthey (?:are )?(?:on )?attack/.test(t),
     defend = /\b(?:we|i|us) (?:are |am )?(?:on )?(?:defen|hold|anchor)\w*|\bthey (?:are )?(?:on )?(?:attack|hit|rush|push|come)\w*|\bon defen[cs]e\b|\bdefen[cs]e\b/.test(t);
   return {
     t, marked: mark.filter(Boolean).map((w) => (c && c[0].split(' ').includes(w) ? 'xnumber' : w)).join(' '), letter, site: sites.find((s) => s[0] === letter) ?? siteIn(said), place,
-    side: them ?? (attack ? 'attack' : defend ? 'defend' : null), call: call ? num[call[1] ?? call[2]] ?? Number(call[1]) : null, count: c ? [n(c[1]), n(c[2])] : null, mate, foe, agent,
+    side: stopThem ? 'defend' : them ?? (attack ? 'attack' : defend ? 'defend' : null), call: call ? num[call[1] ?? call[2]] ?? Number(call[1]) : null, count: c ? [n(c[1]), n(c[2])] : null, mate, foe, agent,
     type: t.match(/\b(sentinel|duelist|initiator|controller|smoker)s?\b/)?.[1]?.replace('smoker', 'controller') ?? (/\btheir entry\b/.test(t) ? 'duelist' : null), things
   };
 }

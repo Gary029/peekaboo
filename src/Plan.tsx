@@ -41,7 +41,7 @@ import { Call, Jobs, LastTime } from './MatchPlan.tsx';
 import { PracticePlanView } from './PracticePlan.tsx';
 import { mapOrder, practicePlan } from './practice-plan.ts';
 import type { Orders } from './player-side.ts';
-import { siteIn } from './sites.ts';
+import { siteIn, siteOfPlace } from './sites.ts';
 import { manyDo } from './thin.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';
 import { moveText } from './live-logic.ts';
@@ -335,7 +335,8 @@ export function PlanView({
     return i < 0 ? '' : `p${i}`;
   })());
   const label = (h: Habit) => `${draft(data, 'stop', h).title} (${h.side === 'attack' ? 'attack' : 'defence'})`;
-  const hide = plan.cards[HIDE], drill = plan.cards[EXTRA], schedule = practicePlan(hours, order, map, filled);
+  const often = (c: Card) => { const h = habitOf(c); return !!h && inMost(h); };
+  const hide = plan.cards[HIDE], drill = plan.cards[EXTRA], schedule = practicePlan(hours, order, map, filled, often);
 
   return (
     <>
@@ -350,7 +351,8 @@ export function PlanView({
         <div className="cards">
           {calls.map((c, i) => {
             const h = habitOf(c);
-            return <Call key={i} n={i + 1} five={five} card={c} proof={evidence(c)} more={extra(c)}
+            return <Call key={i} n={i + 1} home={h ? siteOfPlace(data, map, h.place) : null}
+              before={i === 1 && weAttack(c.title) && weAttack(calls[0].title) && c.title.trim() ? siteIn(splitDo(calls[0].detail)[0]) : null} five={five} card={c} proof={evidence(c)} more={extra(c)}
               says={c.habit.startsWith(PLAIN) ? 'Our plan' : weAttack(c.title) ? 'Watch for' : h && inMost(h) ? 'We expect' : 'If we see'} onChange={(x) => edit(i, x)}
               pick={theirs.length + soFar.length + people.length > 0 && <label>From the counts<select value={chosen(c)}
                 onChange={(e) => choose(i, e.target.value)}>
@@ -406,6 +408,7 @@ export function PlanView({
           && checkText(answersCheck)}</p>
 
         <PracticePlanView hours={hours}
+          most={often}
           onHours={setHours}
           maps={order}
           map={map}

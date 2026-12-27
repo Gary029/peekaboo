@@ -1,5 +1,5 @@
 {
-"job_all": [
+ "job_all": [
   "whats my job",
   "remind me what i do",
   "wait what am i supposed to be doing",
@@ -99,9 +99,18 @@
   "all my jobs quickly",
   "quick quick round starting my job",
   "quick summary of my stuff pls",
-  "give me short version of everything im on in 10 secs"
-],
-"job_attack": [
+  "give me short version of everything im on in 10 secs",
+  "what do i do",
+  "what do i do boo",
+  "so what do i do",
+  "what do i do again",
+  "what do i do here",
+  "ok what do i do",
+  "what do i do in this match",
+  "what am i doing",
+  "what do i have to do"
+ ],
+ "job_attack": [
   "whats my job on atk",
   "attack side what do i do",
   "when we attack wat am i doing",
@@ -212,8 +221,8 @@
   "where do i run",
   "do i stay back on attack or go with everyone",
   "what do i even do on attack as cypher"
-],
-"job_defence": [
+ ],
+ "job_defence": [
   "whats my job on def",
   "defense what do i do",
   "def side role?",
@@ -310,8 +319,8 @@
   "boo do i anchor or rotate on defence",
   "Boo I forgot everything, give me the one thing I need to remember on defence.",
   "my job on def pls"
-],
-"my_site": [
+ ],
+ "my_site": [
   "which site am i on",
   "where do i hold",
   "what site do i play def",
@@ -403,8 +412,8 @@
   "coach said i hold C, that still right?",
   "which angle do i hold round start",
   "which site do i hold against these guys"
-],
-"am_i_first": [
+ ],
+ "am_i_first": [
   "do i go in first",
   "am i entry",
   "am i entrying",
@@ -492,8 +501,8 @@
   "do i entry or what",
   "am i going in first or marceline",
   "do i wait for prowler or just swing"
-],
-"who_trades_me": [
+ ],
+ "who_trades_me": [
   "who trades me",
   "whos behind me",
   "if i die who gets the trade",
@@ -585,8 +594,8 @@
   "whos trading me",
   "who trades me on B",
   "who trades me if i go in and die"
-],
-"who_do_i_trade": [
+ ],
+ "who_do_i_trade": [
   "who do i trade",
   "who am i trading",
   "who do i follow",
@@ -679,8 +688,8 @@
   "who do i trade w again",
   "if leelee dies first who's supposed to trade her",
   "marcy runs off without me every time, am i even supposed to follow her"
-],
-"alone": [
+ ],
+ "alone": [
   "am i alone",
   "who is on site with me",
   "am i solo on c",
@@ -770,8 +779,8 @@
   "yunie with me on site or nah",
   "who am i playing next to on defence",
   "whos on B with me"
-],
-"my_smoke": [
+ ],
+ "my_smoke": [
   "where do i smoke",
   "when do i smoke",
   "smokes?",
@@ -855,8 +864,8 @@
   "which angle should i smoke for the op",
   "where do i put my wall on c",
   "where should my smokes go when we hit"
-],
-"my_ability": [
+ ],
+ "my_ability": [
   "where do i flash",
   "when do i use my prowler",
   "where does my haunt go",
@@ -973,8 +982,8 @@
   "where do i put a trap for flank",
   "where should my cam go",
   "cage now or save it for the plant"
-],
-"read_me": [
+ ],
+ "read_me": [
   "what can they read about me",
   "am i predictable",
   "do i have habits",
@@ -1067,8 +1076,8 @@
   "should i move my setup this round",
   "what habit of mine are they gonna punish",
   "what do they read about me"
-],
-"who_first": [
+ ],
+ "who_first": [
   "who goes in first",
   "whos entry",
   "who entries for us",
@@ -1151,8 +1160,8 @@
   "whos going in first on the c hit",
   "if yunie goes down first who takes entry",
   "marceline is down who entries with me"
-],
-"mate_job": [
+ ],
+ "mate_job": [
   "what does gia do",
   "whats sarie job",
   "what is yunie doing on atk",
@@ -1240,9 +1249,13 @@
   "give me everyone's attack job, one line each",
   "whats leelee thinking rn",
   "who lurks",
-  "whats leelee doing while i go in"
-],
-"who_holds_site": [
+  "whats leelee doing while i go in",
+  "whats leelee doing while im doing my thing",
+  "what does gia do while i hold my site",
+  "what is sarie doing when i go in",
+  "where is marceline while im on my site"
+ ],
+ "who_holds_site": [
   "who holds a",
   "whos on c",
   "who plays b def",
@@ -1326,8 +1339,8 @@
   "whos holding B",
   "who has C",
   "which of us is on a def"
-],
-"everyone": [
+ ],
+ "everyone": [
   "where does everyone stand on def",
   "def setup?",
   "whats our setup",
@@ -1419,8 +1432,8 @@
   "pair us up, who is with who",
   "we stacking anything this round or na",
   "where is everyone holding on d"
-],
-"who_leads": [
+ ],
+ "who_leads": [
   "who leads",
   "whos calling",
   "whos igl",
@@ -1501,8 +1514,8 @@
   "who's in command when we attack",
   "I don't know who to listen to, who's the caller",
   "who leads on defence, who calls the rotate"
-],
-"read_us": [
+ ],
+ "read_us": [
   "are we predictable",
   "is our team easy to read",
   "what can they read about us",
@@ -1589,8 +1602,8 @@
   "their omen and our omen do the same thing or how?",
   "how are we readable on attack",
   "where do we always go, give me the thing they know"
-],
-"plan_short": [
+ ],
+ "plan_short": [
   "whats the plan",
   "plan?",
   "tldr the plan",
@@ -1681,9 +1694,17 @@
   "too long, just the calls",
   "pistol whats the plan",
   "give me the calls again",
-  "What are the three calls, quickly?"
-],
-"call_n": [
+  "What are the three calls, quickly?",
+  "whats our win con",
+  "what is our win condition",
+  "whats the win con if we are down 3-9",
+  "we are losing 3-9 what now",
+  "were down 4 11 whats the plan",
+  "how do we win this from 2-10",
+  "what is our way to win",
+  "we are behind 5-10 what do we change"
+ ],
+ "call_n": [
   "whats call 1",
   "first call?",
   "call two pls",
@@ -1779,8 +1800,8 @@
   "the coach gave 5 calls whats the fifth",
   "whats our first call again",
   "ok so call 2 whats that mean in normal words"
-],
-"our_site": [
+ ],
+ "our_site": [
   "which site do we go",
   "where are we hitting",
   "what site first",
@@ -1867,8 +1888,8 @@
   "what makes us switch",
   "when do we change to the other site",
   "what does switch mean in our plan"
-],
-"can_we_go": [
+ ],
+ "can_we_go": [
   "can we go b instead",
   "should we hit a",
   "what if we go c",
@@ -1956,8 +1977,8 @@
   "should we stack b with all five",
   "boo b is open right lets just run it",
   "how do we fake a and go c"
-],
-"site_full": [
+ ],
+ "site_full": [
   "a is stacked",
   "what if theres 4 on site",
   "site is full what now",
@@ -2044,8 +2065,8 @@
   "too many there now",
   "they're stacking a, we still going?",
   "3 of them showed b where do we go instead"
-],
-"call_failed": [
+ ],
+ "call_failed": [
   "that didnt work what now",
   "plan b?",
   "first call failed",
@@ -2136,8 +2157,8 @@
   "their setup changed, plan is cooked, now what",
   "we got stuffed on c twice now what else",
   "what if call one doesnt work"
-],
-"not_come": [
+ ],
+ "not_come": [
   "what if they dont rush",
   "what if they dont go c",
   "and if they never show up a",
@@ -2223,8 +2244,8 @@
   "they changed their setup what now",
   "it was not there",
   "what if melya does something else"
-],
-"against_ability": [
+ ],
+ "against_ability": [
   "how do we play vs viper wall",
   "what do we do about the kj turret",
   "how to deal w sova drone",
@@ -2317,8 +2338,8 @@
   "can my smoke block the sova dart line or is that pointless",
   "sova darted us early do we still go or swap",
   "what do i use to clear kj swarm spots"
-],
-"they_plant": [
+ ],
+ "they_plant": [
   "where do they plant",
   "which site do they like",
   "what site do they go most",
@@ -2427,8 +2448,8 @@
   "yo where do they hit first on Haven",
   "how often do they plant B",
   "where do they go most when they attack"
-],
-"they_speed": [
+ ],
+ "they_speed": [
   "how fast do they hit",
   "do they rush",
   "are they slow",
@@ -2528,8 +2549,8 @@
   "do they plant fast on A",
   "do they rush A",
   "how fast do they execute"
-],
-"they_op": [
+ ],
+ "they_op": [
   "who has the op",
   "do they op",
   "who ops for them",
@@ -2633,8 +2654,8 @@
   "wheres the op usualy at",
   "who's their opper",
   "who should i not peek"
-],
-"against_op": [
+ ],
+ "against_op": [
   "how do we beat the op",
   "what do i do vs op",
   "op on a long how do we get past",
@@ -2723,8 +2744,8 @@
   "if theres an op on c long do i still go",
   "how do we deal with jett op mid",
   "they got an op watching C long how do i get in"
-],
-"their_team": [
+ ],
+ "their_team": [
   "who are we playing",
   "whats their comp",
   "who plays viper",
@@ -2809,9 +2830,12 @@
   "who plays killjoy for them",
   "who is the fifth player",
   "what is their line up",
-  "whos their fifth and what does he play"
-],
-"their_type": [
+  "whos their fifth and what does he play",
+  "what comp are they running",
+  "what comp do they play",
+  "what is their comp"
+ ],
+ "their_type": [
   "who is their sentinel",
   "whos their duelist",
   "who smokes for them",
@@ -2896,8 +2920,8 @@
   "which one is their duelist",
   "do they have two controllers",
   "who is their sentinel its cypher too right"
-],
-"foe_does": [
+ ],
+ "foe_does": [
   "what does melya do",
   "where does evv play",
   "tell me about edith",
@@ -2993,9 +3017,12 @@
   "what does evv do first 20 seconds",
   "tell me something about melya i can actually use",
   "is edith gonna rush me",
-  "what does evv do with sova"
-],
-"foe_ability": [
+  "what does evv do with sova",
+  "whos their best player",
+  "who is their star player",
+  "who do we watch the most"
+ ],
+ "foe_ability": [
   "where does melya wall",
   "where is the kj turret",
   "where do they put the alarmbot",
@@ -3116,8 +3143,8 @@
   "where's the killjoy set up when we attack",
   "does melya wall every round",
   "is edith flashing or walling mid"
-],
-"at_site": [
+ ],
+ "at_site": [
   "whats on a",
   "what is waiting at c",
   "whats in garage",
@@ -3213,8 +3240,8 @@
   "kj stuff seen b while attacking, is that where the setup is",
   "hows their util on c long",
   "where do they set up on defence here"
-],
-"mid": [
+ ],
+ "mid": [
   "what happens mid",
   "who has mid",
   "do they fight for mid",
@@ -3300,8 +3327,8 @@
   "mid is weird they keep peeking, who takes it with me",
   "who takes mid",
   "did coach say anything about mid"
-],
-"watch_for": [
+ ],
+ "watch_for": [
   "what do i watch out for",
   "biggest threat",
   "whats their main habit",
@@ -3395,8 +3422,8 @@
   "jazzyk1ns or theia, who should i worry about more",
   "who's their best player rn",
   "do they play different from flyquest"
-],
-"their_money": [
+ ],
+ "their_money": [
   "what do they buy",
   "do they force a lot",
   "do they save",
@@ -3491,8 +3518,8 @@
   "they got like no money, will they play for picks or go all in",
   "are they good on eco",
   "they just lost pistol what are they gonna do"
-],
-"their_pistol": [
+ ],
+ "their_pistol": [
   "what do they do on pistol",
   "pistol round what site",
   "do they rush pistol",
@@ -3584,8 +3611,8 @@
   "wats the pistol habbit for them",
   "do they rush after they win pistol or slow it down",
   "which side of haven do they like on pistol"
-],
-"weak_site": [
+ ],
+ "weak_site": [
   "which site is weakest",
   "whats their worst site",
   "where are they weak",
@@ -3678,8 +3705,8 @@
   "whats the easiest site for me to entry",
   "which site do they stack",
   "whats their weak site"
-],
-"fake_lurk": [
+ ],
+ "fake_lurk": [
   "do they fake",
   "do they lurk",
   "who lurks",
@@ -3770,8 +3797,8 @@
   "are they gonna flank us on attack who watches it",
   "whos watching our flank when we hit c",
   "do they fake then go C"
-],
-"they_rush": [
+ ],
+ "they_rush": [
   "theyre rushing a what do i do",
   "they rush b",
   "5 coming c help",
@@ -3857,8 +3884,8 @@
   "c is getting rushed and im not there what do i smoke or tp",
   "if im alone and all five come at me what then",
   "four A main what do i do"
-],
-"rotate": [
+ ],
+ "rotate": [
   "do i rotate",
   "when do i rotate",
   "should i leave my site",
@@ -3956,8 +3983,8 @@
   "sova drone on c do we rotate or is it bait",
   "im bored holding site can i push",
   "my trip got broken do i rotate or stay"
-],
-"they_planted": [
+ ],
+ "they_planted": [
   "they planted",
   "they planted a what now",
   "spike down c do we retake",
@@ -4067,8 +4094,8 @@
   "they plant and then just run away yeah?",
   "spike down B now what",
   "whats my job on retake"
-],
-"we_planted": [
+ ],
+ "we_planted": [
   "we planted",
   "spike is down where do i stand",
   "we planted a now what",
@@ -4157,8 +4184,8 @@
   "planted, do i stay on site or go main",
   "post plant c where do i play",
   "spike down b, do i stay or push out"
-],
-"how_they_retake": [
+ ],
+ "how_they_retake": [
   "do they retake",
   "how do they retake",
   "are they fast on retakes",
@@ -4251,8 +4278,8 @@
   "we planted a, where do they come from",
   "how fast can they get to c after we show a",
   "what util do they use to retake a"
-],
-"numbers": [
+ ],
+ "numbers": [
   "4v5 what do we do",
   "were up one now what",
   "5v4",
@@ -4349,8 +4376,8 @@
   "is it worth retaking 3v4 or save",
   "got first pick do i keep pushing",
   "3v2 post plant just sit right"
-],
-"mate_dead": [
+ ],
+ "mate_dead": [
   "gia died what now",
   "sarie is dead do i take her site",
   "if yunie dies who entries",
@@ -4438,8 +4465,8 @@
   "leelee is out who covers a",
   "sarie died who watches our back",
   "we lost one on C"
-],
-"late_round": [
+ ],
+ "late_round": [
   "30 sec left what do we do",
   "no time",
   "clock is low",
@@ -4527,8 +4554,8 @@
   "it is late and nobody came",
   "nothing happening at 40 seconds left what now on d",
   "no plant yet 25 seconds whats the emergency thing"
-],
-"our_money": [
+ ],
+ "our_money": [
   "were on eco what do we do",
   "do we force",
   "should we save",
@@ -4619,8 +4646,8 @@
   "we're eco what do we do",
   "bonus round how do we play it",
   "should i buy op this round"
-],
-"lost_pistol": [
+ ],
+ "lost_pistol": [
   "we lost pistol",
   "won pistol what now",
   "lost pistol do we force",
@@ -4707,8 +4734,8 @@
   "we won pistol what now",
   "if pistol goes bad what is round two",
   "we lost pistol, force or save"
-],
-"evidence": [
+ ],
+ "evidence": [
   "how do you know",
   "source?",
   "are u sure",
@@ -4801,8 +4828,8 @@
   "i hear them in mid often, it is true in the past rounds also?",
   "how many rounds is this based on tho",
   "is this from the last patch or old stuff"
-],
-"live_now": [
+ ],
+ "live_now": [
   "where are they rn",
   "wheres melya right now",
   "do they have ult",
@@ -4899,8 +4926,8 @@
   "is theia low on ults rn",
   "are they stacking A right now",
   "is the spike at B now"
-],
-"predict": [
+ ],
+ "predict": [
   "will we win",
   "are we gonna win",
   "what will they do next round",
@@ -4986,8 +5013,8 @@
   "do you think we win",
   "what are they gonna do next round",
   "Are we going to win this?"
-],
-"coach_said": [
+ ],
+ "coach_said": [
   "what did coach say",
   "coach notes?",
   "whats the next map",
@@ -5076,8 +5103,8 @@
   "what did their coach tell them",
   "what agents will they pick next map",
   "what did coach just say in the timeout"
-],
-"feelings": [
+ ],
+ "feelings": [
   "im tilted",
   "im so nervous",
   "i keep dying",
@@ -5169,8 +5196,8 @@
   "i messed up that last round what did i do wrong",
   "i keep dying first lol what do i do",
   "i died first again what do i change"
-],
-"settings": [
+ ],
+ "settings": [
   "what sens should i use",
   "best crosshair",
   "my aim is off",
@@ -5263,8 +5290,8 @@
   "boo show me a fade lineup for c default",
   "whats my ping rn",
   "give me a drill for the last 10 minutes"
-],
-"hello": [
+ ],
+ "hello": [
   "hi",
   "hey boo",
   "yo",
@@ -5347,8 +5374,8 @@
   "thx boo ur the goat",
   "yo boo you good?",
   "thx boo ur the best"
-],
-"off_topic": [
+ ],
+ "off_topic": [
   "whats the weather",
   "tell me a joke",
   "what should i eat",
@@ -5454,8 +5481,8 @@
   "are they scared of us lol",
   "yo is the food here good",
   "do you like cypher or killjoy better haha"
-],
-"worked": [
+ ],
+ "worked": [
   "it worked",
   "that worked",
   "worked",
@@ -5534,8 +5561,8 @@
   "put it down as worked",
   "I stayed alive and slowed them, like I was supposed to",
   "it went great"
-],
-"failed": [
+ ],
+ "failed": [
   "didnt work",
   "it failed",
   "nope",
@@ -5615,8 +5642,8 @@
   "my trips got broken and they walked in, failed",
   "call one didn't work for us that time",
   "negative, we lost it"
-],
-"undo": [
+ ],
+ "undo": [
   "undo",
   "take that back",
   "oops wrong button",
@@ -5694,8 +5721,8 @@
   "pull back the last score",
   "it saved the wrong thing, can you undo",
   "hold on, ignore the last report and take it out"
-],
-"score": [
+ ],
+ "score": [
   "how many tries done",
   "whats my score",
   "how am i doing",
@@ -5775,8 +5802,8 @@
   "so four out of six, is that my score",
   "what was my best run in practice",
   "how do I compare to the last session"
-],
-"next": [
+ ],
+ "next": [
   "next",
   "ready",
   "im ready",
@@ -5851,5 +5878,96 @@
   "I had my water, let's start",
   "fire up the next one Boo",
   "let's go for number five"
-]
+ ],
+ "my_practice": [
+  "what do i practise",
+  "what should i practise today",
+  "give me one thing to practise before the match",
+  "one thing i should work on",
+  "what do i need to work on",
+  "what should i work on before tomorrow",
+  "what do i train",
+  "what should i train tonight",
+  "anything i should practise",
+  "whats the one thing to practise",
+  "what drill do i do",
+  "give me a drill",
+  "any drill for me",
+  "what do i do in the custom game",
+  "what do i run in custom",
+  "what should i focus on in practice",
+  "what do i focus on today",
+  "where do i need to get better for this map",
+  "how do i get ready for this match",
+  "how should i prepare for them",
+  "what do i do to prepare",
+  "i have 15 minutes what do i practise",
+  "got 10 min before scrims what should i do",
+  "quick thing to practise pls",
+  "what should i repeat before scrims",
+  "what do i warm up for this match",
+  "homework for me?",
+  "whats my homework",
+  "what can i improve for this game",
+  "what should i improve",
+  "what part of my game do i change before the match",
+  "what do i need to rehearse",
+  "what should we rehearse",
+  "what do i go over tonight",
+  "what do i study tonight",
+  "tell me what to practise",
+  "what should i be practising",
+  "practise what",
+  "what to practise",
+  "my practice for today",
+  "what is my practice task",
+  "what should i do in practice",
+  "which thing do i practise first",
+  "help me prepare",
+  "how do i prep for flyquest",
+  "need something to work on",
+  "what do you want me to practise boo",
+  "what can i do alone to get ready",
+  "what do i try in the server",
+  "is there something i should rehearse",
+  "before the match what should i practise",
+  "whats most important for me to practise",
+  "which of my habits do i work on",
+  "what do i fix before we play",
+  "what should i fix",
+  "what do i practise with you",
+  "what are we practising"
+ ],
+ "my_agent": [
+  "what agent am i on",
+  "which agent do i play",
+  "what am i playing",
+  "who am i playing on haven",
+  "what agent do i pick",
+  "which character do i take",
+  "what do i lock",
+  "what should i lock in",
+  "who do i lock",
+  "am i on phoenix",
+  "do i play neon here",
+  "am i playing cypher this map",
+  "whats my agent",
+  "my agent?",
+  "what agent for me",
+  "which agent am i",
+  "remind me my agent",
+  "what do i pick here",
+  "what agent did the coach give me",
+  "am i duelist here",
+  "what role am i",
+  "am i smokes this map",
+  "do i play sentinel",
+  "who do i play here",
+  "agent for this map?",
+  "what am i locking",
+  "which one do i play fade or sova",
+  "do i swap agent here",
+  "do i keep my agent on this map",
+  "am i still on omen"
+ ]
 }
