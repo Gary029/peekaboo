@@ -60,7 +60,7 @@ test('Boo answers who trades, who smokes, and what they do on attack', () => {
     };
   assert.match(by('marceline', 'who trades me?'), /[^ ]+ trades you\.$/);
   assert.equal(by('gia', 'who trades me on defence'), 'You are alone at B Site, so stay alive and call for help.');
-  assert.match(by('gia', 'where do I smoke?'), /^On attack, smoke A Site with Dark cover\. On defence, .* you often stand at .* They can read that/);
+  assert.match(by('gia', 'where do I smoke?'), /^On attack, smoke [ABC] Site with Dark cover\. On defence, .* you often stand at .* They can read that/);
   assert.equal(by('leelee', 'where do I smoke'), 'gia can smoke.');
   assert.match(by('gia', 'what if it doesn\'t come'), /^Say "no /);
   assert.match(by('gia', 'who has the operator'), /holds the Operator|Nobody stands out/);
@@ -101,7 +101,7 @@ test('questions about them, us and me are kept apart', () => {
   assert.match(by('marceline', 'do they have an op'), /^Yes\. edith/);
   for (const s of ['what if we lose pistol', 'should we save after pistol']) assert.match(by('sarie', s), /^After a lost pistol/, s);
   assert.match(by('gia', 'do i flash for yunie'), /Paranoia just before yunie goes in/);
-  assert.match(by('gia', 'What do we do against their Viper wall?'), /^Call \d\. We expect melya: Toxic screen/);
+  assert.match(by('gia', 'What do we do against their Viper wall?'), /^Call \d\. .*melya: Toxic screen/);
   // Nobody chosen: Boo asks, and does not say that nobody trades you.
   for (const s of ['who trades me?', 'do i go first']) assert.match(by('nobody', s), /^Which player are you\?/, s);
   assert.match(by('nobody', 'who holds C'), /yunie and sarie/);
@@ -116,12 +116,12 @@ test('Boo answers the short questions a player really asks', () => {
   assert.match(of('whos leading'), /leads call 1\./);
   assert.match(of('who leads call two'), /^[^ ]+ leads call 2\.$/);
   assert.match(of('what\'s the plan'), /^Call 1 is /);
-  assert.match(of('where do they plant'), /^They planted most at [ABC]: \d+ of \d+ rounds\.$/);
-  for (const s of ['they planted C', 'they planted C, what now?', 'what do they do after the plant']) assert.match(of(s), /^Meet first, then go in together\. /, s);
+  assert.match(of('where do they plant'), /^They planted at [ABC] Site \d+ times, .* in \d+ rounds with a plant\.$/);
+  for (const s of ['they planted C', 'they planted C, what now?', 'what do they do after the plant']) assert.match(of(s), /^Meet first, then go in together/, s);
   assert.match(of('what does the viper do'), /Toxic screen/);
   assert.match(of('where does the alarmbot go'), /Alarmbot/);
   assert.equal(of('repeat'), 'job');
-  for (const s of ['should I peek', 'what about the pistol']) assert.match(of(s), /Ask your coach/, s);
+  for (const s of ['should I peek', 'what about the pistol']) assert.match(of(s), /[Aa]sk your coach/, s);
 });
 test('the coach\'s own words are used', () => {
   const j = o.jobs[0];
@@ -129,7 +129,7 @@ test('the coach\'s own words are used', () => {
   assert.equal(jobText(o, 'nobody'), '');
 });
 test('Boo does not answer itself', () => {
-  assert.ok(isEcho('if we see melya toxic screen', callText(o, 0)));
+  assert.ok(isEcho('watch for melya toxic screen', callText(o, 0)));
   assert.ok(!isEcho('call one', callText(o, 0)), 'a short question is never thrown away');
   assert.ok(!isEcho('what is at b site now', 'Good. 1 of 10 done.'));
 });

@@ -224,15 +224,20 @@ function Game({
   const played = (m: string) => data.rounds[`${match.team}|${m}|attack`]?.[0] || data.rounds[`${match.team}|${m}|defend`]?.[0];
   const teams = Object.entries(data.teams).filter(([id]) => id !== CLOUD9_GC).sort((a, b) => a[1].localeCompare(b[1])),
     maps = Object.entries(data.maps).filter(([m]) => !m.includes('-before-'));
+  // Opponents with something clear on this map come first, so a first look does not start with an empty page.
+  const clear = useMemo(() => new Set(teams.flatMap(([id]) => maps.filter(([m]) => findHabits(data, id, m).length
+    + (usual[`${id}|${m}`]?.people.length ?? 0)).map(([m]) => `${id}|${m}`))), [data, usual]);
+  const strong = teams.filter(([id]) => clear.has(`${id}|${match.map}`)), weak = teams.filter(([id]) => !clear.has(`${id}|${match.map}`)),
+    names = (l: typeof teams) => l.map(([id, n]) => <option key={id} value={id}>{n}</option>);
   return <>
     <div className="versus" role="group" aria-label="Match-up">
       <b>Cloud9 GC</b><i>vs</i>
       <label><span>Opponent</span><select value={match.team}
-        onChange={(e) => choose({ ...match, team: e.target.value })}>{teams.map(([id, n]) => <option key={id}
-        value={id}>{n}</option>)}</select></label>
+        onChange={(e) => choose({ ...match, team: e.target.value })}>{strong.length > 0 && <optgroup label={`Clear habits on ${data.maps[match.map].name}`}>{names(strong)}</optgroup>}
+        {weak.length > 0 && <optgroup label="No clear habit here yet">{names(weak)}</optgroup>}</select></label>
       <label><span>Map</span><select value={match.map}
         onChange={(e) => choose({ ...match, map: e.target.value })}>{maps.map(([m, v]) => <option key={m}
-        value={m}>{v.name}{played(m) ? '' : ' (no rounds yet)'}</option>)}</select></label>
+        value={m}>{v.name}{!played(m) ? ' (no rounds yet)' : clear.has(`${match.team}|${m}`) ? '' : ' (no clear habit)'}</option>)}</select></label>
     </div>
     {OUT.has(match.map) && <p className="small pool">{data.maps[match.map].name} was not in the competitive map pool in
       December 2026. Its habits are still useful if it comes back.</p>}
@@ -301,6 +306,7 @@ function Game({
         usual={usual}
         orders={orders}
         standing={standing}
+        live={live}
         me={me}
         onMe={setMe}
         onShow={show}
@@ -442,7 +448,6 @@ function App() {
     get('live-check').then(setLiveCheck, () => {});
     get('pistol').then(setPistol, () => {});
     get('pistol-check').then(setPistolCheck, () => {});
-    get('spike').then(setSpike, () => {});
     get('styles').then(setStyles, () => {});
     get('players').then(setStanding, () => {});
     get('styles-check').then(setStylesCheck, () => {});
@@ -453,7 +458,9 @@ function App() {
       get('spending'),
       get('surprises'),
       get('live'),
-      get('look-back').catch(() => null)
+      get('look-back').catch(() => null),
+      // The match plan needs it for its first version, so it is loaded before the page opens.
+      get('spike').then(setSpike, () => {})
     ]).then(([data, watch, usual, spending, surprises, live, lookBack]) => setResults({
       data,
       watch,

@@ -109,7 +109,7 @@ with sync_playwright() as p:
     # Who stands out, for the coach.
     page.locator('nav').get_by_role('button', name='Know it').click()
     who = page.locator('.standouts')
-    assert who.locator('.picks li').count() == 4 and 'close to chance' in who.text_content()
+    nobody = who.locator('p', has_text='Nobody clearly:'); assert who.locator('.picks li').count() + (nobody.inner_text().count(',') + 1 if nobody.count() else 0) == 4 and 'close to chance' in who.text_content()
     who.get_by_text('All five players, and how sure this is').click()
     assert who.locator('tbody tr').count() == 5
     page.get_by_role('button', name='What we give away').click()

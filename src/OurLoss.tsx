@@ -2,14 +2,20 @@
 import type { Meeting } from '../pipeline/live.ts';
 import { nice } from './cards.ts';
 import { few } from './last-match.ts';
-import type { LookBackEntry } from './look-back-logic.ts';
+import type { LookBackEntry, LookBackFile } from './look-back-logic.ts';
 
 /** Only a match we lost, when the look-back is about that same match and something did come back. */
 export const ourLoss = (e: LookBackEntry | undefined, meetings: Meeting[] | undefined, map: string): Meeting | null => (e?.habits.some((h) => h.word === 'Came back')
   ? meetings?.find((m) => m.map === map && m.date === e.date && m.us < m.them) ?? null : null);
 
-export function OurLoss({ entry, game, name, mapName, onPlan }: {
-  entry: LookBackEntry; game: Meeting; name: string; mapName: string; onPlan: () => void
+/** Every opponent's latest match, so one good example does not stand alone. */
+export function allMatches(f: LookBackFile): string {
+  const w = Object.values(f.entries).flatMap((e) => e.habits.map((h) => h.word)), n = (x: string) => w.filter((y) => y === x).length;
+  return `Over all opponents and maps we checked: ${n('Came back')} habits came back, ${n('Did not')} did not, and ${n('Not tested')} could not be tested.`;
+}
+
+export function OurLoss({ file, entry, game, name, mapName, onPlan }: {
+  file: LookBackFile; entry: LookBackEntry; game: Meeting; name: string; mapName: string; onPlan: () => void
 }) {
   const came = entry.habits.filter((h) => h.word === 'Came back'), not = entry.habits.filter((h) => h.word !== 'Came back'),
     date = new Date(`${game.date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -23,6 +29,6 @@ export function OurLoss({ entry, game, name, mapName, onPlan }: {
       <span className="then">Against us: {few(h.after!.uses)} of {h.after!.rounds}</span></li>)}</ul>
     {not.length > 0 && <p className="small">Did not come back: {not.map((h) => `${h.player}'s ${nice(h.ability)}`).join(', ')}.</p>}
     <div className="actions"><button type="button" className="main" onClick={onPlan}>See our answer for next time</button></div>
-    <p className="small">Knowing a habit does not win a match. It gives the team something to prepare.</p>
+    <p className="small">{allMatches(file)} Knowing a habit does not win a match. It gives the team something to prepare.</p>
   </section>;
 }

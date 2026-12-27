@@ -26,7 +26,7 @@ The three scouts turn a habit into work:
 | --- | --- | --- |
 | **Pe** | Know it | Finds the habit and compares it with other teams |
 | **Eka** | Practise it | Makes it Call 1 of the match plan: "if we see this, we do that", with a job for each player |
-| **Boo** | Spot it | Listens in training, or while you watch their other matches ("three at A, 30 seconds in"), and says what usually came next. Also lists the rounds where a player broke the pattern |
+| **Boo** | Spot it | Listens in training, or while you watch their other matches ("four at A"), and says what usually came next. Also lists the rounds where a player broke the pattern |
 
 | | |
 | --- | --- |
@@ -34,6 +34,8 @@ The three scouts turn a habit into work:
 | ![The 3D map with one ability](docs/one-page/screens/map.jpg) | ![One player's own page](docs/one-page/screens/me.jpg) |
 
 The pictures are from our own copy. Two things need private files and look a little different in yours: Boo's odds come from its model (yours uses counts), and the map lists the rounds behind each number.
+
+**Not every opponent has a habit:** only 13 of the 36 opponent and map pairs show something clear. The list puts those first. For the others the app says that nothing is clear, and the match plan falls back on what works for all teams.
 
 There is more: a practice round with bots, playstyles, pistol rounds, retakes, and loading your own scrim notes. See [all features](docs/FEATURES.md).
 
@@ -50,7 +52,7 @@ Open http://localhost:5173 and follow the lost match:
 
 1. **Know it:** read what was known the day before, then press **See our answer for next time**.
 2. **Practise it:** the match plan is already filled in, with a place and a job for each player. Change any word, or change who leads.
-3. **Talk to Boo:** type `three at A, 30 seconds in`. This copy has no trained model, so Boo answers from the counts.
+3. **Talk to Boo:** type `four at A`, then `three at A`. Boo names a site only when the past rounds are clear enough, and says when it is still open. This copy has no trained model, so Boo answers from the counts.
 
 Pearl was not in the map pool in December 2026. Haven was: the app opens on **FlyQuest Red** and **Haven**.
 

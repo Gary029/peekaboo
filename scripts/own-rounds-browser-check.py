@@ -37,7 +37,7 @@ with sync_playwright() as p:
     if page.locator('.tools:not([open])').count(): page.locator('.tools > summary').click()  # the menu "More tools"
     page.get_by_role('button', name='Play a practice round').click()
     versus = page.locator('.versus select')
-    versus.nth(0).select_option(label='Night Owls'); versus.nth(1).select_option(label='Haven')
+    versus.nth(0).select_option(label='Night Owls'); versus.nth(1).select_option('haven')
     page.wait_for_timeout(1500)
     assert 'Made Up' in page.locator('#bots').text_content()
     shown = lambda: (page.get_by_role('button', name='Know it').click(), page.locator('#pe').text_content())[1]

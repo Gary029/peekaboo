@@ -251,8 +251,8 @@ test('there is a call for each side when we know one, and a sure thing is planne
     if (known.some((x) => x.side === 'defend')) assert.ok(attack < calls.length, `${team} ${map} defence`);
   }
   const team = id('FlyQuest Red'), five = ourFive(d, live, 'haven'), calls = pickCalls(d, usual, live, team, 'haven', five);
-  assert.match(calls.find((c) => c.title.includes('Toxic screen from Garage'))!.detail, /Expect it in most rounds/);
-  assert.ok(calls.some((c) => c.title.includes('Toxic screen from A Garden (they attack)')));
+  assert.match(calls.find((c) => c.title.includes('Toxic screen from Garage'))!.detail, /Look first, then go to C Site\. Three or more there early\? Switch to A Site\./);
+  assert.ok(calls.some((c) => c.title.includes('(they attack)')));
 });
 test('every job says an action, and somebody trades each leader', () => {
   for (const [team, map] of pairs) {
@@ -290,7 +290,7 @@ test('a call on attack names a site, two calls name two sites, and everybody has
   for (const [team, map] of pairs) {
     const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five, {}, read('spike')), jobs = jobsFor(d, live, team, map, calls, five),
       sites = d.maps[map].places.filter((p) => p.kind === 'site').map((p) => p.name),
-      to = calls.filter((c) => /^\S+.* leads\. (?:Expect it in most rounds\. )?(?:When you see it, do not wait\. )?(?:Go to|Take) /.test(c.detail)).map((c) => siteIn(splitDo(c.detail)[0]));
+      to = calls.filter((c) => /^\S+.* leads\. (?:Look first, then go to|The switch\. Go to) /.test(c.detail)).map((c) => siteIn(splitDo(c.detail)[0]));
     for (const c of calls) assert.match(splitLead(five, splitDo(c.detail)[0])[1], OURS, 'the page knows its own first version');
     assert.ok(to.every((s) => s && sites.includes(s)));
     assert.equal(new Set(to).size, Math.min(to.length, sites.length), `${team} ${map}: ${to}`);

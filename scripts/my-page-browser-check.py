@@ -38,7 +38,7 @@ with sync_playwright() as p:
             assert fits(), (width, t, m)
 
     # The coach changes a job: the player reads the new words. The name is remembered, also by Boo's training.
-    versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option(label='Haven')
+    versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven')
     page.locator('.roster').get_by_role('button', name='Practise it').click()
     page.locator('.jobs textarea').nth(names.index('sarie')).fill('Watch the Garage door first.')
     page.get_by_role('button', name='My page', exact=True).click()

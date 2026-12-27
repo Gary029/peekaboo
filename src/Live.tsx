@@ -10,7 +10,7 @@ import { fresh, lettersFor, putAt, tell, type Now, type Told } from './live-logi
 import { Mascot } from './Mascot';
 import { ENOUGH_GOOD, script, TRIES } from './training.ts';
 import { Mic } from './Mic.tsx';
-import { hearPlayer, heardResult, isEcho, type Orders } from './player-side.ts';
+import { DID_YOU_MEAN, hearPlayer, heardResult, isEcho, type Orders } from './player-side.ts';
 import { HowAi } from './HowAi.tsx';
 import { PlayerSide } from './PlayerSide.tsx';
 import { STAND_FOR, type SiteModel } from './site-model.ts';
@@ -89,7 +89,8 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
   )), [heard, setHeard] = useState<{
     said: string;
     got: string[];
-    guess?: string
+    guess?: string;
+    near?: string[]
   } | null>(null), [text, setText] = useState(''), [sound, setSound] = useState(true);
   const [where, setWhere] = useState<'here' | 'pack' | 'away'>('away'), [ears, setEars] = useState<'' | 'mic' | 'tab'>(
     ''), [note, setNote] = useState(''), [ai, setAi] = useState(false), [thinking, setThinking] = useState(false);
@@ -136,6 +137,12 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
         setTold({ say: a.say, facts: [], clear: false });
         cheer();
         if (loud.current) aloud(a.say);
+        return;
+      }
+      if (!h.heard.length && !ai && a.kind === 'none' && a.near?.length) {
+        setHeard({ said: s, got: [], near: a.near });
+        setTold({ say: DID_YOU_MEAN, facts: [], clear: false });
+        if (loud.current && ears !== 'tab') aloud(DID_YOU_MEAN);
         return;
       }
     }
@@ -236,7 +243,11 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     </div>
     {heard && <p className="heard"><span>You: "{heard.said}"</span> {heard.got.length ? heard.got.map((h) =>
       <b key={h}>{h}</b>) : null}</p>}
-    {heard && !heard.got.length && !ai && !thinking && heard.said !== '' &&
+    {heard?.near && <div className="tokens" role="group" aria-label="Did you mean">{heard.near.map((q) => <button key={q}
+      type="button"
+      className="wide"
+      onClick={() => void said(q)}>{q}</button>)}</div>}
+    {heard && !heard.near && !heard.got.length && !ai && !thinking && heard.said !== '' &&
       <p className="small">{/^(New|Near|At |We |They |Spike|Switch)/.test(heard.said)
         ? ''
         : 'I did not understand that. Try "three at A", "two abilities near A", "five against four" or "spike down on B".'}</p>}
@@ -291,7 +302,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     }}><input aria-label="Tell Boo"
       value={text}
       maxLength={200}
-      placeholder={now.side === 'attack' ? 'Three at A, 30 seconds in' : 'What do they have at B?'}
+      placeholder={now.side === 'attack' ? 'Four at A, 30 seconds in' : 'What do they have at B?'}
       onChange={(e) => setText(e.target.value)} />
       <button className="go" disabled={!text.trim()}>Tell Boo</button>
     </form>

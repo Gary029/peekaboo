@@ -99,6 +99,7 @@ export function standouts(five: Named[]): Pick4[] {
   ];
 }
 
+const p100 = (v: number) => `${Math.round(100 * v)}%`;
 /** The same numbers for the player: one good thing first, then one thing to look at. No order of players. */
 export function forPlayer(r: PlayerRow): { good: string; next: string } | null {
   if (r.rounds < ROUNDS || !r.net) return null;
@@ -107,10 +108,12 @@ export function forPlayer(r: PlayerRow): { good: string; next: string } | null {
     ? `As the last one alive you won ${r.last.won} of ${r.last.tries} rounds. Others win about ${Math.round(r.last.usual)}.`
     : r.big.gap > 0.01
       ? `You have more big rounds than others on your agents: ${r.big.count} with three or more kills.`
+      : r.varied && r.varied.own - r.varied.others > 0.03 ? `You change the places of your abilities more than others: ${p100(r.varied.own)} against ${p100(r.varied.others)}. That makes you harder to read.`
       : 'Your fights are close to others on your agents. Your team can count on you.';
   const next = edge < -1 ? 'Look at three rounds where you died early. Was a teammate close enough to help?' : alone
   <= -1
     ? `Practise being the last one alive: you won ${r.last.won} of ${r.last.tries}, others about ${Math.round(r.last.usual)}. Start with time and the spike.`
+    : r.varied && r.varied.others - r.varied.own > 0.03 ? `You use abilities from the same places more than others: a different place in ${p100(r.varied.own)}, others ${p100(r.varied.others)}. Add one second place this week.`
     : 'Pick one round you lost as the last one alive, and say out loud what you knew then.';
   return { good, next };
 }

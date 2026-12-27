@@ -125,7 +125,7 @@ export function PeView({
         ? `What an opponent would learn about Cloud9 GC on ${g.name}.`
         : `What ${name}'s players repeat on ${g.name}, and other teams do less.`} The clearest come first in each
         group.</p>
-      {loss && entry && <OurLoss entry={entry} game={loss} name={name} mapName={g.name} onPlan={onPlan} />}
+      {loss && entry && <OurLoss file={lookBack!} entry={entry} game={loss} name={name} mapName={g.name} onPlan={onPlan} />}
       {say && <SoWhat {...say} />}
       {people.length + habits.length === 0 && <p className="none">No clear habit found for {name} on {g.name}. That can
         mean too few rounds, new players, or that they play like everyone else.</p>}

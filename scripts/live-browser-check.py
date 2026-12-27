@@ -18,17 +18,17 @@ with sync_playwright() as p:
     page.clock.install()
     page.goto('http://localhost:5180/#plan', wait_until='networkidle')
     versus, plan, live = page.locator('.versus select'), page.locator('#plan'), page.locator('#live')
-    versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option(label='Haven')
+    versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven')
 
     # The match plan: last time first, three calls, five jobs, and a job the coach changed stays changed.
     assert 'We lost on Haven' in plan.locator('.last').inner_text() and '9:13' in plan.locator('.score').inner_text().replace('\n', '')
     assert plan.locator('.card.stop').count() == 3 and plan.locator('.jobs li').count() == 5 and fits()
     assert 'Against us: 11 of 12 rounds' in plan.inner_text()
-    versus.nth(1).select_option(label='Pearl'); assert 'Start with Pearl' in plan.inner_text() and 'Watch Pearl' in plan.locator('.hoursplan').inner_text(); plan.get_by_role('button', name='Open the match plan for Haven').click(); assert 'We lost on Haven' in plan.locator('.last').inner_text()
+    versus.nth(1).select_option('pearl'); assert 'Start with Pearl' in plan.inner_text() and 'Watch Pearl' in plan.locator('.hoursplan').inner_text(); plan.get_by_role('button', name='Open the match plan for Haven').click(); assert 'We lost on Haven' in plan.locator('.last').inner_text()
     if shots: plan.screenshot(path=f'{shots}/plan-{width}.png')
     job = plan.locator('.jobs textarea').first; first = job.input_value(); job.fill('Break the Alarmbot, then wait.')
     plan.get_by_role('button', name='Save plan').click(); plan.locator('.say').get_by_text('saved').wait_for()
-    page.reload(wait_until='networkidle'); versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option(label='Haven')
+    page.reload(wait_until='networkidle'); versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven')
     assert plan.locator('.jobs textarea').first.input_value() == first
     plan.locator('.saved button').first.click(); assert plan.locator('.jobs textarea').first.input_value() == 'Break the Alarmbot, then wait.'
     plan.get_by_role('button', name='Use the first version').click(); assert plan.locator('.jobs textarea').first.input_value() == first
@@ -38,7 +38,7 @@ with sync_playwright() as p:
     # Live: talk, and Boo answers aloud with the count.
     page.get_by_role('button', name='Talk to Boo').first.click()
     assert 'For watching only' in live.inner_text() and 'stays on this device' in live.inner_text()
-    versus.nth(1).select_option(label='Pearl'); live.locator('.actions').get_by_role('button', name='Talk to Boo').click()
+    versus.nth(1).select_option('pearl'); live.locator('.actions').get_by_role('button', name='Talk to Boo').click()
     assert page.evaluate('window.local') is True
     for s in ('they are attacking', 'two abilities near A thirty seconds in'): page.evaluate('s => hearing(s)', s)
     live.get_by_text('2 abilities near A').first.wait_for(); answer = live.locator('.bubble:visible').inner_text()
@@ -80,7 +80,7 @@ with sync_playwright() as p:
 
     # Our player: choose a name, hear the coach's words, ask, and give results. The script stays hidden from them.
     live.get_by_role('button', name='I play for us').click(); assert live.locator('.bubble:visible').count() == 0
-    who = live.get_by_label('Who are you?'); who.select_option(index=1); versus.nth(1).select_option(label='Haven'); page.wait_for_timeout(100)
+    who = live.get_by_label('Who are you?'); who.select_option(index=1); versus.nth(1).select_option('haven'); page.wait_for_timeout(100)
     page.locator('.roster').get_by_role('button', name='Practise it').click(); plan.locator('.jobs textarea').first.fill('Break the Alarmbot, then wait.'); page.get_by_role('button', name='Talk to Boo').first.click()
     bubble = live.locator('.bubble:visible'); live.get_by_role('button', name='Say my job').click(); assert 'Break the Alarmbot, then wait.' in bubble.inner_text() and 'Break the Alarmbot' in page.evaluate('spoken.at(-1)')
     live.locator('.mic:visible').get_by_role('button', name='Talk to Boo').click()

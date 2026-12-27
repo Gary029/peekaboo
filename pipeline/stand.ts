@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { standKey } from '../src/site-model.ts';
+import { AT, SEEN, TOGETHER, type SiteCount } from '../src/site-choice.ts';
 import { ASKED } from '../src/live-logic.ts';
 import { cellOf, turn } from './map-counts.ts';
 import { letterOf, lettersOf, liveRound, type Signs } from './live.ts';
@@ -35,7 +36,7 @@ export function nearSites(
   return n;
 }
 
-export function loadNear(input: PistolInput): Near {
+export function loadNear(input: PistolInput, side: 'attack' | 'defend' = 'attack'): Near {
   const dir = join(DERIVED_DIR, 'routes');
   if (!existsSync(dir)) throw new Error('Run npm run extract:routes first.');
   const want = new Set(input.current.filter((r) => r.map in input.maps).map(keyOf)),
@@ -44,11 +45,29 @@ export function loadNear(input: PistolInput): Near {
     JSON.parse(readFileSync(join(dir, f), 'utf8')) as Tracks[]) if (want.has(keyOf(r))) all.set(keyOf(r), r.tracks);
   return (r, t) => nearSites(
     all.get(keyOf(r)) ?? {},
-    [...(input.fives.get(`${r.game}|${r.attack.team}`)?.keys() ?? [])],
+    [...(input.fives.get(`${r.game}|${r[side].team}`)?.keys() ?? [])],
     r,
     input.maps[r.map],
     t
   );
+}
+
+/** How attackers did at each site when three or more went there, split by how many defenders were there before. */
+export function countSites(rounds: Round[], m: PistolMap, attackers: Near, defenders: Near): Record<string, SiteCount> {
+  const letters = lettersOf(m), out: Record<string, SiteCount> = {};
+  for (const r of rounds) {
+    const { end } = liveRound(r, m);
+    if (!r.winner || (end !== null && end <= AT)) continue;
+    const i = attackers(r, AT).findIndex((n) => n >= TOGETHER);
+    if (i < 0) continue;
+    const s = (out[`${letters[i]} Site`] ??= { all: [0, 0], few: [0, 0], many: [0, 0] }), there = defenders(r, SEEN)[i],
+      won = Number(r.winner === r.attack.team);
+    for (const c of [s.all, there <= 1 ? s.few : there >= 3 ? s.many : null]) if (c) {
+      c[0]++;
+      c[1] += won;
+    }
+  }
+  return out;
 }
 
 /** For each asked second: "A3" (their biggest group is three near A) → site → planted rounds. `-` counts rounds without a plant. */

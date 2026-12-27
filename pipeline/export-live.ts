@@ -6,14 +6,17 @@ import { mapData } from './bot-data.ts';
 import { countAlive, countLooks, countSigns, lettersOf, liveRound, meetings, movesOf, type LiveData } from './live.ts';
 import { loadPistol } from './pistol-data.ts';
 import { ownSpawn } from '../src/cards.ts';
-import { countStand, loadNear } from './stand.ts';
+import { countSites, countStand, loadNear } from './stand.ts';
 
 const input = loadPistol(), { maps, lineups, fives } = input,
   near = loadNear(input),
+  held = loadNear(input, 'defend'),
+  sites: NonNullable<LiveData['sites']> = {},
   stand: NonNullable<LiveData['stand']> = {},
   out: LiveData = {
     signs: {},
     stand,
+    sites,
     teams: {},
     alive: countAlive(input.current),
     meetings: {},
@@ -29,6 +32,7 @@ for (const [map, m] of Object.entries(maps)) {
     live = here.map((r) => liveRound(r, m));
   out.signs[map] = countLooks(live, letters);
   stand[map] = countStand(here, m, near);
+  sites[map] = countSites(here, m, near, held);
   for (const team of input.teams) {
     const mine = live.filter((r) => r.team === team && same(r.game, team));
     if (mine.length) out.teams[`${team}|${map}`] = countSigns(mine, letters);

@@ -127,17 +127,28 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
   const lost = { ours: Math.max(0, before.us - now.us), theirs: Math.max(0, before.them - now.them) };
   if (now.us !== before.us || now.them !== before.them || alive) heard.push(`${now.us} of us, ${now.them} of them`);
   t = t.replace(/\b[1-5] ?(?:v|vs|versus|on|against) ?[1-5]\b/, ' ').replace(/\s+/g, ' ');
-  const left = t.match(/\b(?:([01]):([0-5]\d)|(\d{1,3}) (?:seconds?|secs?))( left| to go| remaining)?/) ?? t.match(
+  const left = t.match(/\b(?:([01]):([0-5]\d)|(\d{1,3}) (?:seconds?|secs?))( left| to go| remaining)?(?: in(?= *$))?/) ?? t.match(
     /\b(1) minutes?(?: (\d{1,2}))?()( left)?/);
   if (left) {
     const v = left[1] ? 60 * +left[1] + Number(left[2] ?? 0) : +left[3], s = left[4] ? LENGTH - v : v;
     if (s >= 0 && s <= LENGTH) {
+      // Early in the round again: what we knew belongs to the last round.
+      if (s <= 30 && now.t !== null && now.t - s > 20) {
+        now = { ...fresh(now.side), ...(alive ? { us: now.us, them: now.them } : {}) };
+        heard.push('New round, because the clock went back');
+      }
       now.t = s;
       heard.push(`${s} seconds in`);
     }
-    t = t.replace(left[0], ' ');
+    t = t.replace(left[0], ' ').replace(/\s+/g, ' ');
   }
 
+  if (/\b(?:op|awp|operator)\b/.test(t) && !/\b(?:what|where|who|do|does|how|is there|if)\b/.test(t)) {
+    now.place = null;
+    now.site = null;
+    heard.push('An Operator alone is no sign of the site');
+    return { now, heard, ask: true };
+  }
   // The names of abilities, and abilities as verbs: "viper's toxic screen on A", "they smoked A".
   const abilities = [...new Set(d.abilities.map((a) => a[5].replaceAll('-', ' ').replaceAll("'s", '')))].sort((a, b) => b.length - a.length);
   t = t.replace(new RegExp(`\\b(?:${abilities.join('|')}|fade eye)\\b`, 'g'), 'cast')
@@ -326,6 +337,10 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     now.place = null;
     now.site = null;
   }
+  // Part of it was clear and part was not: say so, or the answer looks as if it used everything.
+  if (heard.length && !group && !letter && place === null && !things.length && /\b(?:[1-5]|all|every(?:one|body)) (?:of them |players? )?(?:are |at |on |near )*[a-z]+/.test(
+    t.replace(/\b(?:we|us|they|in|and|now|left|alive|of us|so)\b/g, ' ').replace(/\s+/g, ' ')) && !/\b(?:what|who|where|how|should|do)\b/.test(t)) heard.push(
+    'I did not hear the place: say for example "three at B"');
   if (!heard.length && /\b(?:nothing|quiet|slow|no info)\b/.test(t)) heard.push('Nothing new');
   const ask = /\b(what|where|which|who|how|next|likely|expect|should)\b/.test(t);
   return { now, heard, ask: ask || heard.length > 0, ...(guessed && group && now.stand[group] ? { guess: group } : {}) };

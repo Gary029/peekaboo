@@ -95,8 +95,8 @@ def smoke(b):
     broken = []
     for t in team.locator('option').all_inner_texts():
         team.select_option(label=t)
-        for m in map_.locator('option').all_inner_texts():
-            map_.select_option(label=m); g.wait_for_timeout(60)
+        for m in map_.locator('option').evaluate_all('l => l.map((o) => o.value)'):
+            map_.select_option(m); g.wait_for_timeout(60)
             text = g.locator('main').inner_text()
             if g.problems or 'undefined' in text or 'NaN' in text: broken.append((t, m, g.problems[:1])); g.problems.clear()
     check('every opponent on every map works', not broken, broken, g)

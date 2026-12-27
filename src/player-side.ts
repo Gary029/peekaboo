@@ -8,7 +8,8 @@ import { abilityKind } from './ability-kinds.ts';
 import { hear, mended } from './listen.ts';
 import { FEW, fresh, moveText, tell } from './live-logic.ts';
 import { siteIn } from './sites.ts';
-import { EXPECT, jobFor, SIDES, SMOKES, splitDo, weAttack, type Job } from './match-plan.ts';
+import { EXPECT, jobFor, PLAIN, SIDES, SMOKES, splitDo, weAttack, type Job } from './match-plan.ts';
+import { situation, slang } from './situation.ts';
 import { spoken } from './spoken.ts';
 
 /** What Eka's match plan says right now, with the coach's own words. */
@@ -24,7 +25,7 @@ export type Orders = {
   /** What saving and buying did for all teams after a lost pistol. */ lostPistol?: string;
   /** What they buy after a lost round, in one or two sentences. */ money?: string | null
 };
-export type Ask = { kind: 'good' | 'bad' | 'undo' | 'job' | 'score' | 'none' } | { kind: 'answer'; say: string };
+export type Ask = { kind: 'good' | 'bad' | 'undo' | 'job' | 'score' | 'none'; near?: string[] } | { kind: 'answer'; say: string };
 const NUM: Record<string, number> = { one: 1, two: 2, three: 3, to: 2, too: 2 };
 /** "Who's" is "who is", also when the microphone leaves out the mark. */
 const full = (s: string) => mended(s).replace(/\b(who|what|where|when|how)[’']?s\b/g, '$1 is').replace(/[’']re\b/g, ' are')
@@ -40,7 +41,10 @@ export const callText = (o: Orders, i: number) => {
   const c = o.calls[i];
   if (!c?.title.trim()) return `There is no call ${i + 1} in the match plan.`;
   const [we, no] = splitDo(c.detail);
-  return `Call ${i + 1}. ${we.includes(EXPECT) ? 'We expect' : 'If we see'} ${c.title}: ${we.replace(`${EXPECT}. `, '')}${no ? ` If it does not come, ${no}` : ''}`;
+  const out = no ? ` If it does not come, ${no}` : '';
+  if (c.habit.startsWith(PLAIN)) return `Call ${i + 1}. ${we}`;
+  if (weAttack(c.title) && /\b(?:look first|the switch)\b/i.test(we)) return `Call ${i + 1}. ${we} Watch for ${c.title.replace(' (they defend)', '')}.${out}`;
+  return `Call ${i + 1}. ${we.includes(EXPECT) ? 'We expect' : 'If we see'} ${c.title}: ${we.replace(`${EXPECT}. `, '')}${out}`;
 };
 /** The result of a try, for the copying side and for our players. */
 export const heardResult = (said: string): 'good' | 'bad' | null => {
@@ -65,10 +69,31 @@ const list = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and 
 /** The site in "they rush B" or "can we go C". On its own "a" is a small word, so it must follow a verb or end the question. */
 const letterIn = (t: string) => t.match(/\b(?:rush\w*|push\w*|attack\w*|hit\w*|go|goes|going|come|coming|stack\w*|on|at|to|take|towards?|execut\w*|in) (?:on |at |to |up |in )?(a|b|c)(?: site)?\b(?! (?:lot|few|bit|smoke|wall|flash|trap|cam))/)?.[1].toUpperCase() ?? null;
 
-export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, me = '',
-  spike: SpikeData | null = null): Ask {
-  const t = plain(said);
+export const DID_YOU_MEAN = 'I am not sure what you mean. Is it one of these?';
+/** Questions Boo can answer, to offer when a sentence is not clear. The first one is what the button says. */
+const KNOWN: [string, string][] = [
+  ['What is my job?', 'job role do task what my remind'], ['Who trades me?', 'trade trades cover help behind who me'], ['Who goes in first?', 'first entry in front who goes'],
+  ['Where do they plant?', 'where plant site they like attack go hit'], ['How fast are they?', 'fast slow speed time when they early late'], ['Who has the Operator?', 'operator op awp sniper gun long'],
+  ['What if it does not come?', 'if not come happen else then backup'], ['How do they retake?', 'retake after plant spike back hold'], ['What can they read about me?', 'read know habit same predictable about me'],
+  ['What is the plan?', 'plan calls game what team'], ['What do they do in the pistol?', 'pistol first round guns'], ['What is at A?', 'site at there trap setup place ability utility expect'],
+  ['Where do I smoke?', 'smoke wall smokes block close'], ['What if they stack A?', 'stack full many players site'], ['What do they buy after a loss?', 'buy money eco save weapons loss']];
+const SMALL = new Set(['what', 'where', 'who', 'when', 'do', 'they', 'is', 'my', 'me', 'at', 'in', 'if', 'not', 'the']);
+/** The two known questions that share the most words with a sentence, the rarer words first. */
+export function closest(said: string): string[] {
+  const w = [...new Set(slang(plain(said)).trim().split(' '))];
+  return KNOWN.map(([q, words]) => ({ q, n: words.split(' ').reduce((a, x) => a + (w.some((y) => y === x || (x.length > 3 && y.startsWith(x))) ? (SMALL.has(x) ? 0.3 : 1) : 0), 0) }))
+    .filter((x) => x.n >= 0.6).sort((a, b) => b.n - a.n).slice(0, 2).map((x) => x.q);
+}
+/** An answer, or two questions that come close when the sentence is not clear. */
+export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, me = '', spike: SpikeData | null = null): Ask {
+  const a = answerTo(d, live, o, said, me, spike), near = a.kind === 'none' ? closest(said) : [];
+  return near.length ? { kind: 'none', near } : a;
+}
+function answerTo(d: MapData, live: LiveData, o: Orders, said: string, me: string, spike: SpikeData | null): Ask {
+  const own_ = o.jobs.find((j) => j.player === me)?.name ?? '', t = slang(plain(said), own_).replace(/\bop\b/g, 'operator');
   if (!t.trim()) return { kind: 'none' };
+  // Only the result of a try, without a question about what to do next.
+  if (/^ (?:it |that |this )?(?:didnt|did not) (?:really )?work $/.test(plain(said))) return { kind: 'bad' };
   const leads = o.calls.flatMap((c, i) => {
     const l = o.jobs.find((j) => splitDo(c.detail)[0].startsWith(`${j.name} `));
     return c.title.trim() && l ? [{ i, name: l.name }] : [];
@@ -103,6 +128,20 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
   // A question about "me" needs to know who is asking.
   if (!mine && /\b(i|me|my)\b/.test(t) && !/\bmy job\b|\bi doing\b|\bi (?:am )?ready\b/.test(t) && /\b(who|what|where|when|how|which|do|am|should|can)\b/.test(t)
     && !/\bi (see|hear|meet|face|spot|expect)\b|\bi do $|\b(watch|look) out\b|\bi (watch for|expect)\b/.test(t) && !heardResult(said)) return answer('Which player are you? Choose your name on My page, then ask again.');
+  const agents0 = new Set(moves.map((x) => x.m.agent));
+  // Their own ability by a short name: "Sova drone", "swarm spots". When we counted no habit with it, that is the answer.
+  const nick = ([[/\bdrone\b/, 'owl-drone'], [/\bswarm\w*\b/, 'nanoswarm'], [/\bshock\w*\b/, 'shock-bolt'], [/\bturret\b/, 'turret'], [/\balarm ?bot\b/, 'alarmbot']] as [RegExp, string][]).find(([r]) => r.test(t))?.[1],
+    theirs = nick && !/\b(?:rotat\w*|bait|still go|or swap|against|beat|if)\b/.test(t) && !mine?.text.includes(nice(nick)) ? moves.filter((x) => x.m.ability === nick) : null;
+  if (theirs) return answer(theirs.length ? `Expect ${top(onSide(theirs))}. Break it or keep out of its view before you go in.` : `We counted no clear habit with their ${nice(nick!)} here.`);
+  const foeAgent_ = (a: string) => agents0.has(a);
+  // The situation first: whose spike, how many are left, which site is full. A question that names one of their players goes to the rules below.
+  const agents = new Set(moves.map((x) => x.m.agent)), aboutFoe = foe || [...agents].some((a) => (a !== mine?.agent || t.includes(` their${plain(a)}`)) && t.includes(plain(a)));
+  const seen = (!aboutFoe || /\b(ult\w*|lockdown|operator|sentinel|duelist|initiator|controller|now|fifth|still go|rotat\w*|bait|retake\w*|post ?plant|scared|thinking)\b/.test(t)) && !/\b(?:does not|doesnt|do not|dont) (?:come|show|happen)|\bis no\b/.test(t)
+    ? situation(d, live, o, slang(plain(said), own_), me, spike) : null;
+  if (seen) return answer(seen);
+  if (/\bwho is my trad\w*/.test(t)) return answerTo(d, live, o, 'who trades me', me, spike);
+  const plays = /\btheir (\w+)/.exec(t)?.[1];
+  if (plays && !foeAgent_(plays) && d.abilities.some((r) => r[4] === plays)) return answer(`I know no clear habit of their ${nice(plays)} here.`);
   if (/\bwho (is |can |will |goes |comes |plays )?(going |coming |playing )?((trad|back|cover|help)\w*|behind|with|next to) (me|for me)\b/.test(t)) {
     const said = each(/ trades you\.$/).join(' '),
       other = mine && !own.length && o.jobs.find((j) => j !== mine && new RegExp(`\\btrade ${mine.name}\\b`, 'i').test(j.text));
@@ -135,21 +174,28 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
       stands = a ? [] : o.people?.filter((x) => x.kind === 'stand' && x.player === foe) ?? [];
     return answer(stands.length ? `${stands.map((x) => usualTitle(d, x).replace(': ', ' ')).join('. ')}.` : `Expect ${top(a ? all.filter((x) => x.m.ability === a) : all)}.`);
   }
+  // One of their players without a clear habit.
+  const other = (d.lineup[o.team] ?? []).find((p) => words.includes(flat(d.players[p] ?? p)));
+  if (other && !foe) {
+    const l = o.people?.filter((x) => x.player === other) ?? [];
+    return answer(l.length ? `${l.map((x) => usualTitle(d, x).replace(': ', ' ')).join('. ')}. More than that is not clear from our counts.` : `I know no clear habit of ${d.players[other]} here.`);
+  }
   // "Where does Viper wall on attack?": their Viper, unless the player who asks plays Viper.
-  const foeAgent = [...new Set(moves.map((x) => x.m.agent))].find((a) => a !== mine?.agent && new RegExp(`\\b${plain(a).trim()}\\b`).test(t));
-  if (foeAgent && /\b(where|when|what)\b/.test(t) && !/\b(i|my|we|our)\b/.test(t)) {
-    const all = onSide(moves.filter((x) => x.m.agent === foeAgent)), a = thingIn(said, [...new Set(all.map((x) => x.m.ability))]);
+  const foeAgent = [...new Set(moves.map((x) => x.m.agent))].find((a) => (a !== mine?.agent || t.includes(` their${plain(a)}`)) && new RegExp(`\\b${plain(a).trim()}\\b`).test(t));
+  if (foeAgent && /\b(where|when|which|what|does|do|is|have|has|set)\b/.test(t) && !/\b(i|my|we|our)\b/.test(t)) {
+    const l = letterIn(t), of = onSide(moves.filter((x) => x.m.agent === foeAgent)), here = of.filter((x) => l && d.maps[o.map].places[x.m.place].name.startsWith(`${l} `)), all = here.length ? here : of, a = thingIn(said, [...new Set(all.map((x) => x.m.ability))]);
     return answer(`Expect ${top(a ? all.filter((x) => x.m.ability === a) : all)}.`);
   }
   // "Am I alone on B?", "who holds C?"
   if (/\bam i alone\b|\bwho (?:else )?(?:is |are )?(?:hold\w*|play\w*|on|at)\b/.test(t) && !/\b(op|operator|smok\w*|they|their)\b/.test(t)) {
     const l = letterIn(t) ?? t.match(/\b(?:holds?|holding|plays?|playing) (a|b|c)\b/)?.[1].toUpperCase(), site = sites.find((s) => s[0] === l),
       at = site ?? mine?.post, five = at ? holds(at) : [], mates = five.filter((j) => j !== mine).map((j) => j.name);
-    if (at && mine?.post === at) return answer(mates.length ? `No, ${list(mates)} ${mates.length > 1 ? 'hold' : 'holds'} ${at} with you on defence.` : `Yes, on defence you hold ${at} alone. Stay alive and call for help.`);
+    if (at && mine?.post === at) return answer(mates.length ? `${/\balone\b/.test(t) ? 'No, ' : ''}${list(mates)} ${mates.length > 1 ? 'hold' : 'holds'} ${at} with you on defence.` : `Yes, on defence you hold ${at} alone. Stay alive and call for help.`);
     if (at) return answer(`On defence, ${list(mates) || 'nobody'} ${mates.length > 1 ? 'hold' : 'holds'} ${at}.${/\bi\b/.test(t) && mine?.post ? ` The plan has you at ${mine.post}.` : ''}`);
   }
   // "Do I go first?"
-  if (mine && /\b(do|am|should|where|when) .*\bi\b.*\b(first|entry|entries|entrying|in front)\b/.test(t)) {
+  const uses = mine && thingIn(said, ours(mine));
+  if (mine && !uses && /\b(do|am|should|where|when) .*\bi\b.*\b(first|entry|entries|entrying|in front)\b/.test(t)) {
     const l = attack.filter((x) => mine.first?.includes(x.i)).map((x) => `on call ${x.i + 1}${x.site ? ` at ${x.site}` : ''}`),
       others = o.jobs.flatMap((j) => { const c = attack.filter((x) => j !== mine && j.first?.includes(x.i)).map((x) => `call ${x.i + 1}`); return c.length ? [`${j.name} goes first on ${list(c)}.`] : []; });
     return answer(l.length ? `Yes, you go first ${list(l)}.` : `No. ${others.join(' ') || 'The plan has no call for our attack yet.'}`);
@@ -176,7 +222,7 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
     const l = letterIn(t), other = attack.find((x) => x.site && x.site[0] !== l);
     return answer(other ? `Then go to ${other.site}: that is call ${other.i + 1}.` : `Then go to ${sites.find((s) => s[0] !== l)}. Say it early, and go together.`);
   }
-  if (/\bwho .*\b(first|entry|entr(?:y|ies)|in front)\b/.test(t)) {
+  if (!uses && !/\bif\b.*\b(?:dies|dead|down)\b/.test(t) && /\bwho .*\b(first|entry|entr(?:y|ies)|in front)\b/.test(t)) {
     const one = o.jobs.find((j) => attack.length > 1 && attack.every((x) => j.first?.includes(x.i)));
     if (one) return answer(`${one.name} goes in first on every call.`);
     const l = attack.flatMap((x) => o.jobs.filter((j) => j.first?.includes(x.i)).map((j) => `${j.name} on call ${x.i + 1}${x.site ? ` at ${x.site}` : ''}`));
@@ -189,7 +235,7 @@ export function hearPlayer(d: MapData, live: LiveData, o: Orders, said: string, 
     return answer(x ? `Yes, that is call ${x.i + 1}. ${callText(o, x.i)}` : `No call goes to ${l} now. The plan has ${list(attack.filter((y) => y.site).map((y) => y.site!)) || 'no site yet'}. Ask your coach to change it.`);
   }
   // Somebody fell: what all teams' rounds say, and who steps up.
-  if (/\b(first blood|we (?:lose|lost)|dies|die|dead|is down)\b/.test(t) && !/\b(pistol|round|half|map|match|game|site|spike)\b/.test(t)) {
+  if (/\b(first blood|we (?:lose|lost)|dies|die|dead|is down)\b/.test(t) && !/\b(pistol|round|half|map|match|game|spike)\b/.test(t)) {
     const pct = (k: string, us: 0 | 1) => { const [n, won] = live.alive.before[k]; return `${Math.round(100 * (us ? won : n - won) / n)}%`; },
       after = named?.first?.length ? o.jobs.find((j) => j !== named && jobFor(j.text, SIDES[0]).includes(`Trade ${named.name}.`)) : null;
     return answer(`${after ? `${after.name} goes in first then. ` : ''}Stay together and trade at once. Four against five won ${pct('4v5', 1)} on attack and ${pct('5v4', 0)} on defence, all teams.`);

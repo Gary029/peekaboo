@@ -13,7 +13,7 @@ with sync_playwright() as p:
     page.set_default_timeout(8000); page.add_init_script(FAKE); page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('response', lambda r: missing.append(r.url) if '/voice/' in r.url and not r.ok else None)
     page.goto('http://localhost:5180/#pe', wait_until='networkidle')
-    versus = page.locator('.versus select'); versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option(label='Haven')
+    versus = page.locator('.versus select'); versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven')
     page.get_by_role('button', name='Talk to Boo').first.click(); live = page.locator('#live')
     live.get_by_role('button', name='Watch a match').click()
     box = live.locator('form.say-it input:visible').first

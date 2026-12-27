@@ -1,5 +1,6 @@
 // The counts behind the match plan and the live helper: which site follows early signs, who wins with how many alive, past meetings,
 // and what each opponent does with timing. Pure functions. Only counts are published.
+import type { SiteCount } from '../src/site-choice.ts';
 import { cellOf, turn } from './map-counts.ts';
 import { hideFew } from '../src/last-match.ts';
 import { ASKED } from '../src/live-logic.ts';
@@ -221,6 +222,7 @@ export function movesOf(
 export type LiveData = {
   signs: Record<string, Record<string, Signs>>;
   /** The same by where the attackers stand. */ stand?: Record<string, Record<string, Signs>>;
+  /** For each map and site: how attackers did there when they went together. */ sites?: Record<string, Record<string, SiteCount>>;
   teams: Record<string, Signs>;
   alive: Alive;
   meetings: Record<string, Meeting[]>;

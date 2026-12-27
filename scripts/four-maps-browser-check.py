@@ -32,7 +32,7 @@ with sync_playwright() as p:
         assert page.locator('#pe .none').is_visible()
         assert 'No clear habit found' in page.locator('#pe .none').inner_text()
         page.locator('.versus').get_by_label('Opponent').select_option(label='SEN Otters')
-        page.locator('.versus').get_by_label('Map').select_option(label='Split')
+        page.locator('.versus').get_by_label('Map').select_option('split')
         page.get_by_role('button', name='Open the map').click()
         map_select = page.locator('#map .filters label').filter(has_text='Map').locator('select')
         assert page.locator('#map').get_by_label('Team').input_value() == versus.get_by_label('Opponent').input_value()
@@ -46,7 +46,7 @@ with sync_playwright() as p:
             }''')
             assert not overlaps, (width, map_name, overlaps)
         for map_name in ('Lotus', 'Haven', 'Split', 'Pearl'):
-            versus.get_by_label('Map').select_option(label=map_name)
+            versus.get_by_label('Map').select_option(map_name.lower())
             for scout, section in (('Know it', '#pe'), ('Practise it', '#plan'), ('Spot it', '#boo')):
                 page.locator('.roster').get_by_role('button', name=scout).click()
                 assert page.locator(section).is_visible(), (width, map_name, scout)
@@ -67,7 +67,7 @@ with sync_playwright() as p:
             page.locator('#map').get_by_role('button', name='From above').click()
             page.locator('#map').get_by_role('button', name='2D', exact=True).click()
         versus.get_by_label('Opponent').select_option(label='FlyQuest Red')
-        versus.get_by_label('Map').select_option(label='Split')
+        versus.get_by_label('Map').select_option('split')
         page.locator('.roster').get_by_role('button', name='Know it').click()
         habit = page.locator('#pe .habits:not(.first) li').filter(has=page.get_by_role('button', name='See it on the map')).first
         habit.get_by_role('button', name='See it on the map').click()

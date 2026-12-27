@@ -5,7 +5,7 @@ import type { SpikeData } from '../pipeline/spike-types.ts';
 import { nice } from './cards.ts';
 import type { MapData } from './data.ts';
 import { Mic } from './Mic.tsx';
-import { hearPlayer, isEcho, jobText, type Orders } from './player-side.ts';
+import { DID_YOU_MEAN, hearPlayer, isEcho, jobText, type Orders } from './player-side.ts';
 import { ENOUGH_GOOD, TRIES } from './training.ts';
 
 const MINE = 'peekaboo.mytries';
@@ -29,7 +29,7 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
   cheer: () => void;
   say: (text: string) => void
 }) {
-  const [all, setAll] = useState(() => read(MINE)), [told, setTold] = useState(''), [heard, setHeard] = useState(''),
+  const [all, setAll] = useState(() => read(MINE)), [told, setTold] = useState(''), [heard, setHeard] = useState(''), [near, setNear] = useState<string[]>([]),
     last = useRef('');
   const job = orders.jobs.find((j) => j.player === me),
     key = `${orders.team}|${orders.map}|${me}`,
@@ -37,6 +37,7 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
     good = tries.filter(Boolean).length,
     done = tries.length >= TRIES;
   const talk = (text: string, mine = false) => {
+    setNear([]);
     if (!mine) setHeard(''); // a tap answers itself, so the last question does not stay under it
     setTold(text);
     last.current = text;
@@ -50,6 +51,7 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
   useEffect(() => {
     setTold('');
     setHeard('');
+    setNear([]);
   }, [key]);
   const score = (l: boolean[]) => {
     const n = l.filter(Boolean).length;
@@ -85,8 +87,10 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
     } else if (a.kind === 'job') tell(); else if (a.kind === 'good' || a.kind === 'bad') result(a.kind
       === 'good'); else if (a.kind === 'undo') undo(); else if (a.kind === 'score') talk(score(tries));
     else {
-      talk('I did not understand that. Try "my job", "who trades me", "call one" or "it worked".');
+      const close = 'near' in a && a.near ? a.near : [];
+      talk(close.length ? DID_YOU_MEAN : 'I did not understand that. Try "my job", "who trades me", "call one" or "it worked".');
       setHeard(text);
+      setNear(close);
     }
   };
   return <>
@@ -101,6 +105,10 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
       <div className={`bubble${done && good >= ENOUGH_GOOD ? ' sure' : ''}`} aria-live="polite"><p className="job">{told
         || jobText(orders, me)}</p></div>
       {heard && <p className="heard"><span>You: "{heard}"</span></p>}
+      {near.length > 0 && <div className="tokens" role="group" aria-label="Did you mean">{near.map((q) => <button key={q}
+        type="button"
+        className="wide"
+        onClick={() => said(q)}>{q}</button>)}</div>}
       <Mic on={on} hint="They rush B, what do I do?" onSaid={said} />
       <div className="actions">
         <button type="button" className="main" onClick={tell}>Say my job</button>

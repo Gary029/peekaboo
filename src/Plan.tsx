@@ -21,6 +21,7 @@ import {
   againstUs,
   callFor,
   callForPerson,
+  PLAIN,
   CALLS,
   joinDo,
   jobsFor,
@@ -32,6 +33,7 @@ import {
   seenSoFar,
   SMOKES,
   inMost,
+  weAttack,
   splitDo,
   timing
 } from './match-plan.ts';
@@ -256,11 +258,12 @@ export function PlanView({
     if (s) return s;
     const u = c.habit.startsWith('usual|') && findUsual(usual, c.habit);
     if (u) return `${usualProof(u)}${u.last ? ` ${lastLine(u.last)}` : ''}`;
+    if (c.habit.startsWith(PLAIN)) return 'Nothing they do on defence stands out for this call, so it only chooses our site.';
     return c.habit ? 'This habit is no longer in the latest results.' : '';
   };
   const extra = (c: Card) => {
     const h = c.kind === 'stop' && habitOf(c);
-    const facts = c.kind === 'stop' && c.title.trim() ? siteText(spike, team, map, c) : '';
+    const facts = c.kind === 'stop' && c.title.trim() ? siteText(live, spike, team, map, c) : '';
     return h ? [facts, timing(live, h), SMOKES.has(h.ability) && 'The place is where they stood, not where the smoke landed.', !h.id.startsWith('many|') && againstUs(live, h)].filter(Boolean).join(' ') : facts;
   };
   const auto = useMemo(() => jobsFor(data, live, team, map, calls, five), [data, live, team, map, plan.cards, five]);
@@ -343,7 +346,7 @@ export function PlanView({
           {calls.map((c, i) => {
             const h = habitOf(c);
             return <Call key={i} n={i + 1} five={five} card={c} proof={evidence(c)} more={extra(c)}
-              most={!!h && inMost(h)} onChange={(x) => edit(i, x)}
+              says={c.habit.startsWith(PLAIN) ? 'Our plan' : weAttack(c.title) ? 'Watch for' : h && inMost(h) ? 'We expect' : 'If we see'} onChange={(x) => edit(i, x)}
               pick={theirs.length + soFar.length + people.length > 0 && <label>From the counts<select value={chosen(c)}
                 onChange={(e) => choose(i, e.target.value)}>
                 <option value="">{c.habit.startsWith('round|') || c.habit.startsWith('time|') || c.habit.startsWith(

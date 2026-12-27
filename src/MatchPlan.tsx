@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
 import { joinDo, joinLead, splitDo, splitLead, WE, type Job, type Last, type Ours } from './match-plan.ts';
+import { siteIn } from './sites.ts';
 import { moveText } from './live-logic.ts';
 import type { Card } from './cards.ts';
 import type { MapData } from './data.ts';
@@ -38,27 +39,29 @@ export function LastTime({ data, last, map, name, rounds }: {
     ?? x.map[0].toUpperCase() + x.map.slice(1)} ${x.us}-${x.them}`).join(', ')}.</p>}
     {rounds < 60 && <p className="unsure">{rounds
       ? `We only have ${rounds} of their rounds here. Treat everything below as a first idea.`
-      : `We have none of their rounds here. The calls below are what players of their agents often do on this map, not what this team does.`}</p>}
+      : `We have none of their rounds here. So the calls below come from all teams, not from this one.`}</p>}
   </div>;
 }
 
 /** One call: what we see, what we do, and what if it does not come. */
-export function Call({ n, card, five, proof, more, most, pick, onChange, children }: {
+export function Call({ n, card, five, proof, more, says, pick, onChange, children }: {
   n: number;
   five: Ours[];
   card: Card;
   proof: string;
   more: string;
-  /** They do it in most rounds, so we plan for it. */ most: boolean;
+  /** What the title is: a sign to watch for, something we expect, or only our own plan. */ says: string;
   pick: ReactNode;
   onChange: (c: Partial<Card>) => void;
   children?: ReactNode
 }) {
-  const [all, no] = splitDo(card.detail), [lead, we] = splitLead(five, all);
+  const [all, no] = splitDo(card.detail), [lead, we] = splitLead(five, all), to = siteIn(we),
+    // The coach sent the call somewhere else, and the way out still names a site that is nowhere in it.
+    old = no.match(/\b[A-C] Site\b/g)?.find((s) => !we.includes(s) && s !== to);
   return <fieldset className="card stop">
     <legend>Call {n}</legend>
     {pick}
-    <label>{most ? 'We expect' : 'If we see'}<textarea rows={2}
+    <label>{says}<textarea rows={2}
       value={card.title}
       maxLength={80}
       onChange={(e) => onChange({ title: e.target.value.replace(/\n/g, ' ') })} /></label>
@@ -77,6 +80,8 @@ export function Call({ n, card, five, proof, more, most, pick, onChange, childre
       value={no}
       maxLength={120}
       onChange={(e) => onChange({ detail: joinDo(all, e.target.value) })} /></label>
+    {to && old && <p className="unsure">This still says {old}, but the call goes to {to}. <button type="button" className="link"
+      onClick={() => onChange({ detail: joinDo(all, no.replaceAll(old, to)) })}>Change it to {to}</button></p>}
     {children}
   </fieldset>;
 }

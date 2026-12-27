@@ -2,6 +2,7 @@
 import { typeOf } from './agent-types.ts';
 import { Bars } from './Bars.tsx';
 import { nice, proof, type Habit } from './cards.ts';
+import type { LiveData } from '../pipeline/live.ts';
 import type { MapData, UsualData } from './data.ts';
 import { myPage } from './my-page.ts';
 import { forPlayer, type PlayerFile } from './player-logic.ts';
@@ -10,18 +11,19 @@ import { Toy } from './Toy.tsx';
 import { usualProof, usualTitle } from './usual.ts';
 
 /** For one of our players: four short answers, and nothing about who is better. */
-export function MyPageView({ data, usual, orders, standing, me, onMe, onShow, onTrain }: {
+export function MyPageView({ data, usual, orders, standing, live, me, onMe, onShow, onTrain }: {
   data: MapData;
   usual: UsualData;
   orders: Orders | null;
   standing: PlayerFile | null;
+  live: LiveData;
   me: string;
   onMe: (player: string) => void;
   onShow: (h: Habit) => void;
   onTrain: () => void
 }) {
   if (!orders) return null;
-  const page = myPage(data, usual, orders, me),
+  const page = myPage(data, usual, orders, me, live),
     row = standing?.players[me],
     say = row ? forPlayer(row) : null,
     name = data.teams[orders.team],

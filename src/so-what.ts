@@ -100,7 +100,7 @@ export function botsAnswer(
       ? `Most of them were still between the sites at 20 seconds, so this does not show an empty site yet. Watch a few rounds and see where they go.`
       : flat ? `They spread evenly, so no site is clearly emptier. Choose by your own strengths.` : side === 'defend'
         ? `${sites[least]} had the fewest defenders at 20 seconds (${m.at[least].toFixed(1)} of ${total}) and ${sites[most]} the most (${m.at[most].toFixed(
-          1)}). The bots do not react to you, so test it with your team too. ${known(sites[least])}`.trim()
+          1)}). That is the bots' set-up, not a site to choose by itself: the match plan looks at how attacks there ended. The bots do not react to you. ${known(sites[least])}`.trim()
         : `Most of them were near ${sites[most]} at 20 seconds (${m.at[most].toFixed(1)} of ${total}). Check that your plan sees them there early.`,
     player: m.rounds && m.where
       ? `The first meeting is most often near ${place(m.where[0])}, about ${Math.round(m.first)} seconds in. Be ready there, with a teammate close.`

@@ -21,7 +21,7 @@ with sync_playwright() as p:
                 assert 'Coach' in text and 'If we lose the pistol' in text and not any(w in text for w in ('NaN', 'undefined', 'Infinity')), (t, m)
                 empty += 'Not enough data: ' in text
     assert empty
-    versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option(label='Haven')
+    versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven')
     screen.get_by_role('button', name='They defend').click()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     if len(sys.argv) > 2: screen.screenshot(path=sys.argv[2])

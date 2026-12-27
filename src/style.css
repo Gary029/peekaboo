@@ -138,13 +138,13 @@ select, input, textarea {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  height: 370px;
+  height: clamp(220px, 30vh, 370px);
   margin-inline: -6px;
 }
 
 /* After the first choice, so the screen itself starts higher */
 .roster.small {
-  height: 230px;
+  height: 190px;
 }
 
 .roster.small .big {
@@ -207,7 +207,7 @@ select, input, textarea {
 .roster .big {
   position: absolute;
   inset: 6px 0 auto;
-  font-size: 150px;
+  font-size: 120px;
   opacity: 0.13;
 }
 
@@ -409,7 +409,7 @@ h3 {
 
 .filters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
   gap: 8px 12px;
   margin: 12px 0;
 }
@@ -2803,6 +2803,48 @@ details summary {
 
 @media print {
   .legal {
+    display: none;
+  }
+}
+
+/* A phone: the player's own job belongs on the first screen */
+@media (max-width: 760px) {
+  .roster, .roster.small {
+    height: 124px;
+  }
+
+  .roster .big, .roster.small .big {
+    font-size: 44px;
+  }
+
+  .roster canvas {
+    inset: 0 8px 44px;
+    height: calc(100% - 44px);
+  }
+
+  .who-am-i {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .who-am-i button {
+    padding: 10px;
+  }
+
+  .who-am-i .toy {
+    width: 92px;
+    height: 92px;
+  }
+
+  .me-view .tokens {
+    gap: 6px;
+  }
+
+  .me-view .tokens button {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+
+  .my-job .toy {
     display: none;
   }
 }
