@@ -15,7 +15,7 @@ import { CLOUD9_GC, type MapData } from './data.ts';
 import { FEW, moveText } from './live-logic.ts';
 import { jobFor, SIDES, siteText, SMOKES, splitDo, weAttack, type Job } from './match-plan.ts';
 import { callText, type Ask, type Orders } from './player-side.ts';
-import { rankSites } from './site-choice.ts';
+import { rankSites, siteWhy } from './site-choice.ts';
 import { practise } from './my-page.ts';
 import { siteIn } from './sites.ts';
 import { spotText } from './spots.ts';
@@ -123,6 +123,9 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
   if (topic === 'one_thing' && is(/\bsmokes?\b/) && is(/\b(?:spot|place|where)\b/)) return answerTopic('my_smoke', q);
   // "My part in the second call", "what do I do in the second attack": about that call.
   if (h.call && ['one_thing', 'plan_short', 'job_all', 'job_attack'].includes(topic)) return answerTopic('call_n', q);
+  // "Do we wait for the wall on call 2?": the sentence of that call that says it.
+  const waits = is(/\bwait/) && thing ? (h.call ? calls.filter((x) => x.n === h.call) : calls.filter((x) => x.attack)).flatMap((x) => x.c.detail.match(/(?:Do not wait for|Wait out) [^.]+\./g)?.filter((s) => s.includes(nice(thing))) ?? [])[0] : undefined;
+  if (waits) return say(waits);
   if (topic === 'who_trades_me' && is(/\b(?:am|do|should|will) i trad\w*|\bi am trading\b/)) return answerTopic('who_do_i_trade', q);
   if (topic === 'who_do_i_trade' && is(/\bwho (?:will |should |can |is going to )?(?:trad|cover)\w* me\b/)) return answerTopic('who_trades_me', q);
   if (o.star && ['their_opener', 'not_counted', 'their_type'].includes(topic) && is(BEST) && !is(/\bopen\w*|\bfirst (?:kill|blood|fight|duel)|\bentr/)) return say(o.star);
@@ -472,6 +475,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       return say(l.filter(Boolean).join(' ')); }
     case 'why_call': { const x = calls.find((y) => y.n === h.call) ?? callOn(thing) ?? (h.site ? callAt(h.site) : undefined) ?? (only === 1 ? calls.find((y) => !y.attack) : first) ?? calls[0], proof = x && o.proofs?.[x.i];
       if (!x) return say('The plan has no call yet, so there is no reason to give.');
+      const at = x.attack && x === first ? siteIn(splitDo(x.c.detail)[0]) : null, reason = at && siteWhy(d, live, o.map, at, null);
+      if (reason && (h.site === at || is(/\b(?:start\w*|go) (?:there|here)\b|\b(?:that|this) site\b/))) return say(`Why ${at} first: ${reason} ${o.careful?.[x.i]?.match(/^Early, they stand at .*? rounds/)?.[0] ? `They stand there most often early, so look first, and switch when it is full. ` : ''}That is from past rounds, so test it in practice.`);
       return say(`Call ${x.n} starts from a habit of theirs: ${x.c.title}. ${proof ?? ''} ${sentences(siteText(live, o.map, x.c)).slice(0, 1).join(' ')} The answer to it is our idea: test it in practice.`); }
     case 'check_call': return say(`Play it ten times in the practice round. Teammates copy ${first ? `"${first.c.title.replace(/ \(they \w+\)$/, '')}"` : 'their habit'}, and in some tries they leave it out. Count how often our answer works, and how often everybody did their job. Under seven of ten? Change the call. The seven is our own number.`);
     case 'spike_who': return say(`The plan does not name who carries it. ${first ? `Our idea: not ${o.jobs.find((j) => j.first?.includes(first.i))?.name ?? 'the first one in'}, who goes in first. ` : ''}Give it to somebody in the middle of the group, and say it if you drop it.`);

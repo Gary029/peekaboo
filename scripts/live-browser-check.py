@@ -33,7 +33,7 @@ with sync_playwright() as p:
     assert plan.locator('.card.stop').count() == 3 and plan.locator('.jobs li').count() == 5 and fits()
     plan.get_by_text('Why this call').first.click()
     assert 'Against us: 11 of 12 rounds' in plan.inner_text()
-    versus.nth(1).select_option('pearl'); assert 'Start with Pearl' in plan.inner_text() and 'Watch Pearl' in plan.locator('.hoursplan').inner_text(); plan.get_by_role('button', name='Open the match plan for Haven').click(); assert 'We lost on Haven' in plan.locator('.last').inner_text()
+    versus.nth(1).select_option('pearl'); plan.get_by_text('Start with Pearl').first.wait_for(); assert 'Watch Pearl' in plan.locator('.hoursplan').inner_text(); plan.get_by_role('button', name='Open the match plan for Haven').click(); assert 'We lost on Haven' in plan.locator('.last').inner_text()
     if shots: plan.screenshot(path=f'{shots}/plan-{width}.png')
     job = plan.locator('.jobs textarea').first; first = job.input_value(); job.fill('Break the Alarmbot, then wait.')
     plan.get_by_role('button', name='Save plan').click(); plan.locator('.say').get_by_text('saved').wait_for()

@@ -2937,9 +2937,16 @@ details summary {
 }
 
 .card.read .do {
+  margin: 8px 0;
+  padding: 0;
   font-size: 18px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
+  list-style-position: inside;
+}
+
+.card.read .do li {
+  margin-top: 4px;
 }
 
 .card.read p {

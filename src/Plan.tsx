@@ -51,6 +51,7 @@ import { RoundsBehind } from './Rounds.tsx';
 import { mapOrder, practicePlan } from './practice-plan.ts';
 import type { Orders } from './player-side.ts';
 import { siteIn, siteOfPlace } from './sites.ts';
+import { siteWhy } from './site-choice.ts';
 import { manyDo } from './thin.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';
 import { moveText } from './live-logic.ts';
@@ -278,6 +279,9 @@ export function PlanView({
       : 'Nothing they do on attack stands out for this call.';
     return c.habit ? 'This habit is no longer in the latest results.' : '';
   };
+  /** Why the first attack starts at its site. */
+  const siteReason = (i: number) => { const c = calls[i], h = habitOf(c), site = siteOfCall(c);
+    return site && calls.findIndex((x) => siteOfCall(x)) === i ? siteWhy(data, live, map, site, h ? siteOfPlace(data, map, h.place) : null) : ''; };
   const extra = (c: Card) => {
     const h = c.kind === 'stop' && habitOf(c);
     const facts = c.kind === 'stop' && c.title.trim() ? siteText(live, map, c) : '';
@@ -285,6 +289,7 @@ export function PlanView({
   };
   const wayIns = useMemo(() => calls.map((_, i) => wayOf(data, ways, map, calls, plan.cards, i)), [data, ways, map, plan.cards]);
   const covers = useMemo(() => coversFor(data, ways, people, team, map, wayIns, calls, five), [data, ways, people, team, map, wayIns, plan.cards, five]);
+  const short = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, people, team, map, wayIns[i]!, c.detail, covers[i], wayIns.find((w, k) => w && k !== i), true) : ''));
   const auto = useMemo(() => jobsFor(data, live, team, map, calls, five, wayIns.map((w) => w?.from ?? null), covers), [data, live, team, map, plan.cards, five, wayIns, covers]);
   const jobs = auto.map((j) => {
     const own = plan.cards.find((c) => c.kind === 'job' && c.habit === `job|${j.player}`);
@@ -349,7 +354,7 @@ export function PlanView({
   const spotLine = (c: Card) => { const l = c.kind === 'stop' ? spotsAt(calls.findIndex((x) => x.title === c.title && x.habit === c.habit && x.detail === c.detail)) : [];
     return l.length ? `\nSpots: ${l.map((s) => spotText(s, true)).join('; ')}.` : ''; };
   const wayLine = (c: Card) => { const i = c.kind === 'stop' ? calls.findIndex((x) => x.title === c.title && x.habit === c.habit && x.detail === c.detail) : -1, w = wayIns[i];
-    return w ? `Way in: ${wayText(w)}.${dangers[i] && ` Careful: ${dangers[i]}`}` : ''; };
+    return w ? `Way in: ${wayText(w)}.${dangers[i] && ` Careful: ${short[i]}`}` : ''; };
   const chat = () => navigator.clipboard.writeText(chatText(
     title,
     [...filled, ...more].map((c) => ({ ...c, detail: `${c.detail}${wayLine(c) && `\n${wayLine(c)}`}${spotLine(c)}`, proof: evidence(c) })),
@@ -402,7 +407,7 @@ export function PlanView({
             if (!editing && !c.title.trim()) return null;
             return <Call key={i} n={i + 1} editing={editing}
               map={h || w ? (to) => <div className="mini"><MiniMap g={data.maps[map]} place={h?.place} to={h?.side === 'attack' ? null : to} way={w?.line} /><MiniKey to={h?.side === 'attack' ? null : to} way={!!w} spot={!!h} /></div> : undefined}
-              way={<>{editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {wayText(w)}.</p>}{dangers[i] && <p className="danger"><b>Careful:</b> {dangers[i]}</p>}</>} wayMore={w ? `${wayProof(w)} ${dangers[i] ? '' : onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
+              way={<>{editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {w.names.join(', ')}.</p>}{dangers[i] && <p className="danger"><b>Careful:</b> {editing ? dangers[i] : short[i]}</p>}</>} why={siteReason(i)} careful={short[i]} wayMore={w ? `${wayProof(w)} ${dangers[i] ? dangers[i] : onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
               before={i === 1 && weAttack(c.title) && weAttack(calls[0].title) && c.title.trim() ? siteIn(splitDo(calls[0].detail)[0]) : null} five={five} card={c} proof={evidence(c)} more={extra(c)}
               says={c.habit.startsWith(PLAIN) ? 'Our plan' : weAttack(c.title) ? 'Watch for' : h && inMost(h) ? 'We expect' : 'If we see'} onChange={(x) => edit(i, x)}
               spots={editing ? c.title.trim() && <SpotPicker data={data} map={map} card={c} five={five} spots={spotsAt(i)} site={weAttack(c.title) ? siteIn(splitDo(c.detail)[0]) : null}

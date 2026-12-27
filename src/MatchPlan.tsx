@@ -1,7 +1,7 @@
 // Part of Eka: our last games, the calls and the jobs.
 import type { ReactNode } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
-import { joinDo, joinLead, splitDo, splitLead, WE, type Job, type Last, type Ours } from './match-plan.ts';
+import { joinDo, joinLead, splitDo, splitLead, WE, weAttack, type Job, type Last, type Ours } from './match-plan.ts';
 import { siteIn } from './sites.ts';
 import { moveText } from './live-logic.ts';
 import { nice, type Card } from './cards.ts';
@@ -44,14 +44,23 @@ export function LastTime({ data, last, map, name, rounds, open }: {
   </div>;
 }
 
-/** The count itself, and a warning when the last match looked different. The rest is one tap away. */
-const shortProof = (proof: string) => [proof.split(/\. (?=[A-Z])/)[0].replace(/\.?$/, '.'),
+/** The count alone goes beside the title: "65 of 76 rounds". */
+const count = (proof: string) => proof.match(/^\d+ of \d+ rounds/)?.[0] ?? '';
+/** Another kind of proof, and a warning when the last match looked different. The rest is one tap away. */
+const shortProof = (proof: string) => [!count(proof) && proof.split(/\. (?=[A-Z])/)[0].replace(/\.?$/, '.'),
   proof.match(/But in their latest match.*$/)?.[0], proof.includes('may have stopped') && 'In the last match they may have stopped doing it.'].filter(Boolean).join(' ');
 
+/** One step per line, so a player finds theirs quickly. What the heading or the Careful line says already is left out,
+ * and only our own sentences get shorter: a coach's words stay as they are. */
+const steps = (text: string, careful = '') => text.split(/(?<=[a-z)]\.) +/).filter((s) => s && s !== 'The switch.' && !(careful.includes('the Operator') && /holds the Operator there/.test(s)))
+  .map((s) => s.replace(/^(Go|Switch) with (\d\d) seconds left at the latest\.$/, '$1 by 0:$2 on the clock.'));
+
 /** One call: what we see, what we do, and what if it does not come. */
-export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, spots, way, wayMore, onChange, children }: {
+export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, spots, way, wayMore, why, careful, onChange, children }: {
   /** The way into the site: a line to read, or the menu to change it. */ way?: ReactNode;
   /** Where that way comes from. */ wayMore?: string;
+  /** The short warning of this call, so that a step does not repeat it. */ careful?: string;
+  /** Why the first attack starts at its site. */ why?: string;
   /** The exact spots: a map to read, or the one to tap. */
   spots?: ReactNode;
   /** The small map with their spot and our way. */
@@ -85,14 +94,15 @@ export function Call({ n, card, five, home, before, proof, more, says, pick, edi
       onClick={() => onChange({ detail: joinDo(joinLead(lead, we.replaceAll(stale, before!)), no) })}>Change it to {before}</button></p>}
   </>;
   if (!editing) return <article className="card stop read" aria-label={`Call ${n}`}>
-    <h4 className="call-head">Call {n}{lead && <span>{lead.name} leads</span>}</h4>
-    {map?.(to)}<p className="sign"><span>{says}</span> <b>{card.title}</b></p>
-    {we && <p className="do">{we}</p>}
+    <h4 className="call-head">Call {n}{weAttack(card.title) ? to && `: ${to}` : /\(they attack\)/.test(card.title) && ': defence'}{lead && <span>{lead.name} leads</span>}</h4>
+    {map?.(to)}<p className="sign"><span>{says}</span> <b>{card.title.replace(/ \(they (?:defend|attack)\)$/, '')}</b>{count(proof) && <small> {count(proof)}</small>}</p>
+    {we && <ul className="do">{steps(we, careful).map((s) => <li key={s}>{s}</li>)}</ul>}
+    {why && <p className="why-site"><b>Why {to} first:</b> {why}</p>}
     {way}
     {no && <p><b>If it does not come:</b> {no}</p>}
     {spots}
     {warnings}
-    {proof && <p className="proofline">{shortProof(proof)}</p>}
+    {shortProof(proof) && <p className="proofline">{shortProof(proof)}</p>}
     <details className="why"><summary>Why this call</summary>
       {proof && <p>{proof}</p>}{more && <p>{more}</p>}{wayMore && <p>{wayMore}</p>}{children}</details>
   </article>;

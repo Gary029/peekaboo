@@ -36,6 +36,7 @@ export const anywhere = (ability: string) => ['wait', 'hide'].includes(counterOf
 /** The same limit in one sentence, for a site we go to anyway. `away`: the habit is at another site. */
 export function onTheWay(ability: string, what: string, away: string | null): string {
   const c = counterOf(ability);
+  if (c?.how === 'wait' && away) return `Do not wait for ${what}, unless it is on your way.`;
   if (c?.how === 'wait') return `Wait out ${what} first: about ${c.seconds} seconds.${BACK.has(ability) ? ' Go when it falls, because it can come back.' : ''}`;
   if (c?.how === 'hide') return `Shoot ${what} or hide from it, then go in.`;
   if (away) return `${what} is usually at ${away}, not on this way.`;

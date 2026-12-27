@@ -8,7 +8,9 @@ import type { WaysFile } from './ways-types.ts';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import type { LookBackFile } from '../src/look-back-logic.ts';
 import { JOB_WORDS, jobsFor, LEAD_WORDS, ourFive, pickCalls, words } from '../src/match-plan.ts';
-import { coversFor, isWayCard, siteOfCall, wayCard, wayOf, waysTo, wayText } from '../src/way-in.ts';
+import { siteWhy } from '../src/site-choice.ts';
+import { siteOfPlace } from '../src/sites.ts';
+import { careful, coversFor, isWayCard, siteOfCall, wayCard, wayOf, waysTo, wayText } from '../src/way-in.ts';
 import { readPlan } from '../server/src/plan.ts';
 
 const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../public/results/${n}.json`), 'utf8')),
@@ -41,6 +43,23 @@ test('every attack call that we write has a way in, the first player hears it, a
     for (const j of jobs) for (const l of j.text.split('\n')) assert.ok(words(l) <= (/lead/.test(l) ? LEAD_WORDS : JOB_WORDS), `${team} ${map}: ${l}`);
   }
 });
+test('a call waits for a wall or smoke only when it stands at the site we go to, and the card says less than the details', () => {
+  for (const [team, map] of plans) {
+    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five, last), at = calls.map((_, i) => wayOf(d, ways, map, calls, calls, i)),
+      people = usual[`${team}|${map}`].people, covers = coversFor(d, ways, people, team, map, at, calls, five);
+    calls.forEach((c, i) => {
+      const site = siteOfCall(c), from = d.maps[map].places.findIndex((p) => c.title.includes(` from ${p.name} (`)), w = at[i];
+      if (site && from >= 0 && /Wait out/.test(c.detail)) assert.equal(siteOfPlace(d, map, from), site, `${team} ${map}: ${c.detail}`);
+      if (!w) return;
+      const say = (short: boolean) => careful(d, live, ways, people, team, map, w, c.detail, covers[i], at.find((x, k) => x && k !== i), short);
+      assert.equal(!say(true), !say(false), 'both or neither');
+      assert.doesNotMatch(say(true), /\d+ of \d+/, 'the counts are behind Why this call');
+    });
+    const first = calls.find((c) => siteOfCall(c));
+    if (first) assert.match(siteWhy(d, live, map, siteOfCall(first)!), /\d+% here, \d+% at [A-C] Site/, `${team} ${map}: a reason for the first site`);
+  }
+});
+
 test('the coach can choose another way or none, and it is saved with the plan', () => {
   const calls = [{ kind: 'stop' as const, title: 'x (they defend)', detail: 'Go to C Site. Trade at once.', habit: '' }], all = waysTo(d, ways, 'haven', 'C Site');
   assert.equal(wayOf(d, ways, 'haven', calls, calls, 0)?.from, all[0].from);

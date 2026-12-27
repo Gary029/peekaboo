@@ -21,6 +21,15 @@ export function rankSites(d: MapData, live: LiveData | null | undefined, map: st
 }
 
 const pct = (v: number) => `${Math.round(100 * v)}%`;
+const START = ['attackers who went in together won', 'Attackers who went in together won'];
+/** Why the first call goes to this site and not to the other one, in one line. `home`: the site where their habit is. */
+export function siteWhy(d: MapData, live: LiveData | null | undefined, map: string, site: string, home?: string | null): string {
+  const n = live?.sites?.[map] ?? {}, all = rankSites(d, live, map).filter((x) => (n[x.site]?.all[0] ?? 0) >= 50), me = all.find((x) => x.site === site), other = all.find((x) => x.site !== site && !x.rare);
+  if (!me || me.rare || !other) return '';
+  const a = pct(me.wins), b = pct(other.wins), close = Math.abs(me.wins - other.wins) < 0.03;
+  if (me.wins >= other.wins) return `${START[0]} ${a} here, ${b} at ${other.site}${close ? ', nearly the same' : ''} (all teams).`;
+  return `${home === other.site ? `their habit is at ${other.site}. ${START[1]}` : START[0]} ${a} here, ${b} at ${other.site} (all teams).`;
+}
 /** The numbers behind a site, for the page. */
 export function siteProof(live: LiveData | null | undefined, map: string, site: string): string {
   const s = live?.sites?.[map]?.[site];

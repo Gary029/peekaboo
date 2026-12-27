@@ -17,7 +17,7 @@ with sync_playwright() as w:
     plan()
     card = page.locator('.card.read').first
     first = card.locator('.way-in').inner_text()
-    assert first.startswith('Way in:') and 'onto' in first, first
+    assert first.startswith('Way in:') and len(first) < 60, first
     assert card.locator('.minimap polyline').count() == 1
     card.locator('summary', has_text='Why this call').click()
     assert 'not a tested best one' in card.inner_text()

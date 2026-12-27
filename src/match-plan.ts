@@ -167,7 +167,7 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
   return card(
     fit([...opening(h.ability, what, where, g.site), also, 'Go with 50 seconds left at the latest.']),
     smoke || counterOf(h.ability)?.how === 'hide' ? `say "no ${what}". They still have it, so ${flash} at ${g.site}.`
-      : `say "no ${what}". One defender or nobody at ${home}? Go in there together. ${next ? `It may be at ${next.place}, so look there too.` : `More? Go to ${g.site}.`}`
+      : `say "no ${what}". One defender or nobody at ${home}? Go in there together.${next ? ` It may be at ${next.place}, so look there too.` : ''}`
   );
 }
 

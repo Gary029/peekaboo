@@ -246,6 +246,8 @@ test('a question about one call is about that call', () => {
   assert.match(ask('yunie', 'am i first on call 2'), /^No\. marceline goes first/);
   assert.match(ask('leelee', 'whats the backup if A gets shut down'), /^Then switch\. Go to C Site/);
   assert.match(ask('leelee', 'why arent we going B ever'), /^B Site is not in the plan/);
+  assert.equal(ask('yunie', 'do we wait for the toxic screen on call 2'), 'Do not wait for Toxic screen, unless it is on your way.', 'the wall stands at another site');
+  assert.match(ask('yunie', 'why do we start at C'), /^Why C Site first: attackers who went in together won \d+% here, \d+% at A Site/);
   assert.match(ask('yunie', 'should we play A or C?'), /^C Site first\. A Site when/);
 });
 

@@ -82,23 +82,28 @@ export function coversFor(d: MapData, ways: WaysFile | null, people: UsualPerson
   });
 }
 /** Their busiest site early, when we go there: the count, the next site, and what to do when it is full. */
-function busiest(d: MapData, map: string, w: WayIn, was: (i: number) => number, all: number, other?: WayIn | null): string {
+function busiest(d: MapData, map: string, w: WayIn, was: (i: number) => number, all: number, other: WayIn | null | undefined, short: boolean): string {
   const sites = d.maps[map].places.flatMap((p, i) => (p.kind === 'site' ? [{ site: p.name, n: was(i) }] : [])).sort((a, b) => b.n - a.n), [top, next] = sites;
   if (all < 20 || !next || top.site !== w.site || top.n < all / 2 || top.n - next.n < all / 20) return '';
+  const switchTo = other && other.call > w.call && other.site !== w.site;
+  if (short) return `They are here most often early.${switchTo ? ` Full? Go to ${other.site}.` : ' Look first.'}`;
   return `Early, they stand at ${w.site} most often: ${top.n} of ${all} rounds, ${next.site} ${next.n || `fewer than ${HIDDEN}`}. ${
-    other && other.call > w.call && other.site !== w.site ? `If it is full, switch to call ${other.call + 1}, ${other.site}.` : 'Look before you go in.'}`;
+    switchTo ? `If it is full, switch to call ${other.call + 1}, ${other.site}.` : 'Look before you go in.'}`;
 }
 /** The danger on the way that belongs on the call itself: somebody there early in half of the rounds, the Operator, or an ability they nearly always use there.
- * `said`: the words of the call, so that nothing is said twice. Empty when we counted nothing like that. */
-export function careful(d: MapData, live: LiveData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, w: WayIn, said: string, covers: Cover[] = [], other?: WayIn | null): string {
+ * `said`: the words of the call, so that nothing is said twice. `short`: what to do, without the counts, for the call itself. Empty when we counted nothing like that. */
+export function careful(d: MapData, live: LiveData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, w: WayIn, said: string, covers: Cover[] = [], other?: WayIn | null, short = false): string {
   const { was, n, all, crowded, op } = dangerAt(d, ways, people, team, map, w),
     /** A way is as busy as its busiest place. */ busy = (l: number[]) => Math.max(...l.map(was)),
     used = (live.moves[`${team}|${map}|defend`] ?? []).filter((m) => w.steps.includes(m.place) && m.n >= m.rounds / 2 && m.n >= 5 && !said.includes(moveText(d, map, m).split(' at ')[0])).sort((a, b) => b.n / b.rounds - a.n / a.rounds).slice(0, 2),
     calm = waysTo(d, ways, map, w.site).filter((x) => x.place !== w.place && !x.steps.includes(w.place) && !w.steps.includes(x.place) && all >= 20 && busy(x.steps) <= n - all / 5).sort((a, b) => busy(a.steps) - busy(b.steps))[0];
-  return [busiest(d, map, w, was, all, other), crowded && `One of them was at ${w.from} early in ${n} of ${all} rounds.`,
+  const cover = covers.map((c) => `${c.name} uses ${c.ability} at ${c.place} before ${c.own ? 'going' : `${c.entry} goes`} in.`),
+    alone = (crowded || op) && !covers.some((c) => c.place === w.from) && `None of us has a smoke or a flash for ${w.from}, so do not cross it alone.`;
+  if (short) return [busiest(d, map, w, was, all, other, true), op ? `${d.players[op.player] ?? op.player} may have the Operator at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}.` : crowded && `Often somebody at ${w.from} early.`,
+    used.length > 0 && `Expect ${used.map((m) => moveText(d, map, m)).join(', and ')}.`, ...cover, alone].filter(Boolean).join(' ');
+  return [busiest(d, map, w, was, all, other, false), crowded && `One of them was at ${w.from} early in ${n} of ${all} rounds.`,
     op && `${usualTitle(d, op).replace(': ', ' ')}, seen most at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}${lastNote(op)}.`,
     used.length > 0 && `Expect ${used.map((m) => `${moveText(d, map, m)}, ${m.n} of ${m.rounds} rounds`).join(', and ')}.`,
-    ...covers.map((c) => `${c.name} uses ${c.ability} at ${c.place} before ${c.own ? 'going' : `${c.entry} goes`} in.`),
-    (crowded || op) && !covers.some((c) => c.place === w.from) && `None of us has a smoke or a flash for ${w.from}, so do not cross it alone.`,
+    ...cover, alone,
     (crowded || op || used.length > 0) && calm && `The way through ${calm.from} was emptier early: somebody at its busiest place in ${busy(calm.steps) || `fewer than ${HIDDEN}`} of ${all} rounds.`].filter(Boolean).join(' ');
 }
