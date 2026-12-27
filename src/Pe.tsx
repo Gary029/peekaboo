@@ -22,6 +22,8 @@ import type { Check } from './Plan';
 import type { LiveData } from '../pipeline/live.ts';
 import { FirstLook } from './FirstLook.tsx';
 import { OurLoss, ourLoss } from './OurLoss.tsx';
+import { firstAnswer, OneHabit } from './OneHabit.tsx';
+import type { Orders } from './player-side.ts';
 import { worth } from './usual.ts';
 import type { SpendingData } from '../pipeline/spending.ts';
 import { agentName, usualCard, usualId, usualProof, usualTitle } from './usual.ts';
@@ -54,8 +56,13 @@ export function PeView({
   onCard,
   onMe,
   onPlan,
+  onTrain,
+  orders,
   live
 }: {
+  /** The match plan as it is now, so the first screen shows the same answer. */
+  orders: Orders | null;
+  onTrain: () => void;
   live: LiveData;
   onPlan: () => void;
   onMe: () => void;
@@ -86,6 +93,7 @@ export function PeView({
     say = peAnswer(data, ours, habits, people, lookBack?.last),
     entry = lookBack?.entries[`${team}|${map}`],
     loss = ours ? null : ourLoss(entry, live.meetings[team], map),
+    answer = ours || orders?.team !== team || orders.map !== map ? null : firstAnswer(orders, habits),
     money = ours ? null : spendingAnswer(spending, team, map, name);
   const person = (p: UsualPerson) => (
     <li key={usualId(team, map, p)} className={p.kind === 'op' ? 'with-toy' : undefined}>
@@ -116,6 +124,7 @@ export function PeView({
   };
   return (
     <section id="pe" className="pe-view" aria-labelledby="pe-title">
+      {answer && <OneHabit data={data} name={name} answer={answer} onTrain={onTrain} onPlan={onPlan} onShow={onShow} />}
       <h2 id="pe-title">Know it</h2>
       <div className="modes" role="group" aria-label="Whose habits">
         <button type="button" aria-pressed={!ours} onClick={() => setOurs(false)}>What they usually do</button>
@@ -136,7 +145,7 @@ export function PeView({
       {habits.length > 0 && <><h3 className="part">Abilities</h3><Few items={habits.map(ability)}
         one="ability habit"
         many="ability habits" /></>}
-      {!ours && <div className="actions next"><button type="button" className={loss ? undefined : 'main'} onClick={onPlan}>Next: make the match plan</button></div>}
+      {!ours && <div className="actions next"><button type="button" className={loss || answer ? undefined : 'main'} onClick={onPlan}>Next: make the match plan</button></div>}
       {standing && <Standouts data={data} file={standing} team={team} ours={ours} onMe={onMe} />}
       {styles && <Playstyle data={data}
         team={team}

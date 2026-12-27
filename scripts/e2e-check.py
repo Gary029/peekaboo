@@ -63,6 +63,10 @@ def start(g, path=''):
 
 def shown(g, text): return text in g.locator('body').inner_text()
 def said(g): return g.locator('#plan .say').inner_text()
+def field(g, name):
+    # The boxes are there only after "Change the plan".
+    if g.locator('#plan').get_by_role('button', name='Change the plan').count(): button(g, 'Change the plan').click()
+    return g.locator('#plan').get_by_label(name)
 def button(g, name): return g.locator('#plan').get_by_role('button', name=name, exact=True)
 
 
@@ -110,7 +114,7 @@ def plans(b):
     g = new_page(b); start(g, '#plan'); sent = []
     g.on('request', lambda r: sent.append(r.method) if '/api/plans' in r.url and r.method != 'OPTIONS' else None)
     note = 'Smoke late. 日本語 🎯 ñ <b>bold</b>'
-    g.get_by_label('Notes').fill(note); g.get_by_label('Plan name').fill('E2E plan')
+    field(g, 'Notes').fill(note); field(g, 'Plan name').fill('E2E plan')
     button(g, 'Save plan').dblclick(); ok = wait_said(g, 'Plan saved.')
     g.wait_for_timeout(500)
     check('a plan is saved', ok and '?plan=' in g.url, said(g), g)
@@ -118,14 +122,14 @@ def plans(b):
     id_ = g.url.split('plan=')[1].split('#')[0]
     check('the server has the same words', json.loads(call('GET', f'/api/plans/{id_}')[1])['notes'] == note)
     g.reload(); ok = wait_said(g, 'Plan opened.')
-    check('the plan is there after a reload', ok and g.get_by_label('Notes').input_value() == note, said(g), g)
+    check('the plan is there after a reload', ok and field(g, 'Notes').input_value() == note, said(g), g)
     two = new_page(b, g.context); two.goto(g.url); wait_said(two, 'Plan opened.')
-    g.get_by_label('Notes').fill('Changed first'); button(g, 'Save plan').click()
+    field(g, 'Notes').fill('Changed first'); button(g, 'Save plan').click()
     check('a change is saved', wait_said(g, 'Plan saved.') and 'PUT' in sent, said(g), g)
-    two.get_by_label('Notes').fill('Changed second'); button(two, 'Save plan').click()
+    field(two, 'Notes').fill('Changed second'); button(two, 'Save plan').click()
     check('an older tab cannot overwrite it', wait_said(two, 'changed in another tab'), said(two), two)
     check('the first change is still there', 'Changed first' in call('GET', f'/api/plans/{id_}')[1])
-    check('the older tab keeps its words', two.get_by_label('Notes').input_value() == 'Changed second', '', two)
+    check('the older tab keeps its words', field(two, 'Notes').input_value() == 'Changed second', '', two)
     other = new_page(b); other.goto(g.url); wait_said(other, 'Someone else')
     check('a stranger can read but gets a copy button', button(other, 'Save my copy').count() == 1
           and button(other, 'Delete').count() == 0, said(other), other)
@@ -135,22 +139,22 @@ def plans(b):
     check('a plan is deleted', wait_said(g, 'Plan deleted.') and call('GET', f'/api/plans/{id_}')[0] == 404, said(g), g)
     late = new_page(b); late.goto(f'{APP}/?plan={id_}')
     check('a deleted plan gives a clear message', wait_said(late, 'Plan not found'), said(late), late)
-    late.wait_for_timeout(200); late.get_by_label('Notes').fill('Refresh in the middle')
+    late.wait_for_timeout(200); field(late, 'Notes').fill('Refresh in the middle')
     late.route('**/api/plans', lambda r: (time.sleep(.5), r.continue_())); button(late, 'Save plan').click(); late.reload()
     late.locator('.roster').wait_for(); check('a refresh while saving does not break the page', shown(late, 'Match plan'), '', late)
 
 
 def input_(b):
     g = new_page(b); start(g, '#plan')
-    g.get_by_label('Plan name').fill('   '); button(g, 'Save plan').click()
-    check('a name of spaces gets a real name', wait_said(g, 'Plan saved.') and ' on ' in g.get_by_label('Plan name').input_value(),
-          (said(g), g.get_by_label('Plan name').input_value()), g)
+    field(g, 'Plan name').fill('   '); button(g, 'Save plan').click()
+    check('a name of spaces gets a real name', wait_said(g, 'Plan saved.') and ' on ' in field(g, 'Plan name').input_value(),
+          (said(g), field(g, 'Plan name').input_value()), g)
     for text in XSS + SQL + ['x' * 5000, '😀' * 1200, '\u202eright to left', 'مرحبا بالعالم']:
-        g.get_by_label('Notes').fill(text); g.get_by_label('Plan name').fill(text[:200]); button(g, 'Save plan').click()
+        field(g, 'Notes').fill(text); field(g, 'Plan name').fill(text[:200]); button(g, 'Save plan').click()
         ok = wait_said(g, 'Plan saved.'); g.reload(); wait_said(g, 'Plan opened.')
-        check(f'odd text is kept as plain text: {ascii(text[:24])}', ok and text.startswith(g.get_by_label('Notes').input_value()[:900])
+        check(f'odd text is kept as plain text: {ascii(text[:24])}', ok and text.startswith(field(g, 'Notes').input_value()[:900])
               and not g.evaluate('window.hacked'), said(g), g)
-    call_box = g.locator('#plan .cards textarea').first; call_box.fill(XSS[1])
+    field(g, 'Notes'); call_box = g.locator('#plan .cards textarea').first; call_box.fill(XSS[1])
     check('odd text in a call does not run', not g.evaluate('window.hacked'), '', g)
     check('no errors while typing odd text', not g.problems, g.problems, g)
     g = new_page(b); start(g, '#live'); box = g.locator('#live input[maxlength="200"]').first
@@ -218,7 +222,7 @@ def links(b):
     for name, answer in {'is off': lambda r: r.abort(), 'answers 500': lambda r: r.fulfill(status=500, content_type='application/json', body='{"error":"Something went wrong"}'),
                          'answers with a web page': lambda r: r.fulfill(status=200, content_type='text/html', body='<h1>Hi</h1>')}.items():
         def save(g):
-            g.get_by_label('Notes').fill('Keep me'); button(g, 'Save plan').click(); ok = wait_said(g, 'this browser only')
+            field(g, 'Notes').fill('Keep me'); button(g, 'Save plan').click(); ok = wait_said(g, 'this browser only')
             g.reload(); g.wait_for_timeout(700)
             return ok and 'Keep me' in g.evaluate("localStorage.getItem('peekaboo.plans')"), said(g)
         case(f'the plan server {name}: the plan stays in the browser', lambda g, a=answer: g.route('**/api/plans**', a), save, '#plan')

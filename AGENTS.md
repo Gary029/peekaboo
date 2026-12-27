@@ -24,12 +24,12 @@ Playwright's own Chromium freezes on the browser's speech feature. Switch `Speec
 | Part | Files |
 | --- | --- |
 | Start of the app, choice of opponent and map | `src/main.tsx`, `src/data.ts` (shapes of the result files) |
-| Pe: habits | `src/Pe.tsx`, `src/OurLoss.tsx`, `src/FirstLook.tsx`, `src/thin.ts` (weaker proof), `src/usual.ts`, `src/cards.ts` (the rule for a habit) |
-| Eka: match plan and practice plan | `src/Plan.tsx`, `src/MatchPlan.tsx`, `src/match-plan.ts`, `src/sites.ts` (which site, and what the spike data says), `src/site-choice.ts` (which site first, and when to switch), `src/counters.ts` (how to answer each ability; check it after a big patch), `src/practice-plan.ts` |
+| Pe: habits | `src/Pe.tsx`, `src/OneHabit.tsx` (the first card), `src/MiniMap.tsx`, `src/OurLoss.tsx`, `src/FirstLook.tsx`, `src/thin.ts` (weaker proof), `src/usual.ts`, `src/cards.ts` (the rule for a habit) |
+| Eka: match plan and practice plan | `src/Plan.tsx`, `src/MatchPlan.tsx`, `src/Rounds.tsx` (the matches and rounds behind a habit), `src/match-plan.ts`, `src/sites.ts` (which site, and what the spike data says), `src/site-choice.ts` (which site first, and when to switch), `src/counters.ts` (how to answer each ability; check it after a big patch), `src/practice-plan.ts` |
 | Boo: unusual rounds | `src/Boo.tsx`, `pipeline/watch.ts`, `pipeline/surprises.ts` |
 | Boo: what the voice says | `src/spoken.ts`, `src/voice.ts`, `pipeline/voice-lines.ts`. After new words, counts or places run `npm run voice` (a test lists what is missing) |
 | Boo: voice and odds | `src/Live.tsx`, `src/listen.ts`, `src/live-logic.ts`, `src/site-model.ts` |
-| Boo: what a question means, and its answer | `src/boo-hear.ts`, `src/boo-words.ts` (names in a sentence), `src/understand.ts` (the model), `src/boo-topics.ts`, `src/boo-answers.ts`, `pipeline/train-boo.ts` |
+| Boo: what a question means, and its answer | `src/boo-hear.ts`, `src/boo-words.ts` (names in a sentence), `src/understand.ts` (the model), `src/word-groups.ts`, `src/boo-topics.ts`, `src/boo-answers.ts`, `src/ability-facts.ts`, `pipeline/train-boo.ts` |
 | Training and one player's page | `src/training.ts`, `src/player-side.ts`, `src/my-page.ts` |
 | Map and 3D | `src/MapView.tsx`, `src/Map3D.tsx`, `src/map-effects.ts`, `src/toys.ts`, `src/mochi.js` |
 | Practice round | `src/Practice.tsx`, `src/bots.ts`, `src/round.ts` (the server uses these too) |

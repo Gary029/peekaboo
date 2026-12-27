@@ -10,7 +10,7 @@ import { fresh, lettersFor, putAt, tell, type Now, type Told } from './live-logi
 import { Mascot } from './Mascot';
 import { ENOUGH_GOOD, script, TRIES } from './training.ts';
 import { Mic } from './Mic.tsx';
-import { DID_YOU_MEAN, hearPlayer, heardResult, isEcho, type Orders } from './player-side.ts';
+import { aboutPast, DID_YOU_MEAN, hearPlayer, heardResult, isEcho, type Orders } from './player-side.ts';
 import { HowAi } from './HowAi.tsx';
 import { PlayerSide } from './PlayerSide.tsx';
 import { STAND_FOR, type SiteModel } from './site-model.ts';
@@ -131,7 +131,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     setHeard({ said: s, got: h.heard, guess: h.guess });
     keep(h.now);
     // A question about the opponent, not about the round: the match plan and the counts answer it.
-    if (orders && !stream && h.heard.every((x) => /^(I count only their abilities|I need a place)/.test(x))) {
+    if (orders && !stream && aboutPast(s, h.heard)) {
       const a = hearPlayer(data, live, orders, s, me, spike);
       if (a.kind === 'answer') {
         setHeard({ said: s, got: ['A question for the match plan'] });

@@ -32,6 +32,8 @@ with sync_playwright() as p:
     spike.get_by_role('button', name='They plant, we retake').click()
     spike.get_by_role('button', name='Practise against it').first.click()
     plan = page.locator('#plan')
+    plan.locator('.fold').evaluate_all('l => l.forEach((x) => { x.open = true; })'); assert plan.get_by_text('Extra drill: Retake against').is_visible()
+    plan.get_by_role('button', name='Change the plan').click()
     assert plan.is_visible() and plan.locator('.rehearse input').first.input_value().startswith('Retake against')
 
     page.evaluate('window.printed = 0; window.print = () => { window.printed++ }; 0')

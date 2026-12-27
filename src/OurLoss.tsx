@@ -28,7 +28,7 @@ export function OurLoss({ file, entry, game, name, mapName, onPlan }: {
       <span>Before: {h.before.uses} of {h.before.rounds} rounds</span>
       <span className="then">Against us: {few(h.after!.uses)} of {h.after!.rounds}</span></li>)}</ul>
     {not.length > 0 && <p className="small">Did not come back: {not.map((h) => `${h.player}'s ${nice(h.ability)}`).join(', ')}.</p>}
-    <div className="actions"><button type="button" className="main" onClick={onPlan}>See our answer for next time</button></div>
+    <div className="actions"><button type="button" onClick={onPlan}>See our answer for next time</button></div>
     <p className="small">{allMatches(file)} Knowing a habit does not win a match. It gives the team something to prepare.</p>
   </section>;
 }

@@ -4,7 +4,7 @@ import type { LiveData } from '../pipeline/live.ts';
 import { joinDo, joinLead, splitDo, splitLead, WE, type Job, type Last, type Ours } from './match-plan.ts';
 import { siteIn } from './sites.ts';
 import { moveText } from './live-logic.ts';
-import type { Card } from './cards.ts';
+import { nice, type Card } from './cards.ts';
 import type { MapData } from './data.ts';
 
 const day = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString(
@@ -13,7 +13,8 @@ const day = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString(
 );
 
 /** Our last games against them, before anything else. */
-export function LastTime({ data, last, map, name, rounds }: {
+export function LastTime({ data, last, map, name, rounds, open }: {
+  open: boolean;
   data: MapData;
   last: Last;
   map: string;
@@ -27,13 +28,13 @@ export function LastTime({ data, last, map, name, rounds }: {
         ? 'We won'
         : 'We lost'} on {m.name}, {day(g.date)}. We took {side(g.attack)} attack rounds and {side(g.defend)} defence rounds.</span>
       </p>
-        {last.did.length > 0 ? <><p>What they repeated against us:</p>
+        {last.did.length > 0 ? <details open={open}><summary>What they repeated against us</summary>
           <ul>{last.did.map((x) => <li key={`${x.player}${x.ability}${x.place}`}><b>{moveText(
             data,
             map,
             x
           )}</b> in {x.vs[0]} of {x.vs[1]} rounds</li>)}</ul>
-        </> : <p>They did not repeat one ability at one place in half of the rounds.</p>}</>
+        </details> : <p>They did not repeat one ability at one place in half of the rounds.</p>}</>
       : <p>We have not played {name} on {m.name} in this data.</p>}
     {last.other.length > 0 && <p className="small">Other maps: {last.other.map((x) => `${data.maps[x.map]?.name
     ?? x.map[0].toUpperCase() + x.map.slice(1)} ${x.us}-${x.them}`).join(', ')}.</p>}
@@ -43,9 +44,17 @@ export function LastTime({ data, last, map, name, rounds }: {
   </div>;
 }
 
+/** The count itself, and a warning when the last match looked different. The rest is one tap away. */
+const shortProof = (proof: string) => [proof.split(/\. (?=[A-Z])/)[0].replace(/\.?$/, '.'),
+  proof.match(/But in their latest match.*$/)?.[0], proof.includes('may have stopped') && 'In the last match they may have stopped doing it.'].filter(Boolean).join(' ');
+
 /** One call: what we see, what we do, and what if it does not come. */
-export function Call({ n, card, five, home, before, proof, more, says, pick, onChange, children }: {
+export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, onChange, children }: {
+  /** The small map with their spot and our way. */
+  map?: (to: string | null) => ReactNode;
   n: number;
+  /** False shows the finished words to read, true the boxes to change them. */
+  editing: boolean;
   five: Ours[];
   card: Card;
   /** The site where their habit is: naming it in the way out is no mistake. */
@@ -64,6 +73,23 @@ export function Call({ n, card, five, home, before, proof, more, says, pick, onC
     old = no.match(/\b[A-C] Site\b/g)?.find((s) => !we.includes(s) && s !== to && s !== home),
     // Call 1 was changed, and this one still waits for the old site.
     late = before && we.match(/when ([A-C] Site) is full/)?.[1], stale = late && late !== before && to !== before ? late : null;
+  const warnings = <>
+    {to && old && <p className="unsure">This still says {old}, but the call goes to {to}. <button type="button" className="link"
+      onClick={() => onChange({ detail: joinDo(all, no.replaceAll(old, to)) })}>Change it to {to}</button></p>}
+    {before && to === before && <p className="unsure">Call 1 goes to {to} too, so this is no switch. Choose another site here.</p>}
+    {stale && <p className="unsure">This still waits for {stale}, but call 1 goes to {before}. <button type="button" className="link"
+      onClick={() => onChange({ detail: joinDo(joinLead(lead, we.replaceAll(stale, before!)), no) })}>Change it to {before}</button></p>}
+  </>;
+  if (!editing) return <article className="card stop read" aria-label={`Call ${n}`}>
+    <h4 className="call-head">Call {n}{lead && <span>{lead.name} leads</span>}</h4>
+    {map?.(to)}<p className="sign"><span>{says}</span> <b>{card.title}</b></p>
+    {we && <p className="do">{we}</p>}
+    {no && <p><b>If it does not come:</b> {no}</p>}
+    {warnings}
+    {proof && <p className="proofline">{shortProof(proof)}</p>}
+    <details className="why"><summary>Why this call</summary>
+      {proof && <p>{proof}</p>}{more && <p>{more}</p>}{children}</details>
+  </article>;
   return <fieldset className="card stop">
     <legend>Call {n}</legend>
     {pick}
@@ -87,23 +113,24 @@ export function Call({ n, card, five, home, before, proof, more, says, pick, onC
       value={no}
       maxLength={120}
       onChange={(e) => onChange({ detail: joinDo(all, e.target.value) })} /></label>
-    {to && old && <p className="unsure">This still says {old}, but the call goes to {to}. <button type="button" className="link"
-      onClick={() => onChange({ detail: joinDo(all, no.replaceAll(old, to)) })}>Change it to {to}</button></p>}
-    {before && to === before && <p className="unsure">Call 1 goes to {to} too, so this is no switch. Choose another site here.</p>}
-    {stale && <p className="unsure">This still waits for {stale}, but call 1 goes to {before}. <button type="button" className="link"
-      onClick={() => onChange({ detail: joinDo(joinLead(lead, we.replaceAll(stale, before!)), no) })}>Change it to {before}</button></p>}
+    {warnings}
     {children}
   </fieldset>;
 }
 
-export function Jobs({ jobs, onChange, onReset }: {
+export function Jobs({ jobs, editing, open, onChange, onReset }: {
+  open: boolean;
+  editing: boolean;
   jobs: (Job & { edited: boolean })[];
   onChange: (player: string, text: string) => void;
   onReset: (player: string) => void
 }) {
   return <><h3 className="part">One job for each player</h3>
-    <p>One line for attack and one for defence, short enough to remember. The site on defence is where they used their abilities most in our past rounds. "No call yet" means that nothing they do on that side is clear. The agent is the one they played most on this map, or on any map. Change any line.</p>
-    <ul className="jobs">{jobs.map((j) => <li key={j.player}><h4>{j.name}{j.agent && <span> {j.agent[0].toUpperCase()
+    {editing && <p>One line for attack and one for defence, short enough to remember. The site on defence is where they used their abilities most in our past rounds. "No call yet" means that nothing they do on that side is clear. The agent is the one they played most on this map, or on any map. Change any line.</p>}
+    {!editing ? <ul className="jobs">{jobs.map((j) => <li key={j.player}><details open={open}><summary><b>{j.name}</b>{j.agent && <span> {nice(j.agent)}</span>}</summary>
+      {j.text.split('\n').filter((l) => l.trim()).map((l) => <p key={l}>{l}</p>)}
+      {j.tell && <p className="small">{j.tell}</p>}</details></li>)}</ul>
+    : <ul className="jobs">{jobs.map((j) => <li key={j.player}><h4>{j.name}{j.agent && <span> {j.agent[0].toUpperCase()
       + j.agent.slice(1)}</span>}</h4>
       <textarea aria-label={`Job for ${j.name}`}
         rows={6}
@@ -112,7 +139,7 @@ export function Jobs({ jobs, onChange, onReset }: {
         onChange={(e) => onChange(j.player, e.target.value)} />
       {j.tell && <p className="small">{j.tell}</p>}
       {j.edited && <button type="button" className="link" onClick={() => onReset(j.player)}>Use the first
-        version</button>}</li>)}</ul>
+        version</button>}</li>)}</ul>}
   </>;
 }
 

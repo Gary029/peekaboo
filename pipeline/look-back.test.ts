@@ -1,3 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { FEW_MORE, hideInList, roundClock, type HabitMatches } from '../src/last-match.ts';
+import { findHabits } from '../src/cards.ts';
+import type { MapData } from '../src/data.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { geometry, lineupBefore, latestGame, lookBack, newest } from './look-back.ts';
@@ -171,4 +176,30 @@ test('the line-up is the one of the last match before the day, not the match its
 test('no earlier match: nothing to say, but the match is still listed', () => {
   const e = run(game('a-1', '2030-01-01', 'A', 'a1', 12, 12))!;
   assert.deepEqual(e, { date: '2030-01-01', opponent: 'Team A', habits: [] });
+});
+
+test('hidden numbers in a list of matches cannot be worked out from the total', () => {
+  assert.deepEqual(hideInList([11, 6, 0, 9]), [11, 6, 0, 9]);
+  // One alone, or several that must all be 1 or all be 4, would follow from the total.
+  assert.deepEqual(hideInList([11, 3, 7, 9]), [11, null, FEW_MORE, 9]);
+  assert.deepEqual(hideInList([5, 4, 6, 4]), [5, null, FEW_MORE, null]);
+  assert.deepEqual(hideInList([9, 2, 6, 3]), [9, null, 6, null]);
+});
+test('every habit lists its matches, and the published list hides 1 to 4', () => {
+  const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../public/results/${n}.json`), 'utf8')), d: MapData = read('map'),
+    lists: HabitMatches = read('habit-matches'), all = Object.keys(d.teams).flatMap((t) => Object.keys(d.maps).flatMap((m) => findHabits(d, t, m)));
+  assert.equal(Object.keys(lists).length, all.length);
+  for (const h of all) {
+    const l = lists[h.id], shown = l.matches.map((x) => x[2]);
+    assert.ok(l.n === h.n && l.rounds === h.rounds && l.matches.length === h.played, h.id);
+    assert.equal(l.matches.reduce((s, x) => s + x[3], 0), h.rounds, h.id);
+    assert.ok(shown.every((n) => n === null || n === FEW_MORE || n === 0 || n >= 5), h.id);
+    if (!shown.includes(null)) assert.equal(shown.reduce<number>((s, n) => s + n!, 0), h.n, h.id);
+  }
+});
+test('a round clock counts down, and after the plant there is no clock', () => {
+  assert.equal(roundClock(32), '1:08');
+  assert.equal(roundClock(95.4), '0:05');
+  assert.equal(roundClock(-4), 'before the round');
+  assert.equal(roundClock(70, 58), '12 s after the plant');
 });

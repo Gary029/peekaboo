@@ -51,7 +51,7 @@ with sync_playwright() as p:
                 page.locator('.roster').get_by_role('button', name=scout).click()
                 assert page.locator(section).is_visible(), (width, map_name, scout)
             page.locator('.roster').get_by_role('button', name='Practise it').click()
-            assert map_name in page.locator('#plan').get_by_label('Plan name').input_value()
+            assert f'on {map_name}' in page.locator('#plan .plan-top + p').inner_text()
             page.emulate_media(media='print')
             assert page.locator('.brief').is_visible()
             assert map_name in page.locator('.brief').inner_text()

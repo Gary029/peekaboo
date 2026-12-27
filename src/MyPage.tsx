@@ -9,6 +9,8 @@ import type { MapData, UsualData } from './data.ts';
 import { myPage } from './my-page.ts';
 import { forPlayer, type PlayerFile } from './player-logic.ts';
 import type { Orders } from './player-side.ts';
+import { MiniMap } from './MiniMap.tsx';
+import { siteIn } from './sites.ts';
 import { Toy } from './Toy.tsx';
 import { usualProof, usualTitle } from './usual.ts';
 
@@ -54,10 +56,9 @@ export function MyPageView({ data, usual, orders, standing, live, spike, me, onM
             <p className="small">{page.job.name}{page.job.agent && `, ${nice(page.job.agent)}`},
               against {name} on {where}. Your coach can change it in the match plan.</p></div>
         </div>
-        <AskBoo data={data} live={live} orders={orders} spike={spike} me={me} />
-        <div className="my-cards">
+        <div className="my-cards one">
           <article><h3>Who I watch</h3>
-            {page.watch ? <><h4>{page.watch.title}</h4><p>{page.watch.we}</p>{page.watch.ifNot && <p><b>If it does not
+            {page.watch ? <>{page.watch.habit && <div className="mini"><MiniMap g={data.maps[orders.map]} place={page.watch.habit.place} to={page.watch.habit.side === 'defend' ? siteIn(page.watch.we) : null} /></div>}<h4>{page.watch.title}</h4><p>{page.watch.we.replace(`${page.job.name} (${nice(page.job.agent ?? '')}) leads.`, 'You lead.')}</p>{page.watch.ifNot && <p><b>If it does not
                 come:</b> {page.watch.ifNot}</p>}
                 {page.watch.proof && <details>
                   <summary>The numbers</summary>
@@ -66,7 +67,9 @@ export function MyPageView({ data, usual, orders, standing, live, spike, me, onM
                   <button type="button" onClick={() => onShow(page.watch!.habit!)}>See it on the map</button>
                 </div>}</>
               : <p>There is no call against {name} here yet. Ask your coach.</p>}</article>
-          <article><h3>What they can read about me</h3>
+        </div>
+        <AskBoo data={data} live={live} orders={orders} spike={spike} me={me} />
+        <details className="fold"><summary>What they can read about me</summary><div className="my-cards one"><article>
             {page.tells.map((h) => <div key={h.id} className="tell">
               <h4>{nice(h.ability)} from {data.maps[orders.map].places[h.place].name}, {h.side === 'attack'
                 ? 'attack'
@@ -84,19 +87,20 @@ export function MyPageView({ data, usual, orders, standing, live, spike, me, onM
             {!page.tells.length && !page.person && <p>Nothing clear on {where}. Good: keep it that way.</p>}
             {page.tells[0] && <div className="actions">
               <button type="button" onClick={() => onShow(page.tells[0])}>See it on the map</button>
-            </div>}</article>
-          <article><h3>One thing to practise</h3><p>{page.practise.what}</p>
+            </div>}</article></div></details>
+        <details className="fold"><summary>One thing to practise</summary><div className="my-cards one">
+          <article><p>{page.practise.what}</p>
             <p className="small">{page.practise.done}</p>
             <div className="actions">
               <button type="button" className="main" onClick={onTrain}>Practise with Boo</button>
             </div>
           </article>
-        </div>
-        {say && row && <div className="my-job note">
-          <div><h3>From your past rounds</h3><p><b className="tag">Keep it</b> {say.good}</p><p><b className="tag">Look
+        </div></details>
+        {say && row && <details className="fold"><summary>From your past rounds</summary><div className="my-job note">
+          <div><p><b className="tag">Keep it</b> {say.good}</p><p><b className="tag">Look
             at this</b> {say.next}</p><p className="small">From {row.rounds} rounds in {row.matches} matches, on all
             four maps. This is about rounds, not about how good you are.</p></div>
-        </div>}
+        </div></details>}
         <p className="small">The counts are real. What to do about them is our suggestion, so talk to your coach
           first.</p>
       </>}

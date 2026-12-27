@@ -21,7 +21,14 @@ with sync_playwright() as p:
     versus, plan, live = page.locator('.versus select'), page.locator('#plan'), page.locator('#live')
     versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven')
 
-    # The match plan: last time first, three calls, five jobs, and a job the coach changed stays changed.
+    # The match plan opens as something to read. Its count can be checked match by match, and with the data also round by round.
+    unfold = lambda: plan.locator('.fold, .last details').evaluate_all('l => l.forEach((x) => { x.open = true; })'); unfold()
+    assert plan.locator('textarea').count() == 0 and plan.locator('.minimap').count() == 3
+    if width < 760: assert page.evaluate("[...document.querySelectorAll('#plan .fold')].forEach((x) => { x.open = false; }) ?? document.documentElement.scrollHeight") < 4200
+    first = plan.locator('.card.stop').first; first.get_by_text('Why this call').click(); first.get_by_text('matches behind this').click()
+    first.locator('table').wait_for(); assert first.locator('tbody tr').count() == 6 and '20 Jul' in first.locator('tbody tr').first.inner_text() and fits()
+    unfold(); first.get_by_text('Why this call').click(); change = lambda: plan.get_by_role('button', name='Change the plan').click(); change()
+    # Last time first, three calls, five jobs, and a job the coach changed stays changed.
     assert 'We lost on Haven' in plan.locator('.last').inner_text() and '9:13' in plan.locator('.score').inner_text().replace('\n', '')
     assert plan.locator('.card.stop').count() == 3 and plan.locator('.jobs li').count() == 5 and fits()
     plan.get_by_text('Why this call').first.click()
@@ -30,7 +37,7 @@ with sync_playwright() as p:
     if shots: plan.screenshot(path=f'{shots}/plan-{width}.png')
     job = plan.locator('.jobs textarea').first; first = job.input_value(); job.fill('Break the Alarmbot, then wait.')
     plan.get_by_role('button', name='Save plan').click(); plan.locator('.say').get_by_text('saved').wait_for()
-    page.reload(wait_until='networkidle'); versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven')
+    page.reload(wait_until='networkidle'); versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven'); change(); unfold()
     assert plan.locator('.jobs textarea').first.input_value() == first
     plan.locator('.saved button').first.click(); assert plan.locator('.jobs textarea').first.input_value() == 'Break the Alarmbot, then wait.'
     plan.get_by_role('button', name='Use the first version').click(); assert plan.locator('.jobs textarea').first.input_value() == first

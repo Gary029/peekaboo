@@ -26,6 +26,7 @@ with sync_playwright() as p:
         assert candidates and any(x['pooled'] for x in candidates)
         assert any(any(a['kind'] == 'timing' for a in x['answers']) for x in candidates)
         page.locator('.roster').get_by_role('button', name='Practise it').click()
+        page.locator('#plan').get_by_role('button', name='Change the plan').click()
         versus = page.locator('.versus')
         for choice in candidates:
             versus.get_by_label('Opponent').select_option(value=choice['team'])
@@ -39,6 +40,7 @@ with sync_playwright() as p:
             better = [a for a in choice['answers'] if a['with']['wins'] / a['with']['rounds'] > a['without']['wins'] / a['without']['rounds']]
             assert panel.get_by_role('button', name='Add to card').count() == len(better), (width, choice)
             choice['better'] = len(better)
+            page.locator('#plan .fold').evaluate_all('l => l.forEach((x) => { x.open = true; })')
             assert 'not a promise' in page.locator('#plan').inner_text()
             assert ('also counts other teams' in panel.inner_text()) == choice['pooled']
             assert page.evaluate('document.documentElement.scrollWidth <= document.documentElement.clientWidth'), (width, choice)

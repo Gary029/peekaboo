@@ -16,7 +16,10 @@ export const TOPICS = {
   our_money: 'What do we do on a save round?', lost_pistol: 'What if we lose the pistol?',
   evidence: 'How do you know that?', live_now: 'Where are they now?', predict: 'Will we win?', coach_said: 'What did the coach say?', feelings: 'I am nervous.',
   settings: 'Help with my aim.', hello: 'Hi Boo!', off_topic: 'Something else', worked: 'It worked.', failed: 'It did not work.', undo: 'Take that back.',
-  score: 'How many tries so far?', next: 'Next try.'
+  score: 'How many tries so far?', next: 'Next try.',
+  last_result: 'Did we beat them last time?', plan_b: 'What is plan B?', nobody_calls: 'What if nobody makes a call?', one_thing: 'What is the most important thing?',
+  what_is_it: 'What does an ability do?', who_helps_me: 'Who flashes or smokes for me?', which_first: 'Which ability first?', not_counted: 'What do you not count?',
+  our_risk: 'What is the weak point of our plan?', avoid: 'What should I not do?', why_call: 'Why this call?', check_call: 'How do we test the call?', spike_who: 'Who carries the spike?'
 } as const;
 export type Topic = keyof typeof TOPICS;
 /** Not offered as a button: they are no questions. */

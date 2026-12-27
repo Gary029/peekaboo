@@ -5,7 +5,8 @@ Each test learns from earlier matches and is checked on later ones. The numbers 
 | Question | Result |
 | --- | --- |
 | Can we tell where a player will use an ability? | 7.9% lower error (log loss) than the league average, on 44,364 plays (printed only) |
-| Do ability habits come back? | 1,223 habits: 67% of rounds before, 57% in the next match, 30% for other teams |
+| Do ability habits come back? | 1,223 habits in 472 matches: 67% of rounds before, 57% in the next match (95% range 55 to 59%), 30% for other teams. That is 25 to 28 points above other teams. The ranges draw whole matches again, because habits of one match are not independent |
+| Is it the same for Game Changers teams? | Yes. 962 habits in 387 matches: 68% before, 58% in the next match (55 to 60%), 31% for other teams |
 | Does the last match say more? | Yes. Habits seen in the last match (1,051): 68% before, 59% in the next one, 31% for other teams. Habits missing from it (172): 58%, then 42%, others 27%. The match plan ranks them lower |
 | Would the list have helped in the last match? | 19 habits listed the day before, in 24 pairs of opponent and map: 9 came back, 3 did not, and 7 could not be tested, because the player had under 5 such rounds in that match. A small test, shown in the app for each opponent |
 | Do players keep taking the first fight? | Barely. 207 habits: 47% of rounds before, 31% in the next match, 26% for others on the same agent |

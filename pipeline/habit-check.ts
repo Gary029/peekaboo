@@ -46,6 +46,8 @@ const add = (s: Sum, rounds: number, places: Map<number, number>) => {
 };
 /** `last`: was it there in the match before this one? Null when that match had under five rounds of it. */
 type Test = {
+  game: string;
+  /** A team from Game Changers events. */ gc: boolean;
   last: boolean | null;
   before: number;
   forecast: number;
@@ -54,6 +56,7 @@ type Test = {
   rounds: number;
   placed: boolean
 };
+const gcTeams = new Set(readCsv(join(DATA_DIR, 'meta/teams.csv')).filter((t) => t.title === 'val' && t.events.includes('Game Changers')).map((t) => t.team_id));
 const tests: Test[] = [];
 for (const map of MAPS) {
   const rounds = all.filter((r) => r.map === map).map((r) => forMap(
@@ -102,6 +105,8 @@ for (const map of MAPS) {
           const usual = ((l.places.get(p)?.[0] ?? 0) - (t?.places.get(p)?.[0] ?? 0)) / others;
           const l1 = newest.get(f.mine);
           if (isHabit(n, s.rounds, seen, usual)) tests.push({
+            game: game[0].game,
+            gc: gcTeams.has(f.mine.split('|')[0]),
             last: l1 ? lastMatch('', l1.places.get(p) ?? 0, l1.rounds, n / s.rounds, usual).back : null,
             before: n / s.rounds,
             forecast: blended(n, s.rounds, usual),
@@ -139,12 +144,32 @@ const report = (name: string, ts: Test[]) => {
 };
 const table = [
   report('all habits', tests),
+  report('Game Changers teams', tests.filter((t) => t.gc)),
   report('placed', tests.filter((t) => t.placed)),
   report('smokes and recon', tests.filter((t) => !t.placed)),
   report('in the last match', tests.filter((t) => t.last === true)),
   report('not in the last match', tests.filter((t) => t.last === false))
 ];
 console.table(table);
+/** 95% ranges. Habits of one match are not independent, so whole matches are drawn again, 2,000 times, with a fixed seed. */
+const ranges = (ts: Test[]) => {
+  let seed = 1;
+  const random = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+  const sums = [...Map.groupBy(ts, (t) => t.game).values()].map((g) => [g.length, g.reduce((s, t) => s + t.n / t.rounds, 0), g.reduce((s, t) => s + t.usual, 0)]),
+    draws = Array.from({ length: 2000 }, () => {
+      const v = [0, 0, 0];
+      for (let i = 0; i < sums.length; i++) sums[Math.floor(random() * sums.length)].forEach((x, k) => { v[k] += x; });
+      return [v[1] / v[0], (v[1] - v[2]) / v[0]];
+    }),
+    range = (k: number) => { const l = draws.map((d) => d[k]).sort((a, b) => a - b); return [+l[49].toFixed(3), +l[1949].toFixed(3)]; };
+  return { matches: sums.length, next: range(0), above: range(1) };
+};
+const gc = tests.filter((t) => t.gc), avg = (ts: Test[], f: (t: Test) => number) => +(ts.reduce((s, t) => s + f(t), 0) / ts.length).toFixed(3);
+const range = ranges(tests), changers = { tests: gc.length, before: avg(gc, (t) => t.before), next: avg(gc, (t) => t.n / t.rounds), others: avg(gc, (t) => t.usual), range: ranges(gc) };
+console.log('95% ranges', range, 'Game Changers', changers);
 const mean = (f: (t: Test) => number) => +(tests.reduce((s, t) => s + f(t), 0) / tests.length).toFixed(3);
 // For the chart: how many habits fall in each 10% step before and in the next match. Totals only, no players or matches.
 const step = (v: number) => Math.min(9, Math.floor(v * 10)),
@@ -161,6 +186,8 @@ writeFileSync(
     before: mean((t) => t.before),
     next: mean((t) => t.n / t.rounds),
     others: mean((t) => t.usual),
+    range,
+    changers,
     spread
   })
 );

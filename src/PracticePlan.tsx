@@ -15,7 +15,7 @@ export function PracticePlanView({ hours, onHours, maps, map, calls, most: often
 }) {
   const plan = practicePlan(hours, maps, map, calls, often), games = scrims(plan), most = maps.find((m) => !m.out) ?? maps[0],
     first = maps.find((m) => m.map === map) ?? most;
-  return <div className="practice"><h3 className="part">Practice plan</h3>
+  return <div className="practice">
     <label className="hours">Practice hours before the match<select value={hours}
       onChange={(e) => onHours(Number(e.target.value))}>{HOURS.map((h) => <option key={h} value={h}>{h} {h === 1
       ? 'hour'

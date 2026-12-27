@@ -1,4 +1,5 @@
 // Messy questions, as players type them, and what the trained model makes of them (27 December 2026).
+import { explained } from '../src/ability-facts.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ import { hear } from '../src/listen.ts';
 import { fresh } from '../src/live-logic.ts';
 import { jobsFor, ourFive, pickCalls } from '../src/match-plan.ts';
 import { myPage } from '../src/my-page.ts';
-import { hearPlayer, type Orders } from '../src/player-side.ts';
+import { aboutPast, hearPlayer, type Orders } from '../src/player-side.ts';
 import type { LiveData } from './live.ts';
 import { useModel } from '../src/understand.ts';
 
@@ -94,4 +95,21 @@ test('a player who does not lead the first call watches what comes to the site t
     if (w && w.call === 0) assert.ok(w.we.includes(j.post!) && / at [ABC] /.test(w.title));
   }
   assert.equal(o.jobs.length, d.lineup[CLOUD9_GC].length);
+});
+test('the newer questions get their own answer', () => {
+  assert.match(ask('gia', 'how long does my smoke last'), /about 15 seconds/);
+  assert.match(ask('leelee', 'what does seize do'), /Seize holds/);
+  assert.match(ask('yunie', 'did we beat them last time'), /we (?:won|lost|drew) \d+ to \d+/);
+  assert.match(ask('marceline', 'what is plan b'), /call 2/);
+  assert.match(ask('sarie', 'do they push through smoke'), /do not count that/);
+  assert.match(ask('yunie', 'why do we start with this call'), /starts from a habit/);
+});
+test('every ability that Boo explains is a real one', () => {
+  const real = new Set(d.abilities.map((r) => r[5]));
+  for (const a of explained) assert.ok(real.has(a) || ['nebula', 'high-tide', 'cove'].includes(a), a);
+});
+test('a question about past rounds is not taken for a report of this round', () => {
+  assert.ok(aboutPast('Where do they attack most?', ['They attack']));
+  assert.ok(!aboutPast('they attack A, where next', ['They attack']));
+  assert.ok(!aboutPast('three at A, where do they go', ['They attack', '3 at A']));
 });

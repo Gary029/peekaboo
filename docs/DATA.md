@@ -23,6 +23,8 @@ One match is a small sample. Before this rule, most numbers in a single match we
 
 **Other files with numbers from one match:** the last match of a habit (`usual.json`, `look-back.json`) and a team against Cloud9 GC (`live.json`) also hide 1 to 4. The app then says "1 to 4 of 12 rounds". A zero is shown.
 
+**The matches behind a habit** (`habit-matches.json`): for each match the date, the opponent, the rounds played and the count. 1 to 4 is hidden. When a hidden number could be worked out from the total, the next smallest number is hidden too and shown as "5 or more". The app lists single rounds only when the match data is on that computer (`npm run dev` reads `evidence.json` from the private folder); a build never contains them.
+
 **Files that name single rounds:** `watch.json`, `surprises.json` and `pistol.json` are short lists of examples to watch. An entry has the date, opponent, map, round number, who won, and in the first two the one play it is about. GRID's match numbers and the chance of winning second by second were taken out on 26 December 2026; older commits still have them.
 
 The limit is `HIDE` in `src/bots.ts`. `pipeline/bot-files.test.ts` fails if one of these files shows a smaller number, and `pipeline/watch.test.ts` fails if a GRID match number comes back. Matches that a user adds stay exact, because they never leave the browser.

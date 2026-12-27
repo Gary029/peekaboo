@@ -29,7 +29,7 @@ with sync_playwright() as p:
     live.locator('select:visible').last.select_option(index=1)
     before = page.evaluate('starts.length'); live.get_by_role('button', name='Say my job').click(); page.wait_for_function(f'starts.length > {before}')
     assert page.evaluate('device.length') == 0, page.evaluate('device')
-    page.locator('.roster button').nth(1).click(); page.locator('#plan .jobs textarea').first.fill('Wait for me at the big door.')
+    page.locator('.roster button').nth(1).click(); page.locator('#plan').get_by_role('button', name='Change the plan').click(); page.locator('#plan .jobs textarea').first.fill('Wait for me at the big door.')
     page.get_by_role('button', name='Talk to Boo').first.click(); live.get_by_role('button', name='Say my job').click()
     page.wait_for_function('device.length === 1'); assert 'big door' in page.evaluate('device[0]')
     assert not errors and not missing, (errors, missing)

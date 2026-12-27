@@ -43,9 +43,14 @@ export const callText = (o: Orders, i: number) => {
 /** The result of a try, for the copying side and for our players. */
 export const heardResult = (said: string): 'good' | 'bad' | null => {
   const t = plain(said);
+  if (/^ (?:so |and |but )?(?:did|do|does|have|has) (?:we|they|i|you|it)\b/.test(t)) return null; // a question without its mark
   return /\b(didnt|did not|doesnt|not|never) (really )?(work|do|did|get)|\bfailed\b|\bmissed\b|\bno good\b|^ no $/.test(
     t) ? 'bad' : /\b(it |that )?worked\b|\bi did (it|my job)\b|^ (yes|done|good) $/.test(t) ? 'good' : null;
 };
+
+/** A question about their past rounds, such as "where do they attack most?", and not about this round. `heard`: what the round heard in it. */
+export const aboutPast = (said: string, heard: string[]) => heard.every((x) => /^(I count only their abilities|I need a place)/.test(x)
+  || (/^They (?:attack|defend)$/.test(x) && /\b(?:do|does|did|who|which|how)\b/i.test(said) && !/\b(?:next|now|going|this round)\b/i.test(said)));
 
 export const DID_YOU_MEAN = 'I am not sure what you mean. Is it one of these?';
 /** What Boo does with a sentence: an answer, the result of a try, or up to two questions it can answer. */

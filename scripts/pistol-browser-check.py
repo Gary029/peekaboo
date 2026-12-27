@@ -30,6 +30,7 @@ with sync_playwright() as p:
     rows = open(d.value.path(), encoding='utf-8-sig').read().strip().splitlines()
     assert len(rows) == screen.locator('.rounds li').count() + 1 and rows[0].startswith('date,team'), rows[:2]
     screen.get_by_role('button', name='Practise against it').first.click()
+    page.locator('#plan').get_by_role('button', name='Change the plan').click(); page.locator('#plan .fold').evaluate_all('l => l.forEach((x) => { x.open = true; })')
     assert any('Pistol: beat' in v for v in page.locator('#plan input').evaluate_all('i => i.map(x => x.value)'))
     page.evaluate('window.print = () => {}')
     page.get_by_role('button', name='Coach page').click()

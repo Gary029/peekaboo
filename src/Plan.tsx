@@ -39,6 +39,8 @@ import {
 } from './match-plan.ts';
 import { Call, Jobs, LastTime } from './MatchPlan.tsx';
 import { PracticePlanView } from './PracticePlan.tsx';
+import { MiniKey, MiniMap } from './MiniMap.tsx';
+import { RoundsBehind } from './Rounds.tsx';
 import { mapOrder, practicePlan } from './practice-plan.ts';
 import type { Orders } from './player-side.ts';
 import { siteIn, siteOfPlace } from './sites.ts';
@@ -145,6 +147,8 @@ export function PlanView({
     setHoursOnly(h);
     try { localStorage.setItem(HOURS, String(h)); } catch { /* only this visit */ }
   };
+  // The plan opens as something to read. A wide screen has room for the parts that a phone keeps folded.
+  const [editing, setEditing] = useState(false), [wide] = useState(() => matchMedia('(min-width: 761px)').matches);
   const [sheet, setSheet] = useState<Sheet>('coach'), print = (s: Sheet) => {
     flushSync(() => setSheet(s));
     window.print();
@@ -341,17 +345,19 @@ export function PlanView({
   return (
     <>
       <section id="plan" className="plan" aria-labelledby="plan-title">
-        <h2 id="plan-title">Match plan</h2>
-        <p>What to do against {plan.opponent} on {where}: at most three calls and one job for each player. Peekaboo
-          writes a first version from the counts. You change the words.</p>
-        <LastTime data={data} last={last} map={map} name={plan.opponent} rounds={known} />
+        <div className="plan-top"><h2 id="plan-title">Match plan</h2>
+          <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Change the plan'}</button></div>
+        <p>{plan.opponent} on {where}: at most three calls, and one job for each player.{editing && ' Peekaboo wrote the first version from the counts. Change any word.'}</p>
+        <LastTime data={data} last={last} map={map} name={plan.opponent} rounds={known} open={wide} />
         <h3 className="part">{filled.length ? 'What they do, and what we do' : 'Your calls'}</h3>
         {!filled.length && known > 0 && <p>Nothing stood out in their {known} rounds here. Write your own call, or add
           one from Pe or Boo.</p>}
         <div className="cards">
           {calls.map((c, i) => {
             const h = habitOf(c);
-            return <Call key={i} n={i + 1} home={h ? siteOfPlace(data, map, h.place) : null}
+            if (!editing && !c.title.trim()) return null;
+            return <Call key={i} n={i + 1} editing={editing}
+              map={h ? (to) => <div className="mini"><MiniMap g={data.maps[map]} place={h.place} to={h.side === 'defend' ? to : null} /><MiniKey to={h.side === 'defend' ? to : null} /></div> : undefined} home={h ? siteOfPlace(data, map, h.place) : null}
               before={i === 1 && weAttack(c.title) && weAttack(calls[0].title) && c.title.trim() ? siteIn(splitDo(calls[0].detail)[0]) : null} five={five} card={c} proof={evidence(c)} more={extra(c)}
               says={c.habit.startsWith(PLAIN) ? 'Our plan' : weAttack(c.title) ? 'Watch for' : h && inMost(h) ? 'We expect' : 'If we see'} onChange={(x) => edit(i, x)}
               pick={theirs.length + soFar.length + people.length > 0 && <label>From the counts<select value={chosen(c)}
@@ -366,6 +372,7 @@ export function PlanView({
                   value={x.id}>{label(x)}</option>)}</optgroup>}
               </select></label>}>
               {h && <button type="button" className="link" onClick={() => onShow(h)}>See it on the map</button>}
+              {h && !/^(?:seen|many)\|/.test(h.id) && <RoundsBehind data={data} habit={h} />}
               {h && answers && !/^(?:seen|many)\|/.test(h.id) && <details>
                 <summary>What other teams did against it</summary>
                 <Answers data={data}
@@ -378,9 +385,12 @@ export function PlanView({
         </div>
         {old && <p className="small" role="status">Call {old.i + 1} has new words. <button type="button" className="link"
           onClick={() => { edit(old.i, old.card); setOld(null); }}>Bring the old call back</button></p>}
-        <Jobs jobs={jobs} onChange={setJob} onReset={(p) => setJob(p, null)} />
+        <Jobs jobs={jobs} editing={editing} open={wide} onChange={setJob} onReset={(p) => setJob(p, null)} />
         <div className="actions next"><button type="button" onClick={onPages}>Next: open a player's page</button></div>
-        {(hide.title.trim() || ours.length > 0) && <fieldset className="card hide">
+        {!editing && plan.notes.trim() && <p className="pre"><b>Notes:</b> {plan.notes}</p>}
+        {!editing && hide.title.trim() && <details className="fold" open={wide}><summary>Ours to change: {hide.title}</summary>
+          <p>{hide.detail}</p>{evidence(hide) && <p className="proofline">{evidence(hide)}</p>}</details>}
+        {editing && (hide.title.trim() || ours.length > 0) && <fieldset className="card hide">
           <legend>Ours to change</legend>
           {ours.length > 0 && <label>What others can read about us<select value={habitOf(hide) ? hide.habit : ''}
             onChange={(e) => {
@@ -395,18 +405,19 @@ export function PlanView({
             maxLength={280}
             onChange={(e) => edit(HIDE, { detail: e.target.value })} /></label>}
         </fieldset>}
-        <label className="notes">Notes<textarea rows={3}
+        {editing && <label className="notes">Notes<textarea rows={3}
           value={plan.notes}
           maxLength={NOTES}
           onChange={(e) => {
             setSay('');
             setPlan({ ...plan, notes: e.target.value });
-          }} /></label>
-        <p className="small">The counts are real. What we do about them is our suggestion, not a tested answer.{check
+          }} /></label>}
+        <details className="fold" open={wide}><summary>How sure is this?</summary><p className="small">The counts are real. What we do about them is our suggestion, not a tested answer.{check
           && ` Habits fade: ${check.tests} habits picked this way came up in ${pct(check.before)} of rounds before and ${pct(
             check.next)} in the next match (other teams: ${pct(check.others)}).`} {answers
-          && checkText(answersCheck)}</p>
+          && checkText(answersCheck)}</p></details>
 
+        <details className="fold" open={wide}><summary>Practice plan: {hours} {hours === 1 ? 'hour' : 'hours'}</summary>
         <PracticePlanView hours={hours}
           most={often}
           onHours={setHours}
@@ -421,7 +432,8 @@ export function PlanView({
             onMatch({ team, map: m });
             document.getElementById('plan')?.scrollIntoView();
           }} />
-        {drill.title.trim() && <fieldset className="card rehearse">
+        {!editing && drill.title.trim() && <div><h4>Extra drill: {drill.title}</h4><p className="pre">{drill.detail}</p></div>}
+        {editing && drill.title.trim() && <fieldset className="card rehearse">
           <legend>Extra drill</legend>
           <label>Drill<input value={drill.title}
             maxLength={80}
@@ -433,13 +445,14 @@ export function PlanView({
           <button type="button" className="link" onClick={() => edit(EXTRA, blank('rehearse'))}>Remove the drill
           </button>
         </fieldset>}
+        </details>
 
-        <div className="filters"><label className="wide">Plan name<input value={plan.title}
+        {editing && <div className="filters"><label className="wide">Plan name<input value={plan.title}
           maxLength={80}
           onChange={(e) => {
             setSay('');
             setPlan({ ...plan, title: e.target.value });
-          }} /></label></div>
+          }} /></label></div>}
         <div className="actions">
           <button type="button" className="main" disabled={busy} onClick={store}>{saved && !saved.key
           && !saved.id.startsWith('local-') ? 'Save my copy' : 'Save plan'}</button>
@@ -460,7 +473,7 @@ export function PlanView({
             }) : setSure(true))}>{sure ? 'Yes, delete it' : 'Delete'}</button>}
         </div>
         <p className="say" role="status">{say}</p>
-        <h3 className="part">Take it to the team</h3>
+        <details className="fold" open={wide}><summary>Take it to the team: print, Discord, spreadsheet</summary>
         <ul className="take">
           <li>
             <button type="button" onClick={() => print('coach')}>Coach page</button>
@@ -484,7 +497,7 @@ export function PlanView({
             <span>{rounds} of Boo's rounds with date, round and second, for a spreadsheet.</span></li>}
         </ul>
         <p className="small">VALORANT cannot load plans or bots from another app, so these are for people to read. Study
-          them before the match: many events do not let players use notes while they play.</p>
+          them before the match: many events do not let players use notes while they play.</p></details>
         {mine.length > 0 && <div className="saved"><span>Saved plans:</span>{mine.map((p) => <button key={p.id}
           type="button"
           disabled={busy}

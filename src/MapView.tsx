@@ -3,6 +3,7 @@ import { TYPES, typeOf, type AgentType } from './agent-types.ts';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { day, type MatchUp, type Spot } from './Boo';
 import { holders } from './operator.ts';
+import { loadEvidence, type Evidence } from './Rounds.tsx';
 import { SoWhat } from './SoWhat.tsx';
 import { Map3D, ViewSwitch, type View } from './Map3D';
 import { findHabits, nice } from './cards.ts';
@@ -10,22 +11,6 @@ import { CLOUD9_GC, type MapData, type MapInfo, type Row, type Tally } from './d
 import { filterSlices, sliceChoices } from './slice-data.ts';
 import type { SliceFile } from '../pipeline/slices.ts';
 
-type RoundInfo = {
-  game: string;
-  date: string;
-  number: number;
-  patch: string;
-  round: number;
-  attack: string;
-  defend: string;
-  winner: string | null
-};
-/** The rounds behind each count. Match data, so only the local dev server has it. */
-type Evidence = {
-  abilities: Record<string, Record<string, Tally[]>>;
-  operator: Record<string, Record<string, Tally[]>>;
-  rounds: RoundInfo[]
-};
 type Pick = { kind: 'cell' | 'place'; id: number } | null;
 type Mode = 'abilities' | 'operator';
 const ALL = '*', SIDES = ['attack', 'defend'] as const;
@@ -77,7 +62,7 @@ export function MapView({ published, data, match, focus, ...look }: {
 } & Look) {
   const [evidence, setEvidence] = useState<Evidence | null>(null);
   useEffect(() => {
-    if (import.meta.env.DEV) fetch('/evidence.json').then((r) => (r.ok ? r.json() : null)).then(setEvidence, () => {});
+    loadEvidence().then(setEvidence);
   }, []);
   const clearest = useMemo(() => findHabits(data, match.team, match.map)[0] ?? null, [data, match]);
   return <MapScreen key={`${focus.count}|${data.teams[match.team]}|${data === published}`}

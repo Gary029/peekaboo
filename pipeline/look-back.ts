@@ -228,20 +228,19 @@ export function lookBack(
 
 /** One of today's habits in the latest match where the player had at least five rounds of that agent on that side. */
 export function newest(rounds: Round[], geo: Geometry, h: Habit): LastMatch | null {
-  const started = startDays(rounds), games = [...Map.groupBy(
-    rounds.filter((r) => r[h.side as 'attack' | 'defend'].team === h.team),
+  const did = perMatch(rounds, geo, h).find((x) => x.rounds >= MIN_LAST);
+  return did ? lastMatch(did.date, did.uses, did.rounds, h.n / h.rounds, h.usual) : null;
+}
+
+/** The habit in every match where the player had that agent on that side, newest first. Exact numbers: hide the small ones. */
+export function perMatch(rounds: Round[], geo: Geometry, h: Habit): (Uses & { date: string; against: string })[] {
+  const started = startDays(rounds), side = h.side as 'attack' | 'defend', games = [...Map.groupBy(
+    rounds.filter((r) => r[side].team === h.team),
     (r) => r.game
   ).values()].map((g) => ({ g, at: g.reduce((a, r) => (r.date > a ? r.date : a), '') })).sort((a, b) => b.at.localeCompare(
     a.at));
-  for (const { g } of games) {
+  return games.flatMap(({ g }) => {
     const did = after(g, geo, h.team, h);
-    if (did && did.rounds >= MIN_LAST) return lastMatch(
-      started.get(g[0].game)!,
-      did.uses,
-      did.rounds,
-      h.n / h.rounds,
-      h.usual
-    );
-  }
-  return null;
+    return did ? [{ ...did, date: started.get(g[0].game)!.slice(0, 10), against: g[0][side === 'attack' ? 'defend' : 'attack'].name }] : [];
+  });
 }

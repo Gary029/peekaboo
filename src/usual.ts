@@ -26,7 +26,9 @@ export const findUsual = (u: UsualData, id: string) => {
 export const KEEPS = { ability: 0.76, gone: 0.48, op: 0.64, stand: 0.5, first: 0.26 };
 /** What a habit is worth for the next match: how far it is above other teams, and how well its kind came back. */
 export const worth = (h: { gap: number; kind?: UsualPerson['kind'] }, last?: LastMatch) => h.gap * KEEPS[h.kind
-  ?? (last && !last.back ? 'gone' : 'ability')];
+  ?? (last && !last.back ? 'gone' : 'ability')]
+  // Another agent in their latest match here: the ability may not even be in the game.
+  * (last?.now ? 0.3 : 1);
 
 /** "often" only when it is at least half of the rounds. A lower number can still be far above other teams. */
 export const howOften = (p: UsualPerson) => (p.n / p.rounds >= 0.5 ? 'often' : 'sometimes');

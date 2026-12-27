@@ -40,6 +40,7 @@ with sync_playwright() as p:
     # The coach changes a job: the player reads the new words. The name is remembered, also by Boo's training.
     versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven')
     page.locator('.roster').get_by_role('button', name='Practise it').click()
+    page.locator('#plan').get_by_role('button', name='Change the plan').click()
     page.locator('.jobs textarea').nth(names.index('sarie')).fill('Watch the Garage door first.')
     page.get_by_role('button', name='My page', exact=True).click()
     me.locator('.tokens').get_by_role('button', name='sarie').click()
@@ -50,7 +51,7 @@ with sync_playwright() as p:
     me.get_by_role('button', name='See it on the map').first.click()
     assert page.locator('.stage > div:not([hidden]) svg').count() > 0 and not me.is_visible()
     page.get_by_role('button', name='My page', exact=True).click()
-    me.get_by_role('button', name='Practise with Boo').click()
+    me.get_by_text('One thing to practise').click(); me.get_by_role('button', name='Practise with Boo').click()
     live = page.locator('#live')
     assert live.get_by_label('Who are you?').locator('option:checked').text_content().startswith('sarie')
     assert 'Watch the Garage door first.' in live.locator('.bubble:visible').text_content()

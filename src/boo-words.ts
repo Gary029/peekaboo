@@ -32,7 +32,7 @@ function find(words: string[], who: string): [number, number] | null {
   return null;
 }
 const SHORT: [RegExp, string][] = [[/\bcam(?:era)?s?\b/, 'spycam'], [/\b(?:trips?|trip ?wires?|trap ?wires?)\b/, 'trapwire'], [/\bcages?\b/, 'cyber-cage'], [/\bprowl(?:ers?|s)?\b/, 'prowler'],
-  [/\b(?:darts?|recon)\b/, 'recon-bolt'], [/\b(?:nades?|moll(?:y|ies)|swarms?|swarm grenades?)\b/, 'nanoswarm'], [/\b(?:poison|clouds?|orb smoke)\b/, 'poison-cloud'], [/\bdrones?\b/, 'owl-drone'],
+  [/(?<!shock )\bdarts?\b|\brecon\b/, 'recon-bolt'], [/\b(?:nades?|moll(?:y|ies)|swarms?|swarm grenades?|nanos?)\b/, 'nanoswarm'], [/\b(?:poison|clouds?|orb smoke)\b/, 'poison-cloud'], [/\bdrones?\b/, 'owl-drone'],
   [/\bshock\w*\b/, 'shock-bolt'], [/\b(?:alarm ?bots?|bots?)\b/, 'alarmbot'], [/\bturrets?\b/, 'turret'], [/\b(?:toxic|screen|viper wall)\b/, 'toxic-screen'], [/\bhaunts?\b/, 'haunt'], [/\bvines?\b/, 'razorvine']];
 const KIND: [RegExp, (a: string) => boolean][] = [[/\bwalls?\w*\b/, (a) => abilityKind(a) === 'wall'], [/\bsmok\w*\b/, (a) => SMOKES.has(a)], [/\bflash\w*\b|\bblinds?\b/, (a) => abilityKind(a) === 'flash'],
   [/\btraps?\b|\bset ?ups?\b/, (a) => abilityKind(a) === 'trap'], [/\bscout\w*\b|\bscans?\b/, (a) => abilityKind(a) === 'scout']];
@@ -45,7 +45,7 @@ export type Heard = {
 };
 const EVERY = (d: MapData) => [...new Set(d.abilities.map((r) => r[5]))].sort((a, b) => b.length - a.length);
 export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
-  const mine = o.jobs.find((j) => j.player === me), t = slang(plain(said), mine?.name), words = t.trim().split(' '), mark = [...words];
+  const mine = o.jobs.find((j) => j.player === me), t = slang(plain(said), mine?.name).replace(/ (?:rather than|instead of) (?:going |to )?[abc](?: site)?(?= )/, ''), words = t.trim().split(' '), mark = [...words];
   const take = (who: string, as: string) => { const at = find(words, who); if (!at) return false; for (let k = 0; k < at[1]; k++) mark[at[0] + k] = k ? '' : as; return true; };
   const foe = (d.lineup[o.team] ?? []).find((p) => take(d.players[p] ?? p, 'xfoe')) ?? null, others = o.jobs.filter((j) => j !== mine);
   let mate = others.find((j) => take(j.name, 'xmate')) ?? null, agent: string | null = null;
@@ -62,11 +62,15 @@ export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
   // Abilities: the full name first, then short names, then the kind.
   const all = EVERY(d), full = all.filter((a) => t.includes(` ${nice(a).toLowerCase().replace(/[^a-z ]/g, ' ')}`)), short = SHORT.filter(([r]) => r.test(t)).map(([, a]) => a),
     kinds = KIND.filter(([r]) => r.test(t)).flatMap(([, f]) => all.filter(f)), things = [...new Set([...full, ...short, ...kinds])];
-  for (const a of full) take(nice(a), 'xability');
-  if (!full.length) for (const [r] of SHORT) { const w = t.match(r)?.[0].split(' ')[0], i = w ? mark.indexOf(w) : -1; if (i >= 0) mark[i] = 'xability'; }
+  // Whose ability it is says a lot about the question: "haunt timing" is about us, "turret spot" about them.
+  const ourTools = new Set(o.jobs.flatMap((j) => ownAbilities(d, j))), theirTools = new Set(d.abilities.filter((r) => r[0] === o.team && r[1] === o.map).map((r) => r[5])),
+    whose = (a: string) => (ourTools.has(a) === theirTools.has(a) ? 'xability' : ourTools.has(a) ? 'xours' : 'xtheirs');
+  for (const a of full) take(nice(a), whose(a));
+  if (!full.length) for (const [r, a] of SHORT) { const w = t.match(r)?.[0].split(' ')[0], i = w ? mark.indexOf(w) : -1; if (i >= 0) mark[i] = whose(a); }
   const letter = letterOfText(t) ?? t.match(/\b(d|e) (?:site|main|long)\b/)?.[1].toUpperCase() ?? null, sites = d.maps[o.map].places.filter((p) => p.kind === 'site').map((p) => p.name),
     places = d.maps[o.map].places.map((p, i) => ({ i, n: p.name.toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim() })).filter((p) => p.n.length > 3 && !/ site$/.test(p.n)).sort((a, b) => b.n.length - a.n.length),
-    place = places.find((p) => t.includes(` ${p.n} `))?.i ?? null, call = t.match(/\bcall (?:number )?(one|two|three|to|too|[1-3])\b|\b(first|second|third|1st|2nd|3rd) (?:call|one)\b/);
+    place = places.find((p) => t.includes(` ${p.n} `))?.i ?? null, call = t.match(/\bcall (?:number )?(one|two|three|to|too|[1-3])\b|\b(first|second|third|1st|2nd|3rd) (?:call|one|option|strat|play)\b/)
+      ?? t.match(/\b(?:option|number|plan) (one|two|three|[1-3])\b/);
   const num: Record<string, number> = { one: 1, two: 2, to: 2, too: 2, three: 3, first: 1, second: 2, third: 3, '1st': 1, '2nd': 2, '3rd': 3, four: 4, five: 5 },
     c = t.match(/\b([1-5]|one|two|three|four|five) ?(?:v|vs|versus|on|against) ?([1-5]|one|two|three|four|five)\b/), n = (x: string) => num[x] ?? Number(x);
   if (letter) { const l = letter.toLowerCase(), i = l === 'a' ? words.findIndex((w, k) => w === 'a' && letterOfText(` ${words.slice(Math.max(0, k - 1), k + 2).join(' ')} `) === 'A') : words.indexOf(l); if (i >= 0) mark[i] = 'xsite'; }

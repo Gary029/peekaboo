@@ -327,6 +327,11 @@ function Game({
         onPractise={put}
         onScore={setBoo} /></div>
       <div hidden={screen !== 'pe'}><PeView onMe={() => jump('me')}
+        orders={orders}
+        onTrain={() => {
+          setMode('training');
+          jump('live');
+        }}
         onPlan={() => jump('plan')}
         live={live}
         standing={standing}

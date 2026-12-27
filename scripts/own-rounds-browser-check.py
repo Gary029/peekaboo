@@ -43,6 +43,7 @@ with sync_playwright() as p:
     shown = lambda: (page.get_by_role('button', name='Know it').click(), page.locator('#pe').text_content())[1]
     assert '24 of 24 rounds' in shown() and 'Garage' in shown()
     page.get_by_role('button', name='Practise it').click()
+    page.locator('#plan').get_by_role('button', name='Change the plan').click()
     assert any('Garage' in x or 'Trapwire' in x for x in page.locator('#plan input, #plan textarea').evaluate_all('o => o.map(x => x.value)'))
     page.get_by_role('button', name='Open the map').click()
     page.wait_for_timeout(500)

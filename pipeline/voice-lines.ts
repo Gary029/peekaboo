@@ -1,6 +1,7 @@
 // Every piece Boo's voice can say with the counts we have, as a list for scripts/make-voice.py.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { explained } from '../src/ability-facts.ts';
 import { nice } from '../src/cards.ts';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import type { LookBackFile } from '../src/look-back-logic.ts';
@@ -18,7 +19,8 @@ useModel(read('boo-model'));
 /** Every question on a button, and the site questions once for each site. */
 export const QUESTIONS = [...Object.entries(TOPICS).filter(([k]) => !NO_BUTTON.has(k as Topic)).map(([, q]) => q),
   ...['A', 'B', 'C'].flatMap((l) => [`they rush ${l}`, `who holds ${l}`, `they stack ${l}`, `what is at ${l}`, `can we go ${l}`]),
-  'who trades me on attack', 'who trades me on defence', 'we are 4v5', 'we are 5v4', 'who leads call one', 'where do they plant fastest', 'thanks boo'];
+  'who trades me on attack', 'who trades me on defence', 'we are 4v5', 'we are 5v4', 'who leads call one', 'where do they plant fastest', 'thanks boo',
+  ...explained.map((a) => `what does ${nice(a)} do`), 'how long does Dark cover last', 'when should I ult'];
 
 export function voiceLines(): Map<string, string> {
   const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike: SpikeData = read('spike'),

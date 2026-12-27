@@ -1,5 +1,6 @@
 // What a coach can take out of Peekaboo: a message for the team chat, a list of rounds to watch, and a drill for a custom game.
-import { nice, type Card } from './cards.ts';
+import { nice, type Card, type Habit } from './cards.ts';
+import { roundClock } from './last-match.ts';
 import type { MapData, WatchData } from './data.ts';
 
 export type Sheet = 'coach' | 'players' | 'drill';
@@ -69,6 +70,15 @@ export function watchCsv(d: MapData, watch: WatchData, team: string, map: string
     ], ...rows
   ]);
 }
+
+/** Every round of one habit. Only on a computer that has the match data. */
+export const roundsCsv = (d: MapData, h: Habit, rounds: { date: string; attack: string; defend: string; number: number;
+  round: number; s: number | null; plant?: number | null; winner: string | null }[]) => csv([
+  ['date', 'team', 'against', 'map', 'map number', 'round', 'round clock', 'side', 'player', 'ability', 'place', 'result'],
+  ...rounds.map((r) => [r.date, d.teams[h.team], r[h.side === 'attack' ? 'defend' : 'attack'], d.maps[h.map].name, r.number, r.round,
+    r.s === null ? 'did not come' : roundClock(r.s, r.plant), h.side === 'attack' ? 'attack' : 'defence', d.players[h.player] ?? h.player, nice(h.ability),
+    d.maps[h.map].places[h.place].name, r.winner === d.teams[h.team] ? 'won' : 'lost'])
+]);
 
 /** VALORANT cannot load a plan, so these are the settings to switch on by hand in a custom game. */
 export const drillSteps = (map: string) => [

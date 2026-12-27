@@ -60,7 +60,8 @@ const everyone = new Set(all.flatMap((r) => [r.attack.team, r.defend.team])), le
 const counts = emptyCounts(),
   spans: Record<string, Span> = {},
   near: Record<string, number[]> = {},
-  seen = new Map<string, Round>();
+  seen = new Map<string, Round>(),
+  took = new Map<string, Set<string>>();
 const maps: Record<string, Grid & {
   name: string;
   label: string;
@@ -97,6 +98,13 @@ for (const map of MAPS) {
     addRound(counts, r, g, teams, played);
     addRound(leagueCounts, r, g, everyone, played);
     seen.set(`${r.game}|${r.round}`, r);
+    for (const side of ['attack', 'defend'] as const) if (teams.has(r[side].team)) {
+      for (const [p, agent] of played.get(`${r.game}|${r[side].team}`) ?? []) {
+        const key = `${r[side].team}|${r.map}|${side}|${p}|${agent}`;
+        if (!took.has(key)) took.set(key, new Set());
+        took.get(key)!.add(`${r.game}|${r.round}`);
+      }
+    }
     for (const s of [r.attack, r.defend]) if (teams.has(s.team)) {
       const day = r.date.slice(0, 10),
         patch = info.get(r.game)!.patch,
@@ -172,6 +180,7 @@ const id = (game: string, round: number) => {
       round,
       attack: r.attack.name,
       defend: r.defend.name,
+      plant: r.plant ? Math.round(r.plant.t) : null,
       winner: r.winner === r.attack.team ? r.attack.name : r.winner === r.defend.team ? r.defend.name : null
     });
   }
@@ -181,7 +190,9 @@ const refs = (uses: Uses) => Object.fromEntries([...uses].map(([k, cells]) => [
   k,
   Object.fromEntries([...cells].map(([c, rs]) => [c, rs.map((r) => [id(r.game, r.round), Math.round(r.t)])]))
 ]));
-const evidence = JSON.stringify({ abilities: refs(counts.abilities), operator: refs(counts.operator), rounds: list });
+// Every round the player had that agent, so a list can also show where the habit did not come.
+const played = Object.fromEntries([...took].map(([k, rs]) => [k, [...rs].map((x) => id(...(([g, n]) => [g, Number(n)] as [string, number])(x.split('|'))))]));
+const evidence = JSON.stringify({ played, abilities: refs(counts.abilities), operator: refs(counts.operator), rounds: list });
 writeFileSync(EVIDENCE, evidence);
 
 const kb = (s: string) => `${(s.length / 1024).toFixed(0)} KB`;

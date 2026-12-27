@@ -2,7 +2,7 @@
 
 ![Peekaboo, with its three scouts: Pe knows it, Eka practises it, Boo spots it](docs/images/hero.jpg)
 
-**Peekaboo is a scouting app for Cloud9's VALORANT coaches and players, shown on the 2026 matches of its Game Changers team (Cloud9 GC). It finds what an opponent usually does and turns it into a match plan the team can practise.**
+**Peekaboo helps VALORANT coaches and players turn what an opponent usually does into an answer the team can practise.** It is shown on real matches of Cloud9's Game Changers team (2026 season).
 
 [![checks](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml/badge.svg)](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml)
 Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1. It works on your computer today; an online version is coming.
@@ -12,19 +12,23 @@ Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1. It 
 
 In VALORANT, two teams of five play short rounds. One team attacks and tries to plant a bomb (the spike) at a place called a site; the other defends. Each player has abilities, such as smoke or a trap. A player who always uses the same one in the same place can be read.
 
-Elab0rate, who plays for a team named ":3", used the ability Shear from the place Mid Shops in **32 of 40** attacking rounds on the map Pearl. Players of other teams with the same agent did that in 53 of 155 rounds (34%).
+![The first screen: one habit, its spot on the map, our answer and a button to practise it](docs/images/first.jpg)
 
-**Would we have seen it coming?** This one, yes: 23 of 28 rounds before the match of 31 May, and 9 of 12 in it. Not always: the same player's Razorvine at B Link fell from 17 of 30 to fewer than 5 of 8. The app shows this for each opponent, and [the results page](docs/RESULTS.md) has the total.
+**Know it.** On Haven, Jazzyk1ns of FlyQuest Red puts an Alarmbot (a trap) at B Site in **65 of 76** defending rounds. Players of other teams with the same agent do that in 43%.
 
-**A match Cloud9 GC lost:** 9:13 against FlyQuest Red on Haven, 20 July 2026. The day before, the earlier matches already showed 5 habits, and 4 came back in that match. The app opens on this match. Knowing a habit does not win a match, but it gives the team something to prepare.
+**Practise it.** That becomes call 1 of the match plan: who leads, what we do, and what we do if the trap is not there. Two teammates copy the habit in a custom game and sometimes leave it out, so the team learns to look first.
 
-![The lost match: what was known the day before, and what came back](docs/images/loss.jpg)
+**Spot it.** Boo, a voice helper, listens in training ("four at A") and says what usually came next. It also answers a player's questions, such as "who trades me".
+
+**Would we have seen it coming?** Cloud9 GC lost to FlyQuest Red on Haven, 9:13, on 20 July 2026. The matches before it already showed 5 habits, and 4 came back. Not always: on Pearl, another opponent's habit fell from 17 of 30 rounds to fewer than 5 of 8. Knowing a habit does not win a match, but it gives the team something to prepare.
+
+**Can a coach check it?** Yes. Every habit has a list of the matches behind it, with the date, the opponent and the count. On a computer with the licensed match data, it also lists every round with the round clock, including the rounds where the habit did not come.
 
 The three scouts turn a habit into work:
 
 | Scout | Job | With a habit |
 | --- | --- | --- |
-| **Pe** | Know it | Finds the habit and compares it with other teams |
+| **Pe** | Know it | Finds abilities, and who holds the Operator (the sniper rifle), and compares them with other teams |
 | **Eka** | Practise it | Makes it Call 1 of the match plan: "if we see this, we do that", with a job for each player |
 | **Boo** | Spot it | Listens in training, or while you watch their other matches ("four at A"), and says what usually came next. Also lists the rounds where a player broke the pattern |
 
@@ -32,8 +36,6 @@ The three scouts turn a habit into work:
 | --- | --- |
 | ![The match plan with three calls](docs/images/plan.jpg) | ![Boo answers "three at B"](docs/images/live.jpg) |
 | ![The 3D map with one ability](docs/one-page/screens/map.jpg) | ![One player's own page](docs/one-page/screens/me.jpg) |
-
-The pictures are from our own copy. Two things need private files and look a little different in yours: Boo's odds come from its model (yours uses counts), and the map lists the rounds behind each number.
 
 **Not every opponent has a habit:** only 13 of the 36 opponent and map pairs show something clear. The list puts those first. For the others the app says that nothing is clear, and the match plan falls back on what works for all teams.
 
@@ -48,13 +50,11 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173 and follow the lost match:
+Open http://localhost:5173. Everything below works in your copy. Two parts use private match data and are simpler without it: Boo's odds come from counts instead of its model, and a habit lists its matches but not each round.
 
-1. **Know it:** read what was known the day before, then press **See our answer for next time**.
-2. **Practise it:** the match plan is already filled in, with a place and a job for each player. Change any word, or change who leads.
-3. **Talk to Boo:** type `four at A`, then `three at A`. Boo names a site only when the past rounds are clear enough, and says when it is still open. This copy has no trained model, so Boo answers from the counts.
-
-Pearl was not in the map pool in December 2026. Haven was: the app opens on **FlyQuest Red** and **Haven**.
+1. **Know it:** the first card is one habit and our answer. Press **See the match plan**.
+2. **Practise it:** read the three calls. Open **Why this call** to see the matches behind it. Press **Change the plan** to change any word, or who leads.
+3. **Talk to Boo:** type `four at A`, then `three at A`. Boo names a site only when the past rounds are clear enough, and says when it is still open.
 
 A message about port 8787 in the terminal is normal: the optional server is not running.
 
@@ -62,10 +62,10 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 
 | Criterion | Where to look |
 | --- | --- |
-| Technological Implementation | How we used JetBrains tools, below, and [six mistakes we caught](AI_SHOWCASE.md) |
+| Technological Implementation | A pipeline that reads 857 matches, two small models trained by our own code, tests on later matches, and about 300 automatic tests. How we used JetBrains tools is below, with [six mistakes we caught](AI_SHOWCASE.md) |
 | Design | One choice of opponent and map drives every screen. All 3D art is ours, made in code |
-| Potential Impact | Habits are tested on later matches, below |
-| Quality of the Idea | One habit goes from a number, to a plan, to a practice round against bots based on the real opponent |
+| Potential Impact | Habits are tested on later matches, below. Among Game Changers teams they came back in 58% of rounds, against 31% for other teams |
+| Quality of the Idea | One habit goes from a number, to a call, to a drill where teammates copy it and sometimes leave it out |
 | Presentation | The [one-page PDF](docs/one-page/Peekaboo-one-page.pdf). The video is on its way |
 
 ### How we used JetBrains tools
@@ -88,7 +88,8 @@ Everything learns from earlier matches and is tested on later ones. We used 857 
 
 | Question | Before | Next match | Other teams |
 | --- | --- | --- | --- |
-| Do ability habits come back? (1,223 habits) | 67% of rounds | **57%** | 30% |
+| Do ability habits come back? (1,223 habits, 472 matches) | 67% of rounds | **57%** (95% range 55 to 59%) | 30% |
+| The same, only Game Changers teams (962) | 68% | **58%** (55 to 60%) | 31% |
 | Does the same player hold the Operator? (530) | 32% | **22%** | 4% |
 | Do players keep taking the first fight? (207) | 47% | **31%** | 26%. Barely a habit |
 
