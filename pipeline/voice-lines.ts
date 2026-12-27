@@ -6,14 +6,14 @@ import { nice } from '../src/cards.ts';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import type { LookBackFile } from '../src/look-back-logic.ts';
 import { jobsFor, ourFive, pickCalls } from '../src/match-plan.ts';
-import { lostPistolSay } from '../src/pistol-logic.ts';
+import { lostPistolSay, pistolWins } from '../src/pistol-logic.ts';
 import { callText, hearPlayer } from '../src/player-side.ts';
 import { NO_BUTTON, TOPICS, type Topic } from '../src/boo-topics.ts';
 import { about, clipId, saidMove, spoken } from '../src/spoken.ts';
 import { useModel } from '../src/understand.ts';
 import { ULTS } from '../src/ability-use.ts';
 import { ownAbilities } from '../src/boo-words.ts';
-import { onWay, wayOf, waysTo } from '../src/way-in.ts';
+import { careful, onWay, wayOf, waysTo } from '../src/way-in.ts';
 import type { WaysFile } from './ways-types.ts';
 import type { LiveData } from './live.ts';
 import type { SpikeData } from './spike-types.ts';
@@ -69,7 +69,7 @@ export function voiceLines(): Map<string, string> {
     Maybe A: 60% to 70%. Maybe B: 60% to 70%. Maybe C: 60% to 70%. The signs do not agree: A or B. Wait for one more sign. Do not rotate yet.`.replace(/\s+/g, ' '));
   add('And');
   // The calls and jobs of every plan as Eka drafts it. A coach's own words use the voice of the device.
-  for (const key of Object.keys(live.moves)) {
+  for (const key of new Set(Object.keys(live.moves).map((k) => k.split('|').slice(0, 2).join('|')))) {
     const [team, map] = key.split('|');
     if (team === CLOUD9_GC || map.includes('-before-')) continue;
     const ours = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, ours, last);
@@ -79,8 +79,9 @@ export function voiceLines(): Map<string, string> {
     at.forEach((w, i) => w && waysTo(d, ways, map, w.site).slice(1).forEach((x) => jobsFor(d, live, team, map, calls, ours, at.map((y, k) => (k === i ? x.from : y?.from ?? null))).forEach((j) => say(`${j.name}, ${j.text}`))));
     const orders = {
       team, map, calls, jobs, ways: at.filter((w) => w !== null), onWays: at.map((w) => (w ? onWay(d, live, ways, team, map, w) : '')),
+      careful: at.map((w, i) => (w ? careful(d, live, ways, usual[key]?.people ?? [], team, map, w, calls[i].detail) : '')),
       foeWays: ways.foes[key], people: usual[key]?.people ?? [], sites: usual[key]?.sites,
-      lostPistol: lostPistolSay(read('pistol'))
+      pistolWins: pistolWins(read('pistol'), team), lostPistol: lostPistolSay(read('pistol'))
     };
     calls.forEach((_, i) => say(callText(orders, i)));
     // What our players ask most. An answer from the plan is said with the same voice.

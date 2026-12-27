@@ -3,10 +3,12 @@
 import type { LiveData } from '../pipeline/live.ts';
 import type { Way, WaysFile } from '../pipeline/ways-types.ts';
 import type { Card } from './cards.ts';
-import type { MapData } from './data.ts';
+import type { MapData, UsualPerson } from './data.ts';
 import { moveText } from './live-logic.ts';
 import { OURS, splitDo, weAttack } from './match-plan.ts';
+import { holders } from './operator.ts';
 import { siteIn } from './sites.ts';
+import { usualTitle } from './usual.ts';
 
 /** `call` counts from 0. `from` is the last place before the site. */
 export type WayIn = { call: number; site: string; place: number; from: string; names: string[]; steps: number[]; line: Way['line']; share: number; rounds: number; t: number; chosen: boolean };
@@ -53,4 +55,22 @@ export function onWay(d: MapData, live: LiveData, ways: WaysFile | null, team: s
     early = ways?.foes[`${team}|${map}`]?.early, [at] = (early?.places ?? []).filter(([i]) => i === w.place);
   return [m && `On this way: ${moveText(d, map, m)}, ${m.n} of ${m.rounds} rounds.`,
     at && early && `One of them was at ${placeCalled(d, map, at[0])} early in ${at[1]} of ${early.rounds} rounds.`].filter(Boolean).join(' ');
+}
+/** Where one of their players was seen most with the Operator on this side. */
+export function operatorSpot(d: MapData, team: string, map: string, x: UsualPerson): number | null {
+  const [b] = holders(d, `${team}|${map}|${x.side}`, d.bands.length, 1).filter((y) => y.player === x.player).flatMap((y) => y.bands).sort((p, r) => r.at - p.at);
+  return b && b.at >= 3 ? b.place : null;
+}
+/** The danger on the way that belongs on the call itself: somebody there early in half of the rounds, the Operator, or an ability they nearly always use there.
+ * `said`: the words of the call, so that nothing is said twice. Empty when we counted nothing like that. */
+export function careful(d: MapData, live: LiveData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, w: WayIn, said: string): string {
+  const early = ways?.foes[`${team}|${map}`]?.early, was = (i: number) => early?.places.find(([k]) => k === i)?.[1] ?? 0, n = was(w.place), all = early?.rounds ?? 0, crowded = all > 0 && n >= all / 2,
+    op = people.find((x) => { const i = x.kind === 'op' && x.side === 'defend' ? operatorSpot(d, team, map, x) : null; return i !== null && w.names.includes(placeCalled(d, map, i)); }),
+    used = (live.moves[`${team}|${map}|defend`] ?? []).filter((m) => w.steps.includes(m.place) && m.n >= m.rounds / 2 && m.n >= 5 && !said.includes(moveText(d, map, m).split(' at ')[0])).sort((a, b) => b.n / b.rounds - a.n / a.rounds).slice(0, 2),
+    calm = waysTo(d, ways, map, w.site).filter((x) => x.place !== w.place && all > 0 && was(x.place) <= n - all / 5).sort((a, b) => was(a.place) - was(b.place))[0];
+  return [crowded && `One of them was at ${w.from} early in ${n} of ${all} rounds.`,
+    op && `${usualTitle(d, op).replace(': ', ' ')}, seen most at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}${op.last && !op.last.n ? ', but not in their last match' : ''}.`,
+    used.length > 0 && `Expect ${used.map((m) => `${moveText(d, map, m)}, ${m.n} of ${m.rounds} rounds`).join(', and ')}.`,
+    (crowded || op) && `Smoke or flash ${w.from} before the first of us walks in.`,
+    (crowded || op || used.length > 0) && calm && `${calm.from} was emptier early: ${was(calm.place)} of ${all} rounds.`].filter(Boolean).join(' ');
 }

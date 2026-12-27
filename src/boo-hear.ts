@@ -31,7 +31,7 @@ function byName(a: Asked, g: Guess[]): Topic | null {
 const aboutUs = (a: Asked) => /\bx[a-z]{4,}\b/.test(a.h.marked) || a.h.t.trim().split(' ').some((w) => groupsOf.has(w));
 export function hearBoo(who: From, said: string): Ask {
   // "I'm sarie, what is my job": the sentence says who asks.
-  const name = said.match(/\b(?:i'?m|i am|this is) (\w+)/i)?.[1].toLowerCase(), named = name ? who.o.jobs.find((j) => j.name.toLowerCase() === name) : null,
+  const name = said.match(/\b(?:i'?m|i am|this is)(?: playing| on)? (\w+)/i)?.[1].toLowerCase(), named = name ? who.o.jobs.find((j) => j.name.toLowerCase() === name) ?? who.o.jobs.find((j) => j.agent === name) : null,
     from = named ? { ...who, me: named.player } : who;
   const button = FIXED.get(said.trim().toLowerCase()), n = said.trim().split(/\s+/).length;
   // Our own buttons and the plain result of a try need no guess.
@@ -40,6 +40,8 @@ export function hearBoo(who: From, said: string): Ask {
   if (r) return { kind: r };
   const { sure, maybe } = limits(), whole = one(from, said);
   if (/\b(?:bets?|betting|bucks|gambl\w*|wager)\b/i.test(said)) return answerTopic('predict', whole.a);
+  // Two places and "safer": compare the two.
+  if (whole.a.h.spots.length > 1 && /\b(?:safe\w*|empt\w*)\b/i.test(said)) return answerTopic('they_push', whole.a);
   // A long sentence or a question is never the result of a try.
   if (n > 7 || said.includes('?')) whole.g = whole.g.filter((x) => !RESULT.has(x.topic));
   // Nobody else can defuse: our spike is down.

@@ -144,7 +144,7 @@ export function meetings(rounds: Round[], us: string, them: string): Meeting[] {
       return [s.filter((r) => r.winner === us).length, s.length];
     };
     return {
-      date: l[0].date.slice(0, 10),
+      date: l.reduce((a, r) => (r.date < a ? r.date : a), l[0].date).slice(0, 10),
       map: l[0].map,
       us: l.filter((r) => r.winner === us).length,
       them: l.filter((r) => r.winner === them).length,

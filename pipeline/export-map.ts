@@ -107,7 +107,7 @@ for (const map of MAPS) {
       }
     }
     for (const s of [r.attack, r.defend]) if (teams.has(s.team)) {
-      const day = r.date.slice(0, 10),
+      const day = startDays(all).get(r.game)!,
         patch = info.get(r.game)!.patch,
         d = (spans[`${s.team}|${r.map}`] ??= { from: day, to: day, patches: [] });
       if (day < d.from) d.from = day;

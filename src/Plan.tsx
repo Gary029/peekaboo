@@ -10,7 +10,7 @@ import { findUsual, usualProof, usualTitle } from './usual.ts';
 import { hasServer, list, LocalOnly, open, remove, save, type Plan, type Saved } from './plans.ts';
 import { chatText, drillSteps, watchCsv, type Sheet } from './exports.ts';
 import { saveFile } from './save-file.ts';
-import { lostPistolSay, pistolLines } from './pistol-logic.ts';
+import { lostPistolSay, pistolLines, pistolWins } from './pistol-logic.ts';
 import type { PistolData } from '../pipeline/pistol.ts';
 import type { LiveData } from '../pipeline/live.ts';
 import type { SurprisesData } from '../pipeline/surprise-types.ts';
@@ -42,7 +42,7 @@ import {
 import { Call, Jobs, LastTime } from './MatchPlan.tsx';
 import { SpotList, SpotPicker } from './Spots.tsx';
 import { spotCard, spotsOf, spotText } from './spots.ts';
-import { isWayCard, NO_WAY, onWay, siteOfCall, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
+import { careful, isWayCard, NO_WAY, onWay, siteOfCall, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
 import type { WaysFile } from '../pipeline/ways-types.ts';
 import { PracticePlanView } from './PracticePlan.tsx';
 import { MiniKey, MiniMap } from './MiniMap.tsx';
@@ -286,10 +286,11 @@ export function PlanView({
     const own = plan.cards.find((c) => c.kind === 'job' && c.habit === `job|${j.player}`);
     return { ...j, text: own ? own.detail : j.text, edited: !!own };
   });
+  const dangers = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, people, team, map, wayIns[i]!, c.detail) : ''));
   // Boo reads the same calls and jobs to our players, with the coach's own words.
   const orders = JSON.stringify({ team, map, calls, jobs, spots: spotsOf(data, map, plan.cards), ways: wayIns.filter((w) => w !== null),
-    onWays: calls.map((_, i) => (wayIns[i] ? onWay(data, live, ways, team, map, wayIns[i]!) : '')), foeWays: ways?.foes[`${team}|${map}`] ?? null, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
-    pistol: pistol && data.maps[map] ? pistolLines(data, pistol, team, map) : [], lostPistol: pistol ? lostPistolSay(pistol) : undefined });
+    onWays: calls.map((_, i) => (wayIns[i] ? onWay(data, live, ways, team, map, wayIns[i]!) : '')), careful: dangers, foeWays: ways?.foes[`${team}|${map}`] ?? null, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
+    pistol: pistol && data.maps[map] ? pistolLines(data, pistol, team, map) : [], pistolWins: pistol ? pistolWins(pistol, team) : undefined, lostPistol: pistol ? lostPistolSay(pistol) : undefined });
   useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
   const setJob = (player: string, text: string | null) => {
     setSay('');
@@ -342,8 +343,8 @@ export function PlanView({
     ].filter((c) => c.title.trim());
   const spotLine = (c: Card) => { const l = c.kind === 'stop' ? spotsAt(calls.findIndex((x) => x.title === c.title && x.habit === c.habit && x.detail === c.detail)) : [];
     return l.length ? `\nSpots: ${l.map((s) => spotText(s, true)).join('; ')}.` : ''; };
-  const wayLine = (c: Card) => { const w = c.kind === 'stop' ? wayIns[calls.findIndex((x) => x.title === c.title && x.habit === c.habit && x.detail === c.detail)] : null;
-    return w ? `Way in: ${wayText(w)}.` : ''; };
+  const wayLine = (c: Card) => { const i = c.kind === 'stop' ? calls.findIndex((x) => x.title === c.title && x.habit === c.habit && x.detail === c.detail) : -1, w = wayIns[i];
+    return w ? `Way in: ${wayText(w)}.${dangers[i] && ` Careful: ${dangers[i]}`}` : ''; };
   const chat = () => navigator.clipboard.writeText(chatText(
     title,
     [...filled, ...more].map((c) => ({ ...c, detail: `${c.detail}${wayLine(c) && `\n${wayLine(c)}`}${spotLine(c)}`, proof: evidence(c) })),
@@ -396,7 +397,7 @@ export function PlanView({
             if (!editing && !c.title.trim()) return null;
             return <Call key={i} n={i + 1} editing={editing}
               map={h || w ? (to) => <div className="mini"><MiniMap g={data.maps[map]} place={h?.place} to={h?.side === 'attack' ? null : to} way={w?.line} /><MiniKey to={h?.side === 'attack' ? null : to} way={!!w} spot={!!h} /></div> : undefined}
-              way={editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {wayText(w)}.</p>} wayMore={w ? `${wayProof(w)} ${onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
+              way={<>{editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {wayText(w)}.</p>}{dangers[i] && <p className="danger"><b>Careful:</b> {dangers[i]}</p>}</>} wayMore={w ? `${wayProof(w)} ${dangers[i] ? '' : onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
               before={i === 1 && weAttack(c.title) && weAttack(calls[0].title) && c.title.trim() ? siteIn(splitDo(calls[0].detail)[0]) : null} five={five} card={c} proof={evidence(c)} more={extra(c)}
               says={c.habit.startsWith(PLAIN) ? 'Our plan' : weAttack(c.title) ? 'Watch for' : h && inMost(h) ? 'We expect' : 'If we see'} onChange={(x) => edit(i, x)}
               spots={editing ? c.title.trim() && <SpotPicker data={data} map={map} card={c} five={five} spots={spotsAt(i)} site={weAttack(c.title) ? siteIn(splitDo(c.detail)[0]) : null}
@@ -567,7 +568,7 @@ export function PlanView({
           {filled.map((c) => {
             const [we, no] = splitDo(c.detail);
             return <section key={c.label}><h2>{c.label}: {c.title}</h2><p>{we} {wayLine(c)}</p>{spotLine(c) && <p>{spotLine(c)}</p>}{no && <p><b>If not:</b> {no}
-            </p>}{evidence(c) && <p className="proofline">{evidence(c)} {/* With spots the page is full: the other numbers stay in the app. */ !spots.length && extra(c)}</p>}</section>;
+            </p>}{evidence(c) && <p className="proofline">{evidence(c)} {/* With spots or a danger line the page is full: the other numbers stay in the app. */ !spots.length && !wayLine(c).includes('Careful: ') && extra(c)}</p>}</section>;
           })}
           {hide.title.trim() && <section><h2>Ours to change: {hide.title}</h2><p>{hide.detail}</p></section>}
           {pistolNotes.length > 0 && <><h2>Pistol rounds</h2>

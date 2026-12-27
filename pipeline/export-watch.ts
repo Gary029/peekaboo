@@ -10,6 +10,7 @@ import { cellOf, lineups, MAPS, mapVersion, publishableMap } from './map-counts.
 import { chance, fair, nameMaps, playsIn, roundName, surprise, type Play } from './watch.ts';
 import { CLOUD9_GC, type MapData, type WatchData, type WatchRound } from '../src/data.ts';
 import { findHabits, ownSpawn } from '../src/cards.ts';
+import { startDays } from './look-back.ts';
 import type { Round, SeriesResult } from './types.ts';
 
 const OUT = join(import.meta.dirname, '../public/results'), RARE = 0.06, MIN_USES = 15, LIST = 10;
@@ -61,7 +62,7 @@ for (const m of nameMaps(
           ability: p.ability,
           place,
           t: Math.round(p.t),
-          date: p.round.date.slice(0, 10),
+          date: startDays(m.rounds).get(p.round.game)!,
           foe: foe.name,
           number: Number(g.game_number),
           patch: g.patch,

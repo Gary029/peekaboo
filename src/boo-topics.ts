@@ -26,7 +26,7 @@ export const TOPICS = {
   help_late: 'What if the smoke or flash is late?', my_move: 'Do I dash or teleport in?', info_or_hold: 'Do I look for them or stay back?', agent_change: 'Do they change agents?',
   mate_alone: 'What if a teammate goes in alone?', target: 'Which of them do we go for?',
   rotate_way: 'Which way do I rotate?', their_setup: 'How do they spread on defence?', once_inside: 'I am on the site. Where do I look?',
-  what_buy: 'What do I buy?', comms: 'What do I say to the team?'
+  their_side: 'What do they do on defence?', what_buy: 'What do I buy?', comms: 'What do I say to the team?'
 } as const;
 export type Topic = keyof typeof TOPICS;
 /** Not offered as a button: they are no questions. */

@@ -91,6 +91,11 @@ export function pistolLines(d: MapData, p: PistolData, team: string, map: string
     : lines;
 }
 
+/** How often this team won the pistol round, on all maps together. */
+export function pistolWins(p: PistolData, team: string): string | undefined {
+  const t = p.teams[team];
+  return t && t.pistols >= 10 ? `They won ${t.won} of ${t.pistols} pistol rounds, on all maps together.` : undefined;
+}
 /** For our own side: what saving and buying after a lost pistol did for all teams. */
 export function lostPistolSay(p: PistolData): string {
   const { saved, bought } = p.all, of = (a: typeof saved, k: 'win2' | 'win3') => pct(a[k] / a.halves);

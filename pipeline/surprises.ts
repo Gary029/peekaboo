@@ -1,5 +1,6 @@
 // Boo's time and gun surprises. All input rounds here are already on a single, current map version.
 import { cellOf, lineups, MAPS, mapVersion, turn } from './map-counts.ts';
+import { startDays } from './look-back.ts';
 import { chance, type Named, fair, roundName } from './watch.ts';
 import type { Round } from './types.ts';
 import { requireTiming, type GearRound } from './read-gear.ts';
@@ -146,7 +147,7 @@ export function analyseMap(
         place: u?.place ?? null,
         t: u?.t ?? null,
         carried: u?.carried ?? null,
-        date: x.r.date.slice(0, 10),
+        date: startDays(m.rounds).get(x.r.game)!,
         foe: x.r[x.side === 'attack' ? 'defend' : 'attack'].name,
         number: meta.number,
         patch: meta.patch,

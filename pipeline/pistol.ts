@@ -2,6 +2,7 @@
 import type { Grid } from './map-counts.ts';
 import { cellOf, turn } from './map-counts.ts';
 import { ownSpawn } from '../src/cards.ts';
+import { startDays } from './look-back.ts';
 import type { Round } from './types.ts';
 
 /** Team gear above this in the round after a lost pistol means they bought. Real teams are almost always far below or far above it. */
@@ -216,7 +217,7 @@ export function countPistol(input: PistolInput): PistolData {
           if (site) s.sites[site] = (s.sites[site] ?? 0) + 1;
         }
         s.watch.push({
-          date: r.date.slice(0, 10),
+          date: startDays(input.current).get(r.game)!,
           foe: r[side === 'attack' ? 'defend' : 'attack'].name,
           number: input.numbers.get(r.game) ?? 0,
           round: r.round,

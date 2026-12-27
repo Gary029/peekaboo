@@ -1975,7 +1975,11 @@
   "If we have to retake B, how do I use my Paranoia?",
   "I always waste my Relay Bolt, so when is it actually worth throwing?",
   "Neural Theft, that's my ultimate, right, so whose body do I use it on and when?",
-  "Do I need my Seize to stop a defuse or is it better, uh, going in?"
+  "Do I need my Seize to stop a defuse or is it better, uh, going in?",
+  "cam on site or cam looking at long",
+  "cam on attack is it even useful",
+  "do i put my cam on site or at long",
+  "is my cam useful on attack"
  ],
  "read_me": [
   "what can they read about me",
@@ -6913,7 +6917,10 @@
   "So, what's the scary thing about this team?",
   "Warn me.",
   "Which of their strengths can hurt us the most on Haven?",
-  "Uh, what do I have to keep an eye on with these guys?"
+  "Uh, what do I have to keep an eye on with these guys?",
+  "what should i be careful of at a long",
+  "what do i look out for in c long",
+  "is anything dangerous at garage"
  ],
  "their_money": [
   "what do they buy",
@@ -7283,7 +7290,11 @@
   "So the very first round, what's, uh, what's their trick?",
   "Tell sarie and leelee what to expect from them in round one and round thirteen.",
   "Their usual pistol round on defence, what does it look like?",
-  "Do they stack a site in the pistol?"
+  "Do they stack a site in the pistol?",
+  "how often do they win pistol",
+  "how good are they in pistol rounds",
+  "what is their pistol win rate",
+  "how many pistols do they win"
  ],
  "weak_site": [
   "which site is weakest",
@@ -8028,7 +8039,10 @@
   "I always go too early, when's the right time to give up my place?",
   "Is it my job to stay home while the others go and help?",
   "they execute a and i am at garage do i run now or wait",
-  "they are hitting the other site do i run or wait for the call"
+  "they are hitting the other site do i run or wait for the call",
+  "what do i do when they hit a and i am on c",
+  "they go b and im at a what do i do",
+  "they hit the other site what do i do"
  ],
  "they_planted": [
   "they planted",
@@ -8266,7 +8280,10 @@
   "where do they go after their plant",
   "where do they hide when their spike is down",
   "after they plant where are they usually",
-  "which spots do they hold after planting"
+  "which spots do they hold after planting",
+  "what do they do after they plant",
+  "what do they do when the spike is down for them",
+  "how do they play after they planted"
  ],
  "we_planted": [
   "we planted",
@@ -8482,7 +8499,9 @@
   "Do we play for time after the plant or go looking for kills?",
   "Is it okay to back off to C Long and, um, watch the spike from far away?",
   "Our plant is done, now what?",
-  "Who covers the flank and who covers the spike when we have it down?"
+  "Who covers the flank and who covers the spike when we have it down?",
+  "i always end up standing around after the plant",
+  "what should i be doing after the spike is down i just stand there"
  ],
  "how_they_retake": [
   "do they retake",
@@ -8861,7 +8880,13 @@
   "At what man count do we stop fighting and keep the rifles?",
   "So it's three of us and, uh, four of them, do we group up or what?",
   "Gia and sarie are left against one, do they hunt him or wait?",
-  "We got the first kill, five on four, now do we speed up or slow down?"
+  "We got the first kill, five on four, now do we speed up or slow down?",
+  "what do i do if i am the last one alive",
+  "im the last one alive what now",
+  "only me left what do i do",
+  "what do i do if i die first",
+  "what happens if i die first",
+  "what do they do without me if i die first"
  ],
  "mate_dead": [
   "gia died what now",
@@ -9399,7 +9424,10 @@
   "Do all five of us save together, or do some of us force?",
   "So with only Sheriffs and Spectres, uh, how do we even win?",
   "How do we get the most out of a round with weak guns?",
-  "What do we do as a team when we have no money?"
+  "What do we do as a team when we have no money?",
+  "pistol round what i buy as omen",
+  "what do i buy in the pistol round",
+  "what gun do i buy in pistol"
  ],
  "lost_pistol": [
   "we lost pistol",
@@ -9755,7 +9783,10 @@
   "So who told you that, did you watch their games or, uh, what?",
   "Is five rounds really enough to call that a habit?",
   "How old is the data you used for this team?",
-  "Prove it."
+  "Prove it.",
+  "which match should i watch to see the alarmbot",
+  "which game shows this habit best",
+  "which round should i look at to see it"
  ],
  "live_now": [
   "where are they rn",
@@ -11206,7 +11237,12 @@
   "my brother is angry with me what do i write him",
   "how much money do pro players make",
   "which mouse do the pros use",
-  "what is the salary of their players"
+  "what is the salary of their players",
+  "what should i cook tonight",
+  "what should i cook tonight something quick",
+  "what do i eat before the match",
+  "give me a quick recipe",
+  "what should i watch on tv tonight"
  ],
  "worked": [
   "it worked",
@@ -12722,7 +12758,10 @@
   "One tip, the biggest one.",
   "Name the top priority for yunie, gia, leelee, marceline and sarie.",
   "What's the single thing that decides this match?",
-  "which of my abilities is the most important one"
+  "which of my abilities is the most important one",
+  "what are the three things to remember today",
+  "give me three things to remember",
+  "what do i need to remember most"
  ],
  "what_is_it": [
   "what's haunt do",
@@ -13903,7 +13942,18 @@
   "So we all go, but uh, where do I walk, with them or around?",
   "Show me my route from spawn to A.",
   "Which entrance is mine on the attack?",
-  "Is it A Lobby and then Sewer for me, or something else?"
+  "Is it A Lobby and then Sewer for me, or something else?",
+  "how do i take c long control",
+  "how do we get a long control",
+  "where should i enter on c",
+  "where do i enter the site",
+  "how do i get into c",
+  "where should i entry on a",
+  "how do we go in on call 2",
+  "how do we enter on call 1",
+  "which way in for call 2",
+  "how do we get in on the second call",
+  "what is the way in for call one"
  ],
  "they_come": [
   "which way do they come",
@@ -14048,7 +14098,11 @@
   "So early on, uh, where could I bump into one of them?",
   "Where do they show themselves first after the barriers drop?",
   "Are Mid Doors usually taken by them in the opening seconds?",
-  "How far forward are melya and edith in the early round?"
+  "How far forward are melya and edith in the early round?",
+  "what is their first move on defence",
+  "what is the first thing they do on defence",
+  "where do they go first when they defend",
+  "what do they do in the first seconds on defence"
  ],
  "round_start": [
   "what do i do at the start of the round",
@@ -14168,7 +14222,10 @@
   "So with just a Ghost in my hand, uh, what do they want from me in that first round?",
   "Does my task change in the pistol round?",
   "In round thirteen, when it's pistols again, what's my part?",
-  "Do I play aggressive or careful in my pistol?"
+  "Do I play aggressive or careful in my pistol?",
+  "what is my job on attack first round",
+  "what is my job in the first round",
+  "what do i do in round one"
  ],
  "our_lurk": [
   "who watches our back",
@@ -15216,5 +15273,47 @@
   "I'm shy on voice, what's the minimum I have to say?",
   "Do I tell gia that I'm leaving my site before I go, or after?",
   "What should I shout when I got one of them low?"
+ ],
+ "their_side": [
+  "what do they do on defence",
+  "what do they do on attack",
+  "what do they like to do on defence",
+  "what do they usually do on attack",
+  "how do they play defence",
+  "how do they play attack",
+  "what are they doing when they defend",
+  "what are they doing when they attack",
+  "tell me about their defence",
+  "tell me about their attack",
+  "their habits on defence",
+  "their habits on attack",
+  "what is their attack like",
+  "what is their defence like",
+  "what should we expect from them on defence",
+  "what should we expect from them on attack",
+  "whats their defence look like",
+  "whats their t side like",
+  "what do these guys do on ct",
+  "describe their defence for me",
+  "how does flyquest defend here",
+  "how does flyquest attack here",
+  "give me their defence in short",
+  "give me their attack in short",
+  "what is their style on attack",
+  "what do they normally do when they defend",
+  "what are they like on attack",
+  "what is typical for them on defence",
+  "so what do they do when theyre defending",
+  "ok and what do they do when theyre attacking",
+  "their attack side whats the pattern",
+  "their defence side whats the pattern",
+  "how do they like to attack",
+  "how do they like to defend",
+  "anything about how they defend",
+  "anything about how they attack",
+  "what does this team do on defence",
+  "what does this team do on attack",
+  "what have they done on defence so far",
+  "what have they done on attack so far"
  ]
 }

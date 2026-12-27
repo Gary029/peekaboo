@@ -22,6 +22,9 @@ const OUT = join(import.meta.dirname, '../public/results/bots'),
   seen = all.filter((s) => mapData.teams[s.team]);
 mkdirSync(OUT, { recursive: true });
 let bytes = 0, files = 0, biggest = 0;
+/** A match that runs past midnight has one date: the day it started. */
+const began = new Map<string, string>();
+for (const s of seen) { const was = began.get(s.game); if (!was || s.date < was) began.set(s.game, s.date); }
 for (const [key, list] of Map.groupBy(seen, (s) => `${s.team}-${s.map}-${s.side}`)) {
   const { team, map, side } = list[0], { near } = mapData.maps[map], abilities: string[] = [];
   const index = (a: string) => {
@@ -32,8 +35,8 @@ for (const [key, list] of Map.groupBy(seen, (s) => `${s.team}-${s.map}-${s.side}
     a,
     b
   ) => b[0].date.localeCompare(a[0].date)).map((g, i) => ({
-    id: `${g[0].date.slice(0, 10)}-${i}`,
-    date: g[0].date.slice(0, 10),
+    id: `${began.get(g[0].game)!.slice(0, 10)}-${i}`,
+    date: began.get(g[0].game)!.slice(0, 10),
     foe: g[0].foe.trim(),
     rounds: new Set(g.map((s) => s.round)).size,
     players: Object.fromEntries([...Map.groupBy(g, (s) => s.player)].map(([p, rounds]) => [

@@ -20,11 +20,13 @@ export type Orders = {
   /** Exact spots the coach chose for our abilities. */ spots?: Spot[];
   /** The way into the site, for each attack call that has one. */ ways?: WayIn[];
   /** What we counted of theirs on each of those ways. */ onWays?: string[];
+  /** The danger on each of those ways, when there is one. */ careful?: string[];
   /** Which way they come, and where they stand early. */ foeWays?: FoeWays | null;
   /** The counts behind each call. */ proofs?: string[];
   /** What their players do more often than others: first fights, the Operator, where they start. */ people?: UsualPerson[];
   /** The sites they planted at. */ sites?: UsualLine[];
   /** What they do in and after pistol rounds. */ pistol?: string[];
+  /** How often they won the pistol round. */ pistolWins?: string;
   /** What saving and buying did for all teams after a lost pistol. */ lostPistol?: string;
   /** What they buy after a lost round, in one or two sentences. */ money?: string | null
 };
@@ -57,7 +59,7 @@ export const heardResult = (said: string): 'good' | 'bad' | null => {
 
 /** A question about their past rounds, such as "where do they attack most?", and not about this round. `heard`: what the round heard in it. */
 export const aboutPast = (said: string, heard: string[]) => heard.every((x) => /^(I count only their abilities|I need a place)/.test(x)
-  || (/^You said "no"/.test(x) && /\b(?:do|should) (?:i|we)\b/i.test(said) && !/\b(?:next|now)\b/i.test(said))
+  || (/^You said "no"/.test(x) && /\b(?:do|should) (?:i|we)\b|^\W*(?:and |so |but )?what (?:if|when)\b/i.test(said) && !/\b(?:next|now)\b/i.test(said))
   || (/^They (?:attack|defend)$/.test(x) && /\b(?:do|does|did|who|which|how)\b/i.test(said) && !/\b(?:next|now|going|this round)\b/i.test(said)));
 
 export const DID_YOU_MEAN = 'I am not sure what you mean. Is it one of these?';

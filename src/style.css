@@ -3101,6 +3101,10 @@ details summary {
   border: 3px solid var(--blue);
 }
 
+.danger b {
+  color: var(--pink, #ff8fb1);
+}
+
 .my-way {
   display: flow-root;
 }

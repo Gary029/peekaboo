@@ -19,10 +19,13 @@ const line = (u: Usual) => ({
   played: u.played,
   usual: round(u.usual)
 });
+/** A match that runs past midnight has one date: the day it started. */
+const began = new Map<string, string>();
+for (const s of seen) { const was = began.get(s.game); if (!was || s.date < was) began.set(s.game, s.date); }
 /** The latest match with at least five rounds of it. */
 const newest = (rows: Seen[], u: Usual) => {
   const games = [...Map.groupBy(rows, (s) => s.game).values()].filter((g) => g.length >= MIN_LAST),
-    day = (g: Seen[]) => g.reduce((a, s) => (s.date < a ? s.date : a), g[0].date),
+    day = (g: Seen[]) => began.get(g[0].game)!,
     g = games.sort((a, b) => day(b).localeCompare(day(a)))[0];
   return g && lastMatch(day(g), g.filter((s) => s.choice === u.choice).length, g.length, u.n / u.rounds, u.usual);
 };

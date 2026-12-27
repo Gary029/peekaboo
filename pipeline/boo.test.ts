@@ -14,7 +14,7 @@ import { myPage } from '../src/my-page.ts';
 import { aboutPast, hearPlayer, type Orders } from '../src/player-side.ts';
 import type { LiveData } from './live.ts';
 import { useModel } from '../src/understand.ts';
-import { onWay, wayOf } from '../src/way-in.ts';
+import { careful, onWay, wayOf, waysTo } from '../src/way-in.ts';
 import { gameFact } from '../src/game-facts.ts';
 import type { WaysFile } from './ways-types.ts';
 
@@ -59,10 +59,10 @@ test('an unclear question gets at most two buttons, and Boo can answer each of t
   }
 });
 test('no topic fails for any player, opponent or map', () => {
-  for (const key of Object.keys(live.moves).filter((k) => !k.startsWith(CLOUD9_GC) && !k.includes('-before-'))) {
+  for (const key of new Set(Object.keys(live.moves).filter((k) => !k.startsWith(CLOUD9_GC) && !k.includes('-before-')).map((k) => k.split('|').slice(0, 2).join('|')))) {
     const [t, map] = key.split('|'), us = ourFive(d, live, map), c = pickCalls(d, usual, live, t, map, us, read('look-back').last), way = c.map((_, i) => wayOf(d, ways, map, c, c, i)),
       from: Orders = { team: t, map, calls: c, jobs: jobsFor(d, live, t, map, c, us, way.map((w) => w?.from ?? null)), ways: way.filter((w) => w !== null),
-        onWays: way.map((w) => (w ? onWay(d, live, ways, t, map, w) : '')), foeWays: ways.foes[key], people: usual[key]?.people, sites: usual[key]?.sites };
+        onWays: way.map((w) => (w ? onWay(d, live, ways, t, map, w) : '')), careful: way.map((w, i) => (w ? careful(d, live, ways, usual[key]?.people ?? [], t, map, w, c[i].detail) : '')), foeWays: ways.foes[key], people: usual[key]?.people, sites: usual[key]?.sites };
     for (const j of from.jobs) for (const q of Object.values(TOPICS)) {
       const a = hearPlayer(d, live, from, q, j.player, spike);
       if (a.kind !== 'answer') continue;
@@ -159,4 +159,22 @@ test('plan B is not B Site, and "no one" is nobody', () => {
   assert.equal(letterOfText(slang(' what is plan b if c is stacked ')), 'C');
   assert.equal(letterOfText(slang(' what is plan b ')), null);
   assert.match(slang(' no one at c '), /nobody/);
+});
+test('the way into a call says what waits there', () => {
+  const say = (map: string, site: string, from: string) => {
+    const w = waysTo(d, ways, map, site).find((x) => x.from === from)!;
+    return careful(d, live, ways, usual[`52324|${map}`].people, '52324', map, { ...w, call: 1, chosen: false }, '');
+  };
+  assert.match(say('haven', 'A Site', 'A Long'), /One of them was at A Long early in \d+ of \d+ rounds\. edith .*Operator.*A Long.*Smoke or flash A Long/);
+  // Also for a way that only a coach chooses.
+  assert.match(say('haven', 'C Site', 'Garage'), /Toxic screen at Garage.*Turret at Garage/);
+});
+test('basic questions about them get an answer about them', () => {
+  assert.match(ask('gia', 'What do they do on defence?'), /^On defence, expect .*Early, one of them was at/);
+  assert.match(ask('gia', 'What do they do on attack?'), /^On attack, expect .*They planted at/);
+  assert.match(ask('gia', 'What is their first move on defense?'), /^Early on defence/);
+  assert.match(ask('gia', 'What do I do if I am the last one alive?'), /^You are alone/);
+  assert.match(ask('gia', 'What should I be careful of at A Long?'), /Recon bolt.*early.*A Long.*Operator/i);
+  assert.match(ask('gia', 'What do they do after they plant?'), /^We do not count/);
+  assert.match(ask('gia', 'What do I do when they hit A and I am on C?'), /^Stay at C Site until .* at A Site/);
 });
