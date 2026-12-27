@@ -258,7 +258,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       if (is(/\bwhy\b/)) return answerTopic(callAt(h.site) && !is(/\bnot\b|\bnt\b/) ? 'why_call' : 'evidence', q);
       const x = callAt(h.site), look = hits.find((y) => y.c.detail.includes(`Look at ${h.site} first`)), r = rankSites(d, live, o.map).find((y) => y.site === h.site);
       return say(x ? `Yes, that is call ${x.n}. Look first: three or more there means go to ${elsewhere(h.site)}.` : look ? `Only if it is nearly empty. Call ${look.n} looks at ${h.site} first: one defender or nobody there, go in together. More, go to ${look.site}.` : `It is not in the plan${r?.rare ? ', because few teams go there together' : ''}. If somebody sees it is empty, go fast and together. If not, go to ${first?.site ?? elsewhere(h.site)}.`); }
-    case 'site_full': return say(h.site ? `Do not go to ${h.site}. ${goInstead(h.site)}` : first ? `Look at ${first.site} first: three or more there means go to ${elsewhere(first.site)}. Say it early, and go together.` : 'Look first, then choose the emptier site.');
+    case 'site_full': if (only !== 0 && mine?.post && (!h.site || h.site === mine.post) && is(/\b(?:just|only) me\b|\bi am alone\b|\bby myself\b|\b(?:them|they) (?:walk|come|run|push|are coming)\b/)) return answerTopic('they_rush', q);
+      return say(h.site ? `Do not go to ${h.site}. ${goInstead(h.site)}` : first ? `Look at ${first.site} first: three or more there means go to ${elsewhere(first.site)}. Say it early, and go together.` : 'Look first, then choose the emptier site.');
     case 'call_failed': { const from = calls.find((x) => x.n === h.call)?.site ?? h.site ?? first?.site ?? null;
       return say(first ? `Then switch. ${goInstead(from)}` : 'The plan has no second site yet. Ask your coach.'); }
     case 'not_come': { const x = callOn(thing) ?? calls.find((y) => y.n === h.call) ?? (h.foe ? calls.find((y) => y.c.title.includes(d.players[h.foe!] ?? ' ')) : undefined) ?? (thing ? undefined : calls.find((y) => y.leader === mine && splitDo(y.c.detail)[1]) ?? calls.find((y) => splitDo(y.c.detail)[1])), no = splitDo(x?.c.detail ?? '')[1];
@@ -455,7 +456,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     case 'real_or_fake': { const show = calls.find((x) => /^Show two early/.test(inShort(x.c)) && (!h.call || x.n === h.call));
       return say(show ? `Call ${show.n} shows two early so they use their ability. Then we really go to ${show.site ?? 'the site'}.` : `We really go${first && only !== 1 ? ` to ${first.site}` : ''}. The plan has no fake.`); }
     case 'nobody_there': return say(only === 1 ? `Stay at ${mine?.post ?? 'your site'}. Quiet can mean that they wait, so do not walk out to look.` : `Then the site can be nearly empty. Our idea: go in together, plant, and leave one player looking back.${second ? ' If it is a trap, switch early.' : ''}`);
-    case 'game_fact': return say(gameFact(h.t));
+    case 'game_fact': if (h.things.length && is(/\blasts?\b|\bhow long\b/)) return answerTopic('what_is_it', q);
+      return say(gameFact(h.t));
     case 'they_ult': return say('We do not count ultimates. Our idea: say before the round which ones they have, do not all stand in one place, and go after they used one.');
     case 'keep_dying': { const i = h.spots[0], n = i === undefined ? 0 : stood(i), t = both.map((k) => line(k).match(/([^ .]+) trades you\./)?.[1]).find(Boolean);
       return say(`Do not look there first in the next round: come later, or from another side. ${t ? `Ask ${t} to come with you and trade.` : 'Ask somebody to come with you and trade.'}${n && early ? ` One of them was at ${called(i)} early in ${n} of ${early.rounds} rounds.` : ''}`); }

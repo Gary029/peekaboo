@@ -85,10 +85,12 @@ export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
     place = spots[0] ?? null, call = t.match(/\bcall (?:number )?(one|two|three|to|too|[1-3])\b|\b(first|second|third|1st|2nd|3rd) (?:att?ac?k )?(?:call|one|option|strat|play)\b/)
       ?? t.match(/\b(?:option|number|plan) (one|two|three|[1-3])\b/);
   const num: Record<string, number> = { one: 1, two: 2, to: 2, too: 2, three: 3, first: 1, second: 2, third: 3, '1st': 1, '2nd': 2, '3rd': 3, four: 4, five: 5 },
-    c = t.match(/\b([1-5]|one|two|three|four|five) ?(?:v|vs|versus|on|against) ?([1-5]|one|two|three|four|five)\b/), n = (x: string) => num[x] ?? Number(x);
+    c = t.match(/\b([1-5]|one|two|three|four|five) ?(?:of us )?(?:v|vs|versus|on|against) ?([1-5]|one|two|three|four|five)\b/), n = (x: string) => num[x] ?? Number(x);
   // "They have 5 alive and we have 3", "theyre 5 left im 1": numbers without "against".
   const left = t.match(/\bthey (?:are |have |got |still have )?(?:still )?([1-5]|one|two|three|four|five)\b(?! (?:rounds?|times?|seconds?)).{0,24}?\b(?:we|i) (?:are |am |have |got |only have )?(?:just |only )?([1-5]|one|two|three|four|five)\b(?! (?:rounds?|times?|seconds?))/),
     right = t.match(/\b(?:we|i) (?:are |am |have |got )?(?:just |only )?([1-5]|one|two|three|four|five)\b(?! (?:rounds?|times?|seconds?)).{0,24}?\bthey (?:are |have |got |still have )?(?:still )?([1-5]|one|two|three|four|five)\b(?! (?:rounds?|times?|seconds?))/);
+  // "Three of them walk in and it is just me".
+  const lone = /\b(?:just|only|it is) me\b|\bi am (?:all )?alone\b/.test(t) ? t.match(/\b(two|three|four|five|[2-5]) (?:of them|of their|players|enemies)\b/) : null;
   if (letter) { const l = letter.toLowerCase(), i = l === 'a' ? words.findIndex((w, k) => w === 'a' && letterOfText(` ${words.slice(Math.max(0, k - 1), k + 2).join(' ')} `) === 'A') : words.indexOf(l); if (i >= 0) mark[i] = 'xsite'; }
   if (place !== null) take(heardAt[0].n.replace(/^[abc] /, ''), 'xplace');
   // "Where does Evv dart from on defence?": then they defend, so we attack.
@@ -99,7 +101,7 @@ export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
     defend = /\b(?:we|i|us) (?:are |am )?(?:on )?(?:defen|hold|anchor)\w*|\bthey (?:are )?(?:on )?(?:attack|hit|rush|push|come)\w*|\bon defen[cs]e\b|\bdefen[cs]e\b/.test(t);
   return {
     t, marked: mark.filter(Boolean).map((w) => (c && c[0].split(' ').includes(w) ? 'xnumber' : w)).join(' '), letter, site: sites.find((s) => s[0] === letter) ?? siteIn(said), place, spots,
-    side: stopThem ? 'defend' : them ?? (attack ? 'attack' : defend ? 'defend' : null), call: call ? num[call[1] ?? call[2]] ?? Number(call[1]) : null, count: c ? [n(c[1]), n(c[2])] : left ? [n(left[2]), n(left[1])] : right ? [n(right[1]), n(right[2])] : null, mate, foe, agent,
+    side: stopThem ? 'defend' : them ?? (attack ? 'attack' : defend ? 'defend' : null), call: call ? num[call[1] ?? call[2]] ?? Number(call[1]) : null, count: c ? [n(c[1]), n(c[2])] : left ? [n(left[2]), n(left[1])] : right ? [n(right[1]), n(right[2])] : lone ? [1, n(lone[1])] : null, mate, foe, agent,
     type: t.match(/\b(sentinel|duelist|initiator|controller|smoker)s?\b/)?.[1]?.replace('smoker', 'controller') ?? (/\b(?:play\w*|has|have|do\w*|who) smokes?\b.*\b(?:them|their|they)\b/.test(t) ? 'controller' : null) ?? (/\btheir entry\b/.test(t) ? 'duelist' : null), things, named: [...new Set([...full, ...short])]
   };
 }

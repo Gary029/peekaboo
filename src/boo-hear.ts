@@ -48,6 +48,8 @@ export function hearBoo(who: From, said: string): Ask {
   const button = FIXED.get(said.trim().toLowerCase()), n = said.trim().split(/\s+/).length;
   // Our own buttons and the plain result of a try need no guess.
   if (button) return answerTopic(button, { ...from, h: listen(from.d, from.o, said, from.me) });
+  // Asking for the same again is always about the job.
+  if (/^\W*(?:please )?(?:repeat(?: (?:that|it))?|say (?:it|that) again|once more|remind me)(?: please)?\W*$/i.test(said)) return { kind: 'job' };
   const r = n <= 6 && !/\?|\b(?:what|who|where|how|why|when|call|plan|they|if)\b/i.test(said) ? heardResult(said) : null;
   if (r) return { kind: r };
   const { sure, maybe } = limits(), whole = one(from, said);
@@ -77,6 +79,8 @@ export function hearBoo(who: From, said: string): Ask {
   if (best.p >= sure) return told(best.topic, whole.a);
   const toName = byName(whole.a, whole.g);
   if (toName) return told(toName, whole.a);
+  // Numbers of players say enough: "five versus four, and nothing yet".
+  if (whole.a.h.count) return told('numbers', whole.a);
   const near = [best, next].filter((x) => x.p >= maybe && !NO_BUTTON.has(x.topic)).map((x) => TOPICS[x.topic]);
   // Nothing of ours in the sentence: say what Boo is for, and do not guess.
   return near.length ? { kind: 'none', near } : n > 2 && !aboutUs(whole.a) ? answerTopic('off_topic', whole.a) : { kind: 'none' };

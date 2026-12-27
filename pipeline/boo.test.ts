@@ -187,3 +187,19 @@ test('a hidden small count is never told as zero', () => {
     }
   }
 });
+test('Boo gives my own part of one call, not the whole call', () => {
+  assert.match(ask('gia', 'What is my job on call 1?'), /^Call 1, you: smoke/);
+  assert.match(ask('marceline', 'whats my job on call 2'), /^Call 2, you lead: go in first/);
+});
+test('Boo says first what it does not count or know', () => {
+  assert.match(ask('leelee', 'evv dart comes when usually'), /^We count where they use it, not when\./);
+  assert.match(ask('gia', 'does melya push early?'), /^We do not count who of them pushes\./);
+  assert.match(ask('marceline', 'coach said fake A then C whats my part'), /^I do not know what your coach said/);
+});
+test('Boo knows my ultimate, where an ability goes, and what to do with no abilities left', () => {
+  assert.match(ask('yunie', 'When do I use my ultimate?'), /Run it back/);
+  assert.match(ask('sarie', 'Where do my trips go on defence?'), /^On defence, at C Site: on C Long/);
+  assert.match(ask('gia', "three of them walk onto B and it's just me"), /^You (?:are|hold B Site) alone/);
+  assert.match(ask('gia', 'I have no abilities left. What now?'), /^Our idea without abilities/);
+  assert.match(ask('gia', 'which site do they attack most'), /^With three or more of them, they went into C Site in \d+ rounds/);
+});

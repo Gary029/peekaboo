@@ -6,7 +6,7 @@ Peekaboo is a VALORANT scouting app: a React and three.js website (`src/`), scri
 | To do this | Run |
 | --- | --- |
 | Start the app | `npm install`, then `npm run dev` (port 5173) |
-| Test | `npm test` (about 250 tests, no match data needed) |
+| Test | `npm test` (about 320 tests, no match data needed) |
 | Check types and build | `npm run build` |
 | Test one file | `node --test pipeline/site-model.test.ts` |
 | Test the server | In `server/`: `npm install`, `npm run check`, `npm test`. Needs the [local database](server/README.md). Without it, run `node --test test/rounds.test.ts` |
@@ -29,7 +29,7 @@ Playwright's own Chromium freezes on the browser's speech feature. Switch `Speec
 | Boo: unusual rounds | `src/Boo.tsx`, `pipeline/watch.ts`, `pipeline/surprises.ts` |
 | Boo: what the voice says | `src/spoken.ts`, `src/voice.ts`, `pipeline/voice-lines.ts`. After new words, counts or places run `npm run voice` (a test lists what is missing) |
 | Boo: voice and odds | `src/Live.tsx`, `src/listen.ts`, `src/live-logic.ts`, `src/site-model.ts` |
-| Boo: what a question means, and its answer | `src/boo-hear.ts`, `src/boo-words.ts` (names in a sentence), `src/understand.ts` (the model), `src/word-groups.ts`, `src/boo-topics.ts`, `src/boo-answers.ts`, `src/ability-facts.ts`, `src/ability-use.ts` (our general advice for each ability and moment), `src/game-facts.ts` (times and prices of the game; check them after a patch), `pipeline/train-boo.ts` |
+| Boo: what a question means, and its answer | `src/boo-hear.ts`, `src/boo-words.ts` (names in a sentence), `src/boo-facts.ts` (which topics fit the facts), `src/boo-gap.ts` (what we do not count, said first), `src/understand.ts` (the model), `src/word-groups.ts`, `src/boo-topics.ts`, `src/boo-answers.ts`, `src/boo-more.ts`, `src/ability-facts.ts`, `src/ability-use.ts` (our general advice for each ability and moment), `src/game-facts.ts` (times and prices of the game; check them after a patch), `pipeline/train-boo.ts` |
 | Training and one player's page | `src/training.ts`, `src/player-side.ts`, `src/my-page.ts` |
 | Map and 3D | `src/MapView.tsx`, `src/Map3D.tsx`, `src/map-effects.ts`, `src/toys.ts`, `src/mochi.js` |
 | Practice round | `src/Practice.tsx`, `src/bots.ts`, `src/round.ts` (the server uses these too) |

@@ -4337,7 +4337,12 @@
   "if first attack fails twice which call i should switch to",
   "wat if the first call doesnt work twice",
   "when should we drop the first call and go to the second one",
-  "When exactly do I call the switch, and what do I need to see before saying it?"
+  "When exactly do I call the switch, and what do I need to see before saying it?",
+  "when do i call the switch",
+  "how do i know its time to switch",
+  "what tells me to go to the second call now",
+  "at what moment do we swap to the other site",
+  "am i calling the switch too early or too late"
  ],
  "not_come": [
   "what if they dont rush",
@@ -16695,7 +16700,11 @@
   "which site do they favour when attacking",
   "where will they come from most, like a or c",
   "Which site do they hit most?",
-  "Does FlyQuest Red attack C more than A, and does it change after they lose a round?"
+  "Does FlyQuest Red attack C more than A, and does it change after they lose a round?",
+  "A or C, which one do they hit more",
+  "do they go more to a or to c",
+  "what site is their favourite to hit",
+  "is it mostly c they attack"
  ],
  "help_comes": [
   "who comes to help me on B",
