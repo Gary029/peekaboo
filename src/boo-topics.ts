@@ -19,7 +19,14 @@ export const TOPICS = {
   score: 'How many tries so far?', next: 'Next try.',
   last_result: 'Did we beat them last time?', plan_b: 'What is plan B?', nobody_calls: 'What if nobody makes a call?', one_thing: 'What is the most important thing?',
   what_is_it: 'What does an ability do?', who_helps_me: 'Who flashes or smokes for me?', which_first: 'Which ability first?', not_counted: 'What do you not count?',
-  our_risk: 'What is the weak point of our plan?', avoid: 'What should I not do?', why_call: 'Why this call?', check_call: 'How do we test the call?', spike_who: 'Who carries the spike?'
+  our_risk: 'What is the weak point of our plan?', avoid: 'What should I not do?', why_call: 'Why this call?', check_call: 'How do we test the call?', spike_who: 'Who carries the spike?',
+  my_way: 'Which way do I go in?', they_come: 'Which way do they come?', they_push: 'Where are they early in the round?', round_start: 'What do I do at the start of the round?',
+  my_pistol: 'What do I do in the pistol round?', our_lurk: 'Who watches our back?', real_or_fake: 'Do we fake or really go?', nobody_there: 'What if we meet nobody?',
+  game_fact: 'How long does a defuse take?', they_ult: 'They have ultimates. What now?', keep_dying: 'I keep dying at the same place.', tool_lost: 'What if they break my ability?',
+  help_late: 'What if the smoke or flash is late?', my_move: 'Do I dash or teleport in?', info_or_hold: 'Do I look for them or stay back?', agent_change: 'Do they change agents?',
+  mate_alone: 'What if a teammate goes in alone?', target: 'Which of them do we go for?',
+  rotate_way: 'Which way do I rotate?', their_setup: 'How do they spread on defence?', once_inside: 'I am on the site. Where do I look?',
+  what_buy: 'What do I buy?', comms: 'What do I say to the team?'
 } as const;
 export type Topic = keyof typeof TOPICS;
 /** Not offered as a button: they are no questions. */

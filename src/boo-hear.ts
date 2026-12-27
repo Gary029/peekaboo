@@ -1,7 +1,9 @@
 // Boo's ears and mouth together: which topic, how sure, and the answer. Two questions in one sentence get two answers.
 import { answerTopic, type Asked } from './boo-answers.ts';
 import { NO_BUTTON, TOPICS, type Topic } from './boo-topics.ts';
-import { listen } from './boo-words.ts';
+import { listen, ownAbilities } from './boo-words.ts';
+import { ULTS } from './ability-use.ts';
+import { groupsOf } from './word-groups.ts';
 import { heardResult, type Ask } from './player-side.ts';
 import { guess, hasModel, limits, type Guess } from './understand.ts';
 
@@ -15,6 +17,18 @@ function one(from: From, said: string): { g: Guess[]; a: Asked } {
   const h = listen(from.d, from.o, said, from.me);
   return { g: guess(h.marked), a: { ...from, h } };
 }
+/** Not sure of the topic, but the sentence names something: then the likeliest topic about that thing. */
+const MINE: Topic[] = ['my_ability', 'my_smoke', 'which_first', 'tool_lost', 'help_late', 'my_move', 'we_planted', 'they_planted', 'read_me', 'what_is_it', 'who_trades_me', 'watch_for'],
+  THEIRS: Topic[] = ['foe_ability', 'foe_does', 'against_ability', 'they_ult', 'what_is_it', 'agent_change', 'they_op', 'their_type', 'at_site'],
+  MATE: Topic[] = ['mate_job', 'who_trades_me', 'who_do_i_trade', 'mate_dead', 'who_first', 'mate_alone', 'who_leads', 'who_helps_me', 'which_first', 'help_late', 'alone', 'job_attack', 'job_defence'];
+function byName(a: Asked, g: Guess[]): Topic | null {
+  const mine = a.o.jobs.find((j) => j.player === a.me), own = ownAbilities(a.d, mine), m = a.h.marked, ult = ULTS.find(([r]) => r.test(a.h.t))?.[2],
+    of = ult ? (ult === mine?.agent ? MINE : THEIRS) : a.h.foe || /\bx(?:foe|theirs)\b/.test(m) ? THEIRS : a.h.things.some((x) => own.includes(x)) ? MINE : a.h.mate ? MATE : null;
+  if (!of) return null;
+  const x = g.find((y) => of.includes(y.topic));
+  return x && x.p >= 0.05 ? x.topic : of[0];
+}
+const aboutUs = (a: Asked) => /\bx[a-z]{4,}\b/.test(a.h.marked) || a.h.t.trim().split(' ').some((w) => groupsOf.has(w));
 export function hearBoo(who: From, said: string): Ask {
   // "I'm sarie, what is my job": the sentence says who asks.
   const name = said.match(/\b(?:i'?m|i am|this is) (\w+)/i)?.[1].toLowerCase(), named = name ? who.o.jobs.find((j) => j.name.toLowerCase() === name) : null,
@@ -25,16 +39,21 @@ export function hearBoo(who: From, said: string): Ask {
   const r = n <= 6 && !/\?|\b(?:what|who|where|how|why|when|call|plan|they|if)\b/i.test(said) ? heardResult(said) : null;
   if (r) return { kind: r };
   const { sure, maybe } = limits(), whole = one(from, said);
+  if (/\b(?:bets?|betting|bucks|gambl\w*|wager)\b/i.test(said)) return answerTopic('predict', whole.a);
   // A long sentence or a question is never the result of a try.
   if (n > 7 || said.includes('?')) whole.g = whole.g.filter((x) => !RESULT.has(x.topic));
+  // Nobody else can defuse: our spike is down.
+  if (/\bthey(?:'re| are)? (?:defus|stick)\w*/i.test(said) && /\b(?:i|we|what|now)\b/i.test(said)) return answerTopic('we_planted', whole.a);
   const [best, next] = whole.g;
   // "Hey Boo": nothing is left after the small words.
   if (!whole.a.h.marked.trim() && /[a-z]/i.test(said)) return answerTopic('hello', whole.a);
   // The model did not load: the buttons still work.
   if (!best) return hasModel() || !said.trim() ? { kind: 'none' } : { kind: 'none', near: [TOPICS.job_all, TOPICS.who_trades_me] };
-  const halves = said.split(JOIN).filter((x) => x.trim().split(/\s+/).length > 1);
+  const halves = said.split(JOIN).filter((x) => x.trim().split(/\s+/).length > 2);
   if (halves.length === 2) {
     const l = halves.map((x) => one(from, x));
+    // "What does leelee do, and who covers her": the second half is about leelee too.
+    if (!l[1].a.h.mate && /\b(?:her|him|she|he|they|them)\b/.test(l[1].a.h.t)) l[1].a.h.mate = l[0].a.h.mate;
     if (l.every((x) => x.g[0].p >= sure && !NO_BUTTON.has(x.g[0].topic)) && l[0].g[0].topic !== l[1].g[0].topic) {
       // "They rush A, and who trades me": the second half can lean on a name in the first.
       const says = l.map((x) => answerTopic(x.g[0].topic, x.a)).flatMap((x) => (x.kind === 'answer' ? [x.say] : []));
@@ -42,6 +61,9 @@ export function hearBoo(who: From, said: string): Ask {
     }
   }
   if (best.p >= sure) return answerTopic(best.topic, whole.a);
+  const toName = byName(whole.a, whole.g);
+  if (toName) return answerTopic(toName, whole.a);
   const near = [best, next].filter((x) => x.p >= maybe && !NO_BUTTON.has(x.topic)).map((x) => TOPICS[x.topic]);
-  return near.length ? { kind: 'none', near } : { kind: 'none' };
+  // Nothing of ours in the sentence: say what Boo is for, and do not guess.
+  return near.length ? { kind: 'none', near } : n > 2 && !aboutUs(whole.a) ? answerTopic('off_topic', whole.a) : { kind: 'none' };
 }

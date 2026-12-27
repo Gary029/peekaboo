@@ -5,7 +5,7 @@ import type { SpikeData } from '../pipeline/spike-types.ts';
 import type { MapData } from './data.ts';
 import { hearPlayer, jobText, type Orders } from './player-side.ts';
 
-const FIRST = ['Who trades me?', 'What is call 1?', 'They rush my site. What do I do?'];
+const FIRST = ['Who trades me?', 'Which way do I go in?', 'They rush my site. What do I do?'], NEITHER = 'None of these';
 
 export function AskBoo({ data, live, orders, spike, me }: {
   data: MapData;
@@ -19,6 +19,7 @@ export function AskBoo({ data, live, orders, spike, me }: {
   useEffect(() => { setAsked(''); setSay(''); setNear([]); }, [me, orders.team, orders.map]);
   const ask = (q: string) => {
     if (!q.trim()) return;
+    if (q === NEITHER) { setNear([]); return setSay('Then I have no answer to that. Ask your coach, or say it with other words.'); }
     const a = hearPlayer(data, live, orders, q, me, spike), close = 'near' in a && a.near ? a.near : [];
     setAsked(q);
     setNear(close);
@@ -32,7 +33,7 @@ export function AskBoo({ data, live, orders, spike, me }: {
       <button className="go" disabled={!text.trim()}>Ask</button>
     </form>
     <div aria-live="polite">{say && <p className="boo-says"><span className="small">You: "{asked}"</span><br /><b>Boo:</b> {say}</p>}</div>
-    <div className="tokens" role="group" aria-label={near.length ? 'Did you mean' : 'Or tap a question'}>{(near.length ? near : say ? [] : FIRST).map((q) =>
+    <div className="tokens" role="group" aria-label={near.length ? 'Did you mean' : 'Or tap a question'}>{(near.length ? [...near, NEITHER] : say ? [] : FIRST).map((q) =>
       <button key={q} type="button" className="wide" onClick={() => ask(q)}>{q}</button>)}</div>
   </div>;
 }

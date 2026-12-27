@@ -42,6 +42,8 @@ import {
 import { Call, Jobs, LastTime } from './MatchPlan.tsx';
 import { SpotList, SpotPicker } from './Spots.tsx';
 import { spotCard, spotsOf, spotText } from './spots.ts';
+import { isWayCard, NO_WAY, onWay, siteOfCall, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
+import type { WaysFile } from '../pipeline/ways-types.ts';
 import { PracticePlanView } from './PracticePlan.tsx';
 import { MiniKey, MiniMap } from './MiniMap.tsx';
 import { RoundsBehind } from './Rounds.tsx';
@@ -95,8 +97,10 @@ export function PlanView({
   onOrders,
   onPages,
   spike,
-  money
+  money,
+  ways
 }: {
+  ways: WaysFile | null;
   spike: SpikeData | null;
   money: string | null;
   onPages: () => void;
@@ -221,7 +225,7 @@ export function PlanView({
         const free = p.cards.slice(0, CALLS).findIndex((c) => !c.title.trim()),
           at = add.card.kind === 'hide' ? HIDE : add.card.kind === 'rehearse' ? EXTRA : free < 0 ? CALLS - 1 : free;
         // Spots belong to the words of their call.
-        return { ...p, cards: p.cards.map((c, i) => (i === at ? add.card : c)).filter((c) => !c.habit.startsWith(`spot|${at}|`)) };
+        return { ...p, cards: p.cards.map((c, i) => (i === at ? add.card : c)).filter((c) => !c.habit.startsWith(`spot|${at}|`) && !isWayCard(c, at)) };
       });
       setSay(add.card.kind === 'rehearse'
         ? 'Added to the practice plan as an extra drill.'
@@ -276,13 +280,15 @@ export function PlanView({
     const facts = c.kind === 'stop' && c.title.trim() ? siteText(live, map, c) : '';
     return h ? [facts, timing(live, h), SMOKES.has(h.ability) && 'The place is where they stood, not where the smoke landed.', !h.id.startsWith('many|') && againstUs(live, h)].filter(Boolean).join(' ') : facts;
   };
-  const auto = useMemo(() => jobsFor(data, live, team, map, calls, five), [data, live, team, map, plan.cards, five]);
+  const wayIns = useMemo(() => calls.map((_, i) => wayOf(data, ways, map, calls, plan.cards, i)), [data, ways, map, plan.cards]);
+  const auto = useMemo(() => jobsFor(data, live, team, map, calls, five, wayIns.map((w) => w?.from ?? null)), [data, live, team, map, plan.cards, five, wayIns]);
   const jobs = auto.map((j) => {
     const own = plan.cards.find((c) => c.kind === 'job' && c.habit === `job|${j.player}`);
     return { ...j, text: own ? own.detail : j.text, edited: !!own };
   });
   // Boo reads the same calls and jobs to our players, with the coach's own words.
-  const orders = JSON.stringify({ team, map, calls, jobs, spots: spotsOf(data, map, plan.cards), proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
+  const orders = JSON.stringify({ team, map, calls, jobs, spots: spotsOf(data, map, plan.cards), ways: wayIns.filter((w) => w !== null),
+    onWays: calls.map((_, i) => (wayIns[i] ? onWay(data, live, ways, team, map, wayIns[i]!) : '')), foeWays: ways?.foes[`${team}|${map}`] ?? null, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
     pistol: pistol && data.maps[map] ? pistolLines(data, pistol, team, map) : [], lostPistol: pistol ? lostPistolSay(pistol) : undefined });
   useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
   const setJob = (player: string, text: string | null) => {
@@ -303,6 +309,17 @@ export function PlanView({
     setSay('');
     setPlan((p) => { const at = (c: Card) => c.kind === 'spot' && c.habit.startsWith(`spot|${i}|`);
       return { ...p, cards: [...p.cards.filter((c) => !at(c)), ...change(p.cards.filter(at))] }; });
+  };
+  const setWay = (i: number, card: Card | null) => {
+    setSay('');
+    setPlan((p) => ({ ...p, cards: [...p.cards.filter((c) => !isWayCard(c, i)), ...(card ? [card] : [])] }));
+  };
+  const wayPicker = (i: number) => {
+    const site = siteOfCall(calls[i]), all = site ? waysTo(data, ways, map, site) : [];
+    return site && all.length > 0 && <label>Way in<select value={wayIns[i]?.place ?? NO_WAY}
+      onChange={(e) => setWay(i, wayCard(data, map, i, site, e.target.value === NO_WAY ? null : Number(e.target.value)))}>
+      {all.map((w) => <option key={w.place} value={w.place}>{w.names.join(', ')} ({pct(w.share)} of attackers)</option>)}
+      <option value={NO_WAY}>Name no way</option></select></label>;
   };
   const last = useMemo(() => lastTime(live, team, map), [live, team, map]),
     order = useMemo(() => mapOrder(data, live, team, out, map), [data, live, team, out, map]);
@@ -325,21 +342,24 @@ export function PlanView({
     ].filter((c) => c.title.trim());
   const spotLine = (c: Card) => { const l = c.kind === 'stop' ? spotsAt(calls.findIndex((x) => x.title === c.title && x.habit === c.habit && x.detail === c.detail)) : [];
     return l.length ? `\nSpots: ${l.map((s) => spotText(s, true)).join('; ')}.` : ''; };
+  const wayLine = (c: Card) => { const w = c.kind === 'stop' ? wayIns[calls.findIndex((x) => x.title === c.title && x.habit === c.habit && x.detail === c.detail)] : null;
+    return w ? `Way in: ${wayText(w)}.` : ''; };
   const chat = () => navigator.clipboard.writeText(chatText(
     title,
-    [...filled, ...more].map((c) => ({ ...c, detail: `${c.detail}${spotLine(c)}`, proof: evidence(c) })),
+    [...filled, ...more].map((c) => ({ ...c, detail: `${c.detail}${wayLine(c) && `\n${wayLine(c)}`}${spotLine(c)}`, proof: evidence(c) })),
     [jobs.map((j) => `${j.name}: ${j.text}`).join('\n'), plan.notes].filter((x) => x.trim()).join('\n\n'),
     saved && !changed && !saved.id.startsWith('local-') ? location.href : undefined
   )).then(
     () => setSay('Copied. Paste it in Discord or any chat.'),
     () => setSay('This browser did not allow copying.')
   );
-  const [old, setOld] = useState<{ i: number; card: Card; spots: Card[] } | null>(null);
+  const [old, setOld] = useState<{ i: number; card: Card; spots: Card[]; way: Card | null } | null>(null);
   useEffect(() => setOld(null), [team, map]);
   const choose = (i: number, id: string) => {
     // Another habit writes new words, so the old call can come back with one click.
-    setOld(calls[i].title.trim() ? { i, card: calls[i], spots: plan.cards.filter((c) => c.habit.startsWith(`spot|${i}|`)) } : null);
+    setOld(calls[i].title.trim() ? { i, card: calls[i], spots: plan.cards.filter((c) => c.habit.startsWith(`spot|${i}|`)), way: plan.cards.find((c) => isWayCard(c, i)) ?? null } : null);
     setSpots(i, () => []);
+    setWay(i, null);
     const h = [...theirs, ...soFar].find((x) => x.id === id),
       p = people.find((x) => id === `p${people.indexOf(x)}`),
       busyNow = new Set<string>(),
@@ -372,10 +392,11 @@ export function PlanView({
           one from Pe or Boo.</p>}
         <div className="cards">
           {calls.map((c, i) => {
-            const h = habitOf(c);
+            const h = habitOf(c), w = wayIns[i];
             if (!editing && !c.title.trim()) return null;
             return <Call key={i} n={i + 1} editing={editing}
-              map={h ? (to) => <div className="mini"><MiniMap g={data.maps[map]} place={h.place} to={h.side === 'defend' ? to : null} /><MiniKey to={h.side === 'defend' ? to : null} /></div> : undefined} home={h ? siteOfPlace(data, map, h.place) : null}
+              map={h || w ? (to) => <div className="mini"><MiniMap g={data.maps[map]} place={h?.place} to={h?.side === 'attack' ? null : to} way={w?.line} /><MiniKey to={h?.side === 'attack' ? null : to} way={!!w} spot={!!h} /></div> : undefined}
+              way={editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {wayText(w)}.</p>} wayMore={w ? `${wayProof(w)} ${onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
               before={i === 1 && weAttack(c.title) && weAttack(calls[0].title) && c.title.trim() ? siteIn(splitDo(calls[0].detail)[0]) : null} five={five} card={c} proof={evidence(c)} more={extra(c)}
               says={c.habit.startsWith(PLAIN) ? 'Our plan' : weAttack(c.title) ? 'Watch for' : h && inMost(h) ? 'We expect' : 'If we see'} onChange={(x) => edit(i, x)}
               spots={editing ? c.title.trim() && <SpotPicker data={data} map={map} card={c} five={five} spots={spotsAt(i)} site={weAttack(c.title) ? siteIn(splitDo(c.detail)[0]) : null}
@@ -405,7 +426,7 @@ export function PlanView({
           })}
         </div>
         {old && <p className="small" role="status">Call {old.i + 1} has new words. <button type="button" className="link"
-          onClick={() => { edit(old.i, old.card); setSpots(old.i, () => old.spots); setOld(null); }}>Bring the old call back</button></p>}
+          onClick={() => { edit(old.i, old.card); setSpots(old.i, () => old.spots); setWay(old.i, old.way); setOld(null); }}>Bring the old call back</button></p>}
         <Jobs jobs={jobs} editing={editing} open={wide} onChange={setJob} onReset={(p) => setJob(p, null)} />
         <div className="actions next"><button type="button" onClick={onPages}>Next: open a player's page</button></div>
         {!editing && plan.notes.trim() && <p className="pre"><b>Notes:</b> {plan.notes}</p>}
@@ -545,7 +566,7 @@ export function PlanView({
             && `Against us: ${last.did.map((x) => `${moveText(data, map, x)} ${x.vs[0]}/${x.vs[1]}`).join('; ')}.`}</p>}
           {filled.map((c) => {
             const [we, no] = splitDo(c.detail);
-            return <section key={c.label}><h2>{c.label}: {c.title}</h2><p>{we}</p>{spotLine(c) && <p>{spotLine(c)}</p>}{no && <p><b>If not:</b> {no}
+            return <section key={c.label}><h2>{c.label}: {c.title}</h2><p>{we} {wayLine(c)}</p>{spotLine(c) && <p>{spotLine(c)}</p>}{no && <p><b>If not:</b> {no}
             </p>}{evidence(c) && <p className="proofline">{evidence(c)} {/* With spots the page is full: the other numbers stay in the app. */ !spots.length && extra(c)}</p>}</section>;
           })}
           {hide.title.trim() && <section><h2>Ours to change: {hide.title}</h2><p>{hide.detail}</p></section>}

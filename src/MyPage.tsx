@@ -60,10 +60,16 @@ export function MyPageView({ data, usual, orders, standing, live, spike, me, onM
         {orders.calls.some((_, i) => orders.spots?.some((s) => s.call === i && s.player === me)) && <div className="my-cards one"><article><h3>My spots</h3>
           {orders.calls.map((_, i) => ({ i, l: (orders.spots ?? []).filter((s) => s.call === i && s.player === me) })).filter((x) => x.l.length)
             .map((x) => <div key={x.i}><h4>Call {x.i + 1}</h4><SpotList g={data.maps[orders.map]} spots={x.l} /></div>)}</article></div>}
+        {orders.ways?.some((w) => w.call >= 0) && <div className="my-cards one"><article><h3>Our way in</h3>
+          {orders.ways.map((w) => <div key={w.call} className="my-way"><div className="mini"><MiniMap g={data.maps[orders.map]} to={w.site} way={w.line} /></div>
+            <h4>Call {w.call + 1}: {w.site}</h4><p>{w.names.join(', then ')}.</p>
+            <p>{orders.jobs.find((j) => j.player === me)?.first.includes(w.call) ? 'You go in first.' : `${orders.jobs.find((j) => j.first.includes(w.call))?.name ?? 'The first one'} goes in first. Stay close behind.`}</p>
+            {orders.onWays?.[w.call] && <p className="small">{orders.onWays[w.call]}</p>}</div>)}</article></div>}
         <AskBoo data={data} live={live} orders={orders} spike={spike} me={me} />
         <div className="my-cards one">
           <article><h3>Who I watch</h3>
-            {page.watch ? <>{page.watch.habit && <div className="mini"><MiniMap g={data.maps[orders.map]} place={page.watch.habit.place} to={page.watch.habit.side === 'defend' ? siteIn(page.watch.we) : null} /></div>}<h4>{page.watch.title}</h4><p>{page.watch.we.replace(`${page.job.name} (${nice(page.job.agent ?? '')}) leads.`, 'You lead.')}</p>{page.watch.ifNot && <p><b>If it does not
+            {page.watch ? <>{page.watch.habit && <div className="mini"><MiniMap g={data.maps[orders.map]} place={page.watch.habit.place} to={page.watch.habit.side === 'defend' ? siteIn(page.watch.we) : null}
+                way={page.watch.habit.side === 'defend' ? orders.ways?.find((w) => w.call + 1 === page.watch!.call)?.line : undefined} /></div>}<h4>{page.watch.title}</h4><p>{page.watch.we.replace(`${page.job.name} (${nice(page.job.agent ?? '')}) leads.`, 'You lead.')}</p>{page.watch.ifNot && <p><b>If it does not
                 come:</b> {page.watch.ifNot}</p>}
                 {page.watch.proof && <details>
                   <summary>The numbers</summary>

@@ -33,6 +33,7 @@
     "export:watch": "node --env-file-if-exists=.env pipeline/export-watch.ts",
     "export:spending": "node --env-file-if-exists=.env pipeline/export-spending.ts",
     "export:surprises": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-surprises.ts",
+    "export:ways": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-ways.ts",
     "export:spike": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-spike.ts",
     "check:spike": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/spike-check.ts",
     "export:styles": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-styles.ts",

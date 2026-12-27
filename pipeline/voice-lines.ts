@@ -11,6 +11,10 @@ import { callText, hearPlayer } from '../src/player-side.ts';
 import { NO_BUTTON, TOPICS, type Topic } from '../src/boo-topics.ts';
 import { about, clipId, saidMove, spoken } from '../src/spoken.ts';
 import { useModel } from '../src/understand.ts';
+import { ULTS } from '../src/ability-use.ts';
+import { ownAbilities } from '../src/boo-words.ts';
+import { onWay, wayOf, waysTo } from '../src/way-in.ts';
+import type { WaysFile } from './ways-types.ts';
 import type { LiveData } from './live.ts';
 import type { SpikeData } from './spike-types.ts';
 const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../public/results/${n}.json`), 'utf8'));
@@ -20,10 +24,13 @@ useModel(read('boo-model'));
 export const QUESTIONS = [...Object.entries(TOPICS).filter(([k]) => !NO_BUTTON.has(k as Topic)).map(([, q]) => q),
   ...['A', 'B', 'C'].flatMap((l) => [`they rush ${l}`, `who holds ${l}`, `they stack ${l}`, `what is at ${l}`, `can we go ${l}`]),
   'who trades me on attack', 'who trades me on defence', 'we are 4v5', 'we are 5v4', 'who leads call one', 'where do they plant fastest', 'thanks boo',
-  ...explained.map((a) => `what does ${nice(a)} do`), 'how long does Dark cover last', 'when should I ult'];
+  ...explained.map((a) => `what does ${nice(a)} do`), 'how long does Dark cover last', 'when should I ult', 'what is my way in on call two', 'which way do they come', 'how long is the plant', 'how long is a round',
+  'how much is a vandal', 'how much is armor', 'do they push garage', 'they are defusing what do i do',
+  'we planted should i hide or peek', 'what do I buy with 3k', 'what do i buy with 2k', 'what do i buy with 4k', 'what do i buy on pistol', 'where do they use viper\'s pit', 'where do they use lockdown',
+  'where do they use hunter\'s fury', 'do they leave B empty', 'I had a fight with my mom'];
 
 export function voiceLines(): Map<string, string> {
-  const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike: SpikeData = read('spike'),
+  const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike: SpikeData = read('spike'), ways: WaysFile = read('ways'),
     last = (read('look-back') as LookBackFile).last, out = new Map<string, string>();
   const add = (...texts: string[]) => texts.forEach((t) => out.set(clipId(t), t)),
     say = (text: string) => add(...spoken(text)), name = (p: string) => d.players[p] ?? p;
@@ -66,14 +73,21 @@ export function voiceLines(): Map<string, string> {
     const [team, map] = key.split('|');
     if (team === CLOUD9_GC || map.includes('-before-')) continue;
     const ours = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, ours, last);
-    for (const j of jobsFor(d, live, team, map, calls, ours)) say(`${j.name}, ${j.text}`);
+    const at = calls.map((_, i) => wayOf(d, ways, map, calls, calls, i)), jobs = jobsFor(d, live, team, map, calls, ours, at.map((w) => w?.from ?? null));
+    for (const j of jobs) say(`${j.name}, ${j.text}`);
+    // The other ways that a coach can choose from the menu.
+    at.forEach((w, i) => w && waysTo(d, ways, map, w.site).slice(1).forEach((x) => jobsFor(d, live, team, map, calls, ours, at.map((y, k) => (k === i ? x.from : y?.from ?? null))).forEach((j) => say(`${j.name}, ${j.text}`))));
     const orders = {
-      team, map, calls, jobs: jobsFor(d, live, team, map, calls, ours), people: usual[key]?.people ?? [], sites: usual[key]?.sites,
+      team, map, calls, jobs, ways: at.filter((w) => w !== null), onWays: at.map((w) => (w ? onWay(d, live, ways, team, map, w) : '')),
+      foeWays: ways.foes[key], people: usual[key]?.people ?? [], sites: usual[key]?.sites,
       lostPistol: lostPistolSay(read('pistol'))
     };
     calls.forEach((_, i) => say(callText(orders, i)));
     // What our players ask most. An answer from the plan is said with the same voice.
-    for (const j of orders.jobs) for (const q of QUESTIONS) {
+    // Their own abilities and their ultimate, in each moment of a round.
+    const own = (j: (typeof jobs)[number]) => [...ownAbilities(d, j).map((x) => nice(x)), ...ULTS.filter((x) => x[2] === j.agent).map((x) => nice(x[1]))]
+      .flatMap((x) => ['', ' on defence', ' after we plant', ' in a retake'].map((when) => `when do I use my ${x}${when}`));
+    for (const j of orders.jobs) for (const q of [...QUESTIONS, ...own(j)]) {
       const a = hearPlayer(d, live, orders, q, j.player, spike);
       if (a.kind === 'answer') say(a.say);
     }

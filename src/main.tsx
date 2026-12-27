@@ -28,6 +28,7 @@ import { withOwn } from './own-counts.ts';
 import { readRounds, type Note } from './own-rounds.ts';
 import { AddMatches } from './AddMatches';
 import type { SpikeData } from '../pipeline/spike-types.ts';
+import type { WaysFile } from '../pipeline/ways-types.ts';
 import type { SurprisesData } from '../pipeline/surprise-types.ts';
 import type { AnswersCheck, AnswersData } from './answers.ts';
 import type { LookBackFile } from './look-back-logic.ts';
@@ -66,6 +67,7 @@ function Game({
   answers,
   answersCheck,
   lookBack,
+  ways,
   spike,
   standing,
   styles,
@@ -97,7 +99,8 @@ function Game({
   usualCheck: UsualCheck | null;
   answers: AnswersData | null;
   answersCheck: AnswersCheck | null;
-  lookBack: LookBackFile | null
+  lookBack: LookBackFile | null;
+  ways: WaysFile | null
 }) {
   const [text, setText] = useState(() => {
     try {
@@ -366,6 +369,7 @@ function Game({
         answers={answers}
         answersCheck={answersCheck}
         lookBack={lookBack}
+        ways={ways}
         match={match}
         onMatch={choose}
         add={add}
@@ -436,7 +440,8 @@ function App() {
     spending: SpendingData;
     surprises: SurprisesData;
     live: LiveData;
-    lookBack: LookBackFile | null
+    lookBack: LookBackFile | null;
+    ways: WaysFile | null
   } | null>(null), [liveCheck, setLiveCheck] = useState<LiveCheck | null>(null), [check, setCheck] = useState<Check | null>(
     null), [usualCheck, setUsualCheck] = useState<UsualCheck | null>(null), [gearCheck, setGearCheck] = useState<GearCheck | null>(
     null), [error, setError] = useState('');
@@ -467,16 +472,18 @@ function App() {
       get('surprises'),
       get('live'),
       get('look-back').catch(() => null),
+      get('ways').catch(() => null),
       // The match plan needs it for its first version, so it is loaded before the page opens.
       get('spike').then(setSpike, () => {})
-    ]).then(([data, watch, usual, spending, surprises, live, lookBack]) => setResults({
+    ]).then(([data, watch, usual, spending, surprises, live, lookBack, ways]) => setResults({
       data,
       watch,
       usual,
       spending,
       surprises,
       live,
-      lookBack
+      lookBack,
+      ways
     }), (e) => setError(String(e.message ?? e)));
     get('boo-model').then(useModel, () => {});
     get('habit-check').then(setCheck, () => {});

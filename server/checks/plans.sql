@@ -9,7 +9,7 @@ DECLARE
 BEGIN
   INSERT INTO plans (edit_key_hash, title, cards) VALUES ('\x00', 'Made-up plan', '[{}, {}, {}]') RETURNING * INTO saved;
   ASSERT saved.version = 1 AND saved.notes = '' AND saved.created_at IS NOT NULL, 'defaults are wrong';
-  INSERT INTO plans (edit_key_hash, title, cards) SELECT '\x00', repeat('a', 120), jsonb_agg(n) FROM generate_series(1, 22) n;
+  INSERT INTO plans (edit_key_hash, title, cards) SELECT '\x00', repeat('a', 120), jsonb_agg(n) FROM generate_series(1, 25) n;
 
   FOREACH bad IN ARRAY ARRAY[
     $q$('\x00', '', '', '', '', '[]')$q$,                      -- no title
@@ -19,7 +19,7 @@ BEGIN
     $q$('\x00', 'x', '', repeat('a', 41), '', '[]')$q$,        -- map too long
     $q$('\x00', 'x', '', '', repeat('a', 4001), '[]')$q$,      -- notes too long
     $q$('\x00', 'x', '', '', '', '{}')$q$,                     -- cards not a list
-    $q$('\x00', 'x', '', '', '', '[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]')$q$ -- 23 cards
+    $q$('\x00', 'x', '', '', '', '[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]')$q$ -- 26 cards
   ] LOOP
     BEGIN
       EXECUTE 'INSERT INTO plans (edit_key_hash, title, opponent, map, notes, cards) VALUES ' || bad;

@@ -47,7 +47,8 @@ test('Boo understands what a player says between tries', () => {
   );
   assert.equal(ask('how am I doing').kind, 'score');
   assert.equal(ask('take that back').kind, 'undo');
-  assert.equal(ask('banana pancakes').kind, 'none');
+  const other = ask('banana pancakes');
+  assert.ok(other.kind === 'answer' && /only help with the match plan/.test(other.say));
   assert.equal(ask('').kind, 'none');
 });
 test('questions are answered from the plan first, then from the counts', () => {
@@ -107,7 +108,7 @@ test('questions about them, us and me are kept apart', () => {
   }
   assert.match(by('marceline', 'do they have an op'), /^edith sometimes holds the Operator/);
   for (const s of ['what if we lose pistol', 'should we save after pistol']) assert.match(by('sarie', s), /^After a lost pistol/, s);
-  assert.match(by('gia', 'do i flash for yunie'), /Paranoia\. Use it just before the first player goes in/);
+  assert.match(by('gia', 'do i flash for yunie'), /Paranoia\. Our idea: use it just before the first player goes in/);
   assert.match(by('gia', 'What do we do against their Viper wall?'), /^Call \d\. .*melya: Toxic screen/);
   // Nobody chosen: Boo asks, and does not say that nobody trades you.
   for (const s of ['who trades me?', 'do i go first']) assert.match(by('nobody', s), /^Which player are you\?/, s);

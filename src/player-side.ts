@@ -1,4 +1,6 @@
 // Training for our own players: what the match plan says, and what a player can say to Boo between two tries.
+import type { FoeWays } from '../pipeline/ways-types.ts';
+import type { WayIn } from './way-in.ts';
 import type { Spot } from './spots.ts';
 import type { LiveData } from '../pipeline/live.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';
@@ -16,6 +18,9 @@ export type Orders = {
   calls: Card[];
   jobs: Job[];
   /** Exact spots the coach chose for our abilities. */ spots?: Spot[];
+  /** The way into the site, for each attack call that has one. */ ways?: WayIn[];
+  /** What we counted of theirs on each of those ways. */ onWays?: string[];
+  /** Which way they come, and where they stand early. */ foeWays?: FoeWays | null;
   /** The counts behind each call. */ proofs?: string[];
   /** What their players do more often than others: first fights, the Operator, where they start. */ people?: UsualPerson[];
   /** The sites they planted at. */ sites?: UsualLine[];
@@ -37,8 +42,8 @@ export const callText = (o: Orders, i: number) => {
   const c = o.calls[i];
   if (!c?.title.trim()) return `There is no call ${i + 1} in the match plan.`;
   const [we, no] = splitDo(c.detail);
-  const out = no ? ` If it does not come, ${no}` : '';
-  if (c.habit.startsWith(PLAIN)) return `Call ${i + 1}. ${we}`;
+  const way = o.ways?.find((w) => w.call === i), out = `${way ? ` Way in: ${way.names.join(', then ')}.` : ''}${no ? ` If it does not come, ${no}` : ''}`;
+  if (c.habit.startsWith(PLAIN)) return `Call ${i + 1}. ${we}${out}`;
   if (weAttack(c.title)) return `Call ${i + 1}. ${we} Watch for ${c.title.replace(' (they defend)', '')}.${out}`;
   return `Call ${i + 1}. ${we.includes(EXPECT) ? 'We expect' : 'If we see'} ${c.title}: ${we.replace(`${EXPECT}. `, '')}${out}`;
 };

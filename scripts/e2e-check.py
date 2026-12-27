@@ -243,7 +243,7 @@ def security(b):
         s, text, _ = call('POST', '/api/plans', plan(title=v, notes=v)); r = json.loads(text)
         check(f'stored as plain text: {v[:26]}', s == 201 and r['title'] == v and r['notes'] == v, (s, text)); call('DELETE', f'/api/plans/{r["id"]}', key=r['editKey'])
     check('the table is still there', call('GET', f'/api/plans/{id_}')[0] == 200)
-    wrong = {'no title': plan(title=''), 'spaces': plan(title='   '), 'number': plan(title=5), 'too long': plan(notes='x' * 4001), '23 cards': plan(cards=[{'kind': 'stop', 'title': 'a'}] * 23),
+    wrong = {'no title': plan(title=''), 'spaces': plan(title='   '), 'number': plan(title=5), 'too long': plan(notes='x' * 4001), '26 cards': plan(cards=[{'kind': 'stop', 'title': 'a'}] * 26),
              'odd kind': plan(cards=[{'kind': 'evil', 'title': 'a'}]), 'zero character': plan(title='a\0b'), 'list': [], 'null': None, 'cards as text': plan(cards='x')}
     for name, body in wrong.items():
         s, text, _ = call('POST', '/api/plans', raw=json.dumps(body).encode()); check(f'wrong plan is refused: {name}', s == 400 and not any(x in text for x in STACK), (s, text))

@@ -2,6 +2,8 @@
 const WORDS: [RegExp, string][] = [
   // Plan B is no site.
   [/\bplan (?:b|be|bee)\b/g, 'second plan'], [/\bno (?:1|one)\b/g, 'nobody'],
+  // "Long A" is "A Long". "How long a smoke lasts" is not.
+  [/\b(long|short|main|lobby|link|garden|tower) (a|b|c)(?= *$| (?:what|do|they|i|we|is|and|every|all|again|when|where|early|now)\b)/g, '$2 $1'],
   // One spelling for both sides of the ocean, so "on defense" is "on defence".
   [/\bdefense\b/g, 'defence'], [/\b(?:offense|offence)\b/g, 'attack'], [/\bpractice\b/g, 'practise'],
   [/\bgonna\b/g, 'going to'], [/\bwanna\b/g, 'want to'], [/\b(?:gotta|gotto)\b/g, 'have to'], [/\b(?:rn|atm)\b/g, 'now'], [/\b(?:def|d side|on d)\b/g, 'on defence'],

@@ -49,7 +49,9 @@ const shortProof = (proof: string) => [proof.split(/\. (?=[A-Z])/)[0].replace(/\
   proof.match(/But in their latest match.*$/)?.[0], proof.includes('may have stopped') && 'In the last match they may have stopped doing it.'].filter(Boolean).join(' ');
 
 /** One call: what we see, what we do, and what if it does not come. */
-export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, spots, onChange, children }: {
+export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, spots, way, wayMore, onChange, children }: {
+  /** The way into the site: a line to read, or the menu to change it. */ way?: ReactNode;
+  /** Where that way comes from. */ wayMore?: string;
   /** The exact spots: a map to read, or the one to tap. */
   spots?: ReactNode;
   /** The small map with their spot and our way. */
@@ -86,12 +88,13 @@ export function Call({ n, card, five, home, before, proof, more, says, pick, edi
     <h4 className="call-head">Call {n}{lead && <span>{lead.name} leads</span>}</h4>
     {map?.(to)}<p className="sign"><span>{says}</span> <b>{card.title}</b></p>
     {we && <p className="do">{we}</p>}
+    {way}
     {no && <p><b>If it does not come:</b> {no}</p>}
     {spots}
     {warnings}
     {proof && <p className="proofline">{shortProof(proof)}</p>}
     <details className="why"><summary>Why this call</summary>
-      {proof && <p>{proof}</p>}{more && <p>{more}</p>}{children}</details>
+      {proof && <p>{proof}</p>}{more && <p>{more}</p>}{wayMore && <p>{wayMore}</p>}{children}</details>
   </article>;
   return <fieldset className="card stop">
     <legend>Call {n}</legend>
@@ -117,6 +120,7 @@ export function Call({ n, card, five, home, before, proof, more, says, pick, edi
       maxLength={120}
       onChange={(e) => onChange({ detail: joinDo(all, e.target.value) })} /></label>
     {warnings}
+    {way}
     {spots}
     {children}
   </fieldset>;

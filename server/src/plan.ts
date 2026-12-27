@@ -4,8 +4,8 @@ export type PlanInput = { title: string; opponent: string; map: string; notes: s
 
 export class BadInput extends Error {}
 
-/** Three calls, one habit of ours, one drill, five jobs and four spots for each call. */
-const MAX_CARDS = 22;
+/** Three calls, one habit of ours, one drill, five jobs, and four spots and a way in for each call. */
+const MAX_CARDS = 25;
 const KINDS = ['stop', 'hide', 'rehearse', 'job', 'spot'];
 
 function text(v: unknown, name: string, max: number, min = 0): string {

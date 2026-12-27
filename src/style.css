@@ -1756,7 +1756,7 @@ details summary {
   }
 
   .brief p {
-    margin: 4pt 0;
+    margin: 3pt 0;
   }
 
   .brief section .answer-line {
@@ -1768,8 +1768,8 @@ details summary {
     clip-path: none;
     background: none;
     color: #000;
-    margin: 8pt 0;
-    padding: 6pt 10pt;
+    margin: 5pt 0;
+    padding: 4pt 10pt;
     border: 1.5pt solid #000;
     border-radius: 8pt;
     break-inside: avoid;
@@ -1785,7 +1785,7 @@ details summary {
   }
 
   .brief footer {
-    margin-top: 12pt;
+    margin-top: 8pt;
     font-size: 9pt;
   }
 }
@@ -3023,10 +3023,12 @@ details summary {
 
 .minimap .way {
   fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
   stroke: var(--blue);
 }
 
-.minimap .tip {
+.minimap .point {
   fill: var(--blue);
 }
 
@@ -3078,6 +3080,12 @@ details summary {
   font-weight: 600;
 }
 
+.minikey span {
+  display: inline-block;
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
 .minikey i {
   display: inline-block;
   width: 11px;
@@ -3091,6 +3099,17 @@ details summary {
 
 .minikey .goal {
   border: 3px solid var(--blue);
+}
+
+.my-way {
+  display: flow-root;
+}
+
+.minikey .walk {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--blue);
+  vertical-align: middle;
 }
 
 .mini {

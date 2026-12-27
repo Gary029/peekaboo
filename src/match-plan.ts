@@ -343,7 +343,8 @@ export const jobFor = (text: string, side: (typeof SIDES)[number]) => text.split
 export const weAttack = (title: string) => !/\(they attack\)|on attack$/.test(title);
 /** How every first version of a call begins. Anything else is a coach's own text, and then their words are the job. */
 export const OURS = /^(?:Expect it in most rounds|Say it when you see it|(?:Go to|Take) [A-C] Site|Look first, then go to|The switch\. |Look at .+ (?:first|early)\. |Show two early|Shoot the first |Do not cross the view|Stay on your sites|Do not look down the same|Do not meet .+ alone at the start|Agree who checks|Ask early where)/;
-const words = (s: string) => s.split(' ').length;
+/** The way in, "from C Long", is a place name and not one more thing to do, so it does not push out the next call. */
+export const words = (s: string) => s.replace(/ from [A-Z][^.,]*(?=[.,]|$)/g, '').split(' ').length;
 /** The part of a coach's text that names a player: "marceline opens B and gia smokes Heaven" has one for each. */
 function named(text: string, name: string, all: string[]): string | null {
   const cut = new RegExp(`[.!?;\\n]+|,? and (?=(?:${all.join('|')})\\b)|, (?=(?:${all.join('|')})\\b)`);
@@ -356,11 +357,11 @@ const startOf = (rest: string) => { const at = rest.match(/^Look at (.+?) first\
 const WATCHES = new Set(['trapwire', 'spycam', 'alarmbot', 'turret', 'trademark', 'sonic-sensor']);
 type Role = { text: string; trade: string; kind: string };
 /** What one player does when all five of us go to a site. */
-function attackRole(d: MapData, map: string, p: Ours, entry: Ours, trade: Ours | undefined, site: string | null, breaks: string | null, start: string): Role {
+function attackRole(d: MapData, map: string, p: Ours, entry: Ours, trade: Ours | undefined, site: string | null, breaks: string | null, start: string, from = ''): Role {
   const at = site ? ` at ${site}` : '', our = (...k: AbilityKind[]) => tool(d, map, p, k);
   if (p === entry) return {
     kind: 'first', trade: trade ? ` ${trade.name} trades you.` : '',
-    text: breaks ? `break the ${breaks}${at}, then go in.` : `${start}go in first${at || ' when we choose a site'}.`
+    text: breaks ? `break the ${breaks}${at}, then go in${from}.` : `${start}go in first${at || ' when we choose a site'}${from}.`
   };
   const back = p === trade ? ` Trade ${entry.name}.` : '', scout = p.type === 'Initiator' ? our('scout', 'flash') : null,
     smoke = p.type === 'Controller' ? our('smoke', 'wall') : null, trap = p.type === 'Sentinel' ? tool(d, map, p, ['trap', 'scout'], WATCHES) : null;
@@ -381,8 +382,9 @@ function defendRole(d: MapData, map: string, p: Ours, site: string, with_: Ours[
     : ` Stay near ${a.name}.`}`;
 }
 
-/** Two short lines for each of our players: what they do when we attack and when we defend, where, and who trades whom. */
-export function jobsFor(d: MapData, live: LiveData, team: string, map: string, calls: Card[], five: Ours[]): Job[] {
+/** Two short lines for each of our players: what they do when we attack and when we defend, where, and who trades whom.
+ * `from` is the last place before the site, for each call: only the first one in hears it, the others follow. */
+export function jobsFor(d: MapData, live: LiveData, team: string, map: string, calls: Card[], five: Ours[], from: (string | null)[] = []): Job[] {
   void live; void team;
   const tells = findHabits(d, CLOUD9_GC, map).sort((a, b) => b.gap - a.gap), names = five.map((p) => p.name),
     at = posts(d, map, five), order = [...five].sort((a, b) => TRADES.indexOf(a.type) - TRADES.indexOf(b.type));
@@ -404,7 +406,8 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
     };
     const head = (side: string, x: (typeof list)[number]) => `${side}, ${x.who === p ? 'lead ' : ''}call ${x.i + 1}${x.who === p && x.what
       ? ` (their ${x.what})` : ''}: `;
-    const role = (x: (typeof list)[number]) => attackRole(d, map, p, x.entry, x.trade, x.site, x.breaks, x.start);
+    const way = (i: number) => (from[i] ? ` from ${from[i]}` : '');
+    const role = (x: (typeof list)[number]) => attackRole(d, map, p, x.entry, x.trade, x.site, x.breaks, x.start, way(x.i));
     let a: string;
     const [x, ...more] = attack;
     if (!x) {
@@ -415,7 +418,7 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
       a = `${head(SIDES[0], x)}${own(x) ?? `${r.text}${r.trade}`}`;
       // The call they lead comes before the others, so it is never the one that does not fit.
       for (const y of [...more].sort((m, n) => Number(n.who === p) - Number(m.who === p))) {
-        const s = role(y), text = own(y) ?? (!own(x) && s.kind === r.kind && (r.kind === 'first' ? !y.breaks && !x.start : r.kind !== 'in' || y.entry === x.entry) ? `the same${y.site ? ` at ${y.site}` : ''}.` : s.text);
+        const s = role(y), text = own(y) ?? (!own(x) && s.kind === r.kind && (r.kind === 'first' ? !y.breaks && !x.start : r.kind !== 'in' || y.entry === x.entry) ? `the same${y.site ? ` at ${y.site}` : ''}${r.kind === 'first' ? way(y.i) : ''}.` : s.text);
         const line = ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: ${text}`;
         // Too long: a short line is better than a call the player does not know about.
         const short = ` Call ${y.i + 1}${y.who === p ? ', you lead' : ''}: go to ${y.site ?? 'the site we choose'}.`;

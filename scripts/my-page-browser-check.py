@@ -34,7 +34,7 @@ with sync_playwright() as p:
                 me.locator('.tokens').get_by_role('button', name=n, exact=True).click()
                 text = me.text_content(); seen += 1
                 assert not any(w in text for w in ('NaN', 'undefined', 'null', 'Infinity')), (t, m, n, text)
-                assert me.locator('.my-cards article').count() == 3 and len(me.locator('.big-line').text_content()) > 20, (t, m, n)
+                assert me.locator('.my-cards article').count() == 3 + me.get_by_role('heading', name='Our way in').count() and len(me.locator('.big-line').text_content()) > 20, (t, m, n)
             assert fits(), (width, t, m)
 
     # The coach changes a job: the player reads the new words. The name is remembered, also by Boo's training.

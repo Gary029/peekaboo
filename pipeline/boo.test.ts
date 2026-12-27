@@ -14,13 +14,16 @@ import { myPage } from '../src/my-page.ts';
 import { aboutPast, hearPlayer, type Orders } from '../src/player-side.ts';
 import type { LiveData } from './live.ts';
 import { useModel } from '../src/understand.ts';
+import { onWay, wayOf } from '../src/way-in.ts';
+import { gameFact } from '../src/game-facts.ts';
+import type { WaysFile } from './ways-types.ts';
 
 const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../public/results/${n}.json`), 'utf8'));
 useModel(read('boo-model'));
-const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike = read('spike');
+const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike = read('spike'), ways: WaysFile = read('ways');
 const team = Object.keys(d.teams).find((t) => d.teams[t] === 'FlyQuest Red')!, five = ourFive(d, live, 'haven'),
-  calls = pickCalls(d, usual, live, team, 'haven', five, read('look-back').last),
-  o: Orders = { team, map: 'haven', calls, jobs: jobsFor(d, live, team, 'haven', calls, five), people: usual[`${team}|haven`].people, sites: usual[`${team}|haven`].sites };
+  calls = pickCalls(d, usual, live, team, 'haven', five, read('look-back').last), at = calls.map((_, i) => wayOf(d, ways, 'haven', calls, calls, i)),
+  o: Orders = { team, map: 'haven', calls, jobs: jobsFor(d, live, team, 'haven', calls, five, at.map((w) => w?.from ?? null)), ways: at.filter((w) => w !== null), foeWays: ways.foes[`${team}|haven`], people: usual[`${team}|haven`].people, sites: usual[`${team}|haven`].sites };
 const ask = (name: string, s: string) => {
   const a = hearPlayer(d, live, o, s, o.jobs.find((j) => j.name === name)?.player ?? '', spike);
   return a.kind === 'answer' ? a.say : a.kind;
@@ -57,8 +60,9 @@ test('an unclear question gets at most two buttons, and Boo can answer each of t
 });
 test('no topic fails for any player, opponent or map', () => {
   for (const key of Object.keys(live.moves).filter((k) => !k.startsWith(CLOUD9_GC) && !k.includes('-before-'))) {
-    const [t, map] = key.split('|'), us = ourFive(d, live, map), c = pickCalls(d, usual, live, t, map, us, read('look-back').last),
-      from: Orders = { team: t, map, calls: c, jobs: jobsFor(d, live, t, map, c, us), people: usual[key]?.people, sites: usual[key]?.sites };
+    const [t, map] = key.split('|'), us = ourFive(d, live, map), c = pickCalls(d, usual, live, t, map, us, read('look-back').last), way = c.map((_, i) => wayOf(d, ways, map, c, c, i)),
+      from: Orders = { team: t, map, calls: c, jobs: jobsFor(d, live, t, map, c, us, way.map((w) => w?.from ?? null)), ways: way.filter((w) => w !== null),
+        onWays: way.map((w) => (w ? onWay(d, live, ways, t, map, w) : '')), foeWays: ways.foes[key], people: usual[key]?.people, sites: usual[key]?.sites };
     for (const j of from.jobs) for (const q of Object.values(TOPICS)) {
       const a = hearPlayer(d, live, from, q, j.player, spike);
       if (a.kind !== 'answer') continue;
@@ -106,6 +110,41 @@ test('the newer questions get their own answer', () => {
   assert.match(ask('marceline', 'what is plan b'), /call 2/);
   assert.match(ask('sarie', 'do they push through smoke'), /do not count that/);
   assert.match(ask('yunie', 'why do we start with this call'), /starts from a habit/);
+});
+test('the way in, the way they come and where they are early', () => {
+  assert.match(ask('gia', 'which way do i go in on call 1'), /^Call 1: C Lobby, then C Long, onto C Site\. yunie goes in first/);
+  assert.match(ask('gia', 'do we go through garage'), /^Not through Garage/);
+  assert.match(ask('sarie', 'which way do they come'), /^At C Site most of them come in from C Long/);
+  assert.match(ask('yunie', 'do they push garage'), /at Garage early in \d+ of \d+ defence rounds/);
+  assert.match(ask('marceline', 'garage or sewer which one is safer for me'), /was emptier early/);
+  assert.match(ask('marceline', 'i keep dying long A'), /Do not look there first/);
+  assert.match(ask('yunie', "what's my job on attack"), /from C Long\..*Call 2/);
+});
+test('questions about our own round are not taken for theirs', () => {
+  assert.match(ask('yunie', 'what do I do on pistol'), /^The plan has no special pistol job/);
+  assert.match(ask('marceline', 'am i lurking'), /watches our back/);
+  assert.match(ask('marceline', 'so do i fake or real go this time'), /^We really go/);
+  assert.match(ask('sarie', 'do i drone or dart when we go A'), /^You play Cypher, so you have no/);
+  assert.match(ask('gia', 'they rush C what do I smoke'), /^Dark cover on C Long/);
+  assert.match(ask('leelee', 'where do they usually play on A'), /they defend/);
+});
+test('the moment of the round and the ability change the answer', () => {
+  assert.match(ask('yunie', 'spike is down on A and im alive with leelee, where should we sit'), /^Hold two different angles/);
+  assert.match(ask('sarie', 'we are 5 v 3 and spike planted by us, everyone hold or push them'), /the attackers won/);
+  assert.match(ask('gia', "We're retaking C, where do you want my smokes?"), /Our idea for Dark cover: close the place/);
+  assert.match(ask('yunie', 'which way am i going into C, long or garage'), /Not through Garage\. Call 1: C Lobby, then C Long/);
+  assert.match(ask('marceline', 'What should I do with Overdrive if I get it on defence?'), /Overdrive\. Our idea: keep it for a retake/);
+  assert.match(ask('leelee', 'do they leave B empty sometimes'), /on B Site in \d+ of \d+ defence rounds/);
+  assert.match(ask('gia', 'where does thea like to stand'), /theia/);
+  assert.match(ask('leelee', 'Who should I put 20 bucks on tomorrow?'), /^Nobody can know that/);
+});
+test('times and prices of the game', () => {
+  assert.match(ask('yunie', 'how long does a defuse take'), /7 seconds/);
+  assert.match(ask('yunie', 'when does the spike explode'), /45 seconds/);
+  assert.match(gameFact(' how much is the op '), /4,700/);
+  assert.match(gameFact(' how much do we get if we lose '), /1,900/);
+  assert.match(gameFact(' how long is a round '), /100 seconds/);
+  assert.match(gameFact(' what is the weather '), /^I know the main times/);
 });
 test('every ability that Boo explains is a real one', () => {
   const real = new Set(d.abilities.map((r) => r[5]));

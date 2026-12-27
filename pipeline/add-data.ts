@@ -14,6 +14,7 @@ export const steps = [
   'export:slices',
   'export:heights',
   'export:usual',
+  'export:ways',
   'export:styles',
   'export:players',
   'export:watch',
