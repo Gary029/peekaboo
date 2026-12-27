@@ -44,7 +44,7 @@ export type Heard = {
   /** The sentence in plain words. */ t: string; /** The same with a mark for each name, for the model. */ marked: string;
   site: string | null; letter: string | null; place: number | null; /** Every place in the sentence. */ spots: number[]; side: 'attack' | 'defend' | null; call: number | null; count: [number, number] | null;
   mate: Job | null; foe: string | null; /** An agent, and who plays it. */ agent: string | null; type: string | null;
-  /** Abilities that the words can mean, the closest first. */ things: string[]
+  /** Abilities that the words can mean, the closest first. */ things: string[]; /** Those said by name, not only by kind. */ named: string[]
 };
 const EVERY = (d: MapData) => [...new Set(d.abilities.map((r) => r[5]))].sort((a, b) => b.length - a.length);
 /** The names of the places, the longest first. "Sewer" is enough for "A Short (Sewer)", and so is the last word when only one place has it. */
@@ -58,6 +58,8 @@ function placeNames(d: MapData, map: string): { i: number; n: string }[] {
 export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
   const mine = o.jobs.find((j) => j.player === me), t = slang(plain(said), mine?.name).replace(/ (?:rather than|instead of) (?:going |to )?[abc](?: site)?(?= )/, ''), words = t.trim().split(' '), mark = [...words];
   const take = (who: string, as: string) => { const at = find(words, who); if (!at) return false; for (let k = 0; k < at[1]; k++) mark[at[0] + k] = k ? '' : as; return true; };
+  // The name of their team means "they".
+  for (const x of (d.teams[o.team] ?? '').split(' ').filter((y) => y.length > 4)) { const i = words.indexOf(x.toLowerCase()); if (i >= 0) mark[i] = 'they'; }
   const foe = (d.lineup[o.team] ?? []).find((p) => take(d.players[p] ?? p, 'xfoe')) ?? null, others = o.jobs.filter((j) => j !== mine);
   let mate = others.find((j) => take(j.name, 'xmate')) ?? null, agent: string | null = null;
   const theirs = new Set(d.abilities.filter((r) => r[0] === o.team && r[1] === o.map).map((r) => r[4]));
@@ -84,18 +86,21 @@ export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
       ?? t.match(/\b(?:option|number|plan) (one|two|three|[1-3])\b/);
   const num: Record<string, number> = { one: 1, two: 2, to: 2, too: 2, three: 3, first: 1, second: 2, third: 3, '1st': 1, '2nd': 2, '3rd': 3, four: 4, five: 5 },
     c = t.match(/\b([1-5]|one|two|three|four|five) ?(?:v|vs|versus|on|against) ?([1-5]|one|two|three|four|five)\b/), n = (x: string) => num[x] ?? Number(x);
+  // "They have 5 alive and we have 3", "theyre 5 left im 1": numbers without "against".
+  const left = t.match(/\bthey (?:are |have |got |still have )?(?:still )?([1-5]|one|two|three|four|five)\b(?! (?:rounds?|times?|seconds?)).{0,24}?\b(?:we|i) (?:are |am |have |got |only have )?(?:just |only )?([1-5]|one|two|three|four|five)\b(?! (?:rounds?|times?|seconds?))/),
+    right = t.match(/\b(?:we|i) (?:are |am |have |got )?(?:just |only )?([1-5]|one|two|three|four|five)\b(?! (?:rounds?|times?|seconds?)).{0,24}?\bthey (?:are |have |got |still have )?(?:still )?([1-5]|one|two|three|four|five)\b(?! (?:rounds?|times?|seconds?))/);
   if (letter) { const l = letter.toLowerCase(), i = l === 'a' ? words.findIndex((w, k) => w === 'a' && letterOfText(` ${words.slice(Math.max(0, k - 1), k + 2).join(' ')} `) === 'A') : words.indexOf(l); if (i >= 0) mark[i] = 'xsite'; }
   if (place !== null) take(heardAt[0].n.replace(/^[abc] /, ''), 'xplace');
   // "Where does Evv dart from on defence?": then they defend, so we attack.
-  const them = (foe || /\b(?:they|their|them)\b/.test(t) || mark.includes('xfoe')) && !/\b(?:we|i|my|our|us|me)\b/.test(t) ? /\bon attack\b/.test(t) ? 'defend' : /\bon defen[cs]e\b/.test(t) ? 'attack' : null : null;
+  const them = (foe || /\b(?:they|their|them)\b/.test(t) || mark.includes('xfoe')) && !/\b(?:we|i|my|our|us|me)\b/.test(t) ? /\bon (?:pistol |eco )?attack\b|\battack pistol\b/.test(t) ? 'defend' : /\bon (?:pistol |eco )?defen[cs]e\b|\bdefen[cs]e pistol\b/.test(t) ? 'attack' : null : null;
   // "How do I stop them taking A": they come, so we defend.
   const stopThem = /\b(?:stop|keep) (?:them|her|him|it) (?:from )?(?:tak|com|gett|push|hitt|plant|rush|enter)\w*/.test(t);
   const attack = /\b(?:we|i|us) (?:are |am )?(?:on |to )?(?:attack|go|hit|push|execute|entry)\w*|\bour attack\b|\bthey (?:are )?(?:on )?defen|\bon (?:the )?(?:attack|hit|exec\w*|entry)\b|\bmy (?:slide|entry|dash)\b|\bwhen we (?:get|enter|come)\b/.test(t) && !/\bthey (?:are )?(?:on )?attack/.test(t),
     defend = /\b(?:we|i|us) (?:are |am )?(?:on )?(?:defen|hold|anchor)\w*|\bthey (?:are )?(?:on )?(?:attack|hit|rush|push|come)\w*|\bon defen[cs]e\b|\bdefen[cs]e\b/.test(t);
   return {
     t, marked: mark.filter(Boolean).map((w) => (c && c[0].split(' ').includes(w) ? 'xnumber' : w)).join(' '), letter, site: sites.find((s) => s[0] === letter) ?? siteIn(said), place, spots,
-    side: stopThem ? 'defend' : them ?? (attack ? 'attack' : defend ? 'defend' : null), call: call ? num[call[1] ?? call[2]] ?? Number(call[1]) : null, count: c ? [n(c[1]), n(c[2])] : null, mate, foe, agent,
-    type: t.match(/\b(sentinel|duelist|initiator|controller|smoker)s?\b/)?.[1]?.replace('smoker', 'controller') ?? (/\b(?:play\w*|has|have|do\w*|who) smokes?\b.*\b(?:them|their|they)\b/.test(t) ? 'controller' : null) ?? (/\btheir entry\b/.test(t) ? 'duelist' : null), things
+    side: stopThem ? 'defend' : them ?? (attack ? 'attack' : defend ? 'defend' : null), call: call ? num[call[1] ?? call[2]] ?? Number(call[1]) : null, count: c ? [n(c[1]), n(c[2])] : left ? [n(left[2]), n(left[1])] : right ? [n(right[1]), n(right[2])] : null, mate, foe, agent,
+    type: t.match(/\b(sentinel|duelist|initiator|controller|smoker)s?\b/)?.[1]?.replace('smoker', 'controller') ?? (/\b(?:play\w*|has|have|do\w*|who) smokes?\b.*\b(?:them|their|they)\b/.test(t) ? 'controller' : null) ?? (/\btheir entry\b/.test(t) ? 'duelist' : null), things, named: [...new Set([...full, ...short])]
   };
 }
 /** Abilities that one of our players has with this agent. */

@@ -1,7 +1,9 @@
 // Boo's ears and mouth together: which topic, how sure, and the answer. Two questions in one sentence get two answers.
 import { answerTopic, type Asked } from './boo-answers.ts';
 import { NO_BUTTON, TOPICS, type Topic } from './boo-topics.ts';
-import { listen, ownAbilities } from './boo-words.ts';
+import { gapFirst } from './boo-gap.ts';
+import { factsOf, fits } from './boo-facts.ts';
+import { listen, ownAbilities, type Heard } from './boo-words.ts';
 import { ULTS } from './ability-use.ts';
 import { groupsOf } from './word-groups.ts';
 import { heardResult, type Ask } from './player-side.ts';
@@ -13,9 +15,14 @@ const FIXED = new Map(Object.entries(TOPICS).map(([k, q]) => [q.toLowerCase(), k
 /** Words that join two questions. "And" counts only when a question word follows, so "Yunie and me" stays one. */
 const JOIN = /[?!;]+\s+|,?\s+(?:and|also|plus|then)\s+(?=(?:who|what|where|when|how|which|do|does|should|can|am|is|are)\b)/i;
 
+/** The model's guesses, weighed with what the question says about who, whose and what. The model never learned who asks, so it reads the sentence as nobody's. */
+export function weigh(g: Guess[], h: Heard): Guess[] {
+  const f = factsOf(h), l = g.map((x) => ({ ...x, p: x.p * fits(x.topic, f, h.side) })), sum = l.reduce((a, x) => a + x.p, 0);
+  return l.map((x) => ({ ...x, p: x.p / sum })).sort((a, b) => b.p - a.p);
+}
 function one(from: From, said: string): { g: Guess[]; a: Asked } {
   const h = listen(from.d, from.o, said, from.me);
-  return { g: guess(h.marked), a: { ...from, h } };
+  return { g: weigh(guess(listen(from.d, from.o, said, '').marked), h), a: { ...from, h } };
 }
 /** Not sure of the topic, but the sentence names something: then the likeliest topic about that thing. */
 const MINE: Topic[] = ['my_ability', 'my_smoke', 'which_first', 'tool_lost', 'help_late', 'my_move', 'we_planted', 'they_planted', 'read_me', 'what_is_it', 'who_trades_me', 'watch_for'],
@@ -29,9 +36,14 @@ function byName(a: Asked, g: Guess[]): Topic | null {
   return x && x.p >= 0.05 ? x.topic : of[0];
 }
 const aboutUs = (a: Asked) => /\bx[a-z]{4,}\b/.test(a.h.marked) || a.h.t.trim().split(' ').some((w) => groupsOf.has(w));
+/** The answer, after what it cannot say. */
+function told(topic: Topic, a: Asked): Ask {
+  const x = answerTopic(topic, a);
+  return x.kind === 'answer' ? { ...x, say: gapFirst(a.d, a.o, topic, a.h, x.say) } : x;
+}
 export function hearBoo(who: From, said: string): Ask {
   // "I'm sarie, what is my job": the sentence says who asks.
-  const name = said.match(/\b(?:i'?m|i am|this is)(?: playing| on)? (\w+)/i)?.[1].toLowerCase(), named = name ? who.o.jobs.find((j) => j.name.toLowerCase() === name) ?? who.o.jobs.find((j) => j.agent === name) : null,
+  const name = said.match(/\b(?:i'?m|i am|this is|i play|i'?m on)(?: playing| on)? (\w+)/i)?.[1].toLowerCase(), named = name ? who.o.jobs.find((j) => j.name.toLowerCase() === name) ?? who.o.jobs.find((j) => j.agent === name) : null,
     from = named ? { ...who, me: named.player } : who;
   const button = FIXED.get(said.trim().toLowerCase()), n = said.trim().split(/\s+/).length;
   // Our own buttons and the plain result of a try need no guess.
@@ -62,9 +74,9 @@ export function hearBoo(who: From, said: string): Ask {
       if (says.length === 2 && says[0] !== says[1]) return { kind: 'answer', say: says.join(' ') };
     }
   }
-  if (best.p >= sure) return answerTopic(best.topic, whole.a);
+  if (best.p >= sure) return told(best.topic, whole.a);
   const toName = byName(whole.a, whole.g);
-  if (toName) return answerTopic(toName, whole.a);
+  if (toName) return told(toName, whole.a);
   const near = [best, next].filter((x) => x.p >= maybe && !NO_BUTTON.has(x.topic)).map((x) => TOPICS[x.topic]);
   // Nothing of ours in the sentence: say what Boo is for, and do not guess.
   return near.length ? { kind: 'none', near } : n > 2 && !aboutUs(whole.a) ? answerTopic('off_topic', whole.a) : { kind: 'none' };

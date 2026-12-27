@@ -26,7 +26,11 @@ export const TOPICS = {
   help_late: 'What if the smoke or flash is late?', my_move: 'Do I dash or teleport in?', info_or_hold: 'Do I look for them or stay back?', agent_change: 'Do they change agents?',
   mate_alone: 'What if a teammate goes in alone?', target: 'Which of them do we go for?',
   rotate_way: 'Which way do I rotate?', their_setup: 'How do they spread on defence?', once_inside: 'I am on the site. Where do I look?',
-  their_side: 'What do they do on defence?', what_buy: 'What do I buy?', comms: 'What do I say to the team?'
+  their_side: 'What do they do on defence?', what_buy: 'What do I buy?', comms: 'What do I say to the team?',
+  my_ult: 'When do I use my ultimate?', tool_where: 'Where do I put my ability?', tool_choice: 'What is my ability best for?', may_lurk: 'Can I lurk?', first_kill: 'We got the first kill. What now?',
+  no_tools: 'I have no abilities left. What now?', far_behind: 'We are far behind. What do we change?', pistol_won: 'We won the pistol. What now?', their_opener: 'Who opens for them?',
+  their_site: 'Which site do they attack most?', help_comes: 'Who comes to help me?', we_plant: 'Where do we plant?', hardest_job: 'Who has the hardest job?', team_talk: 'What do I say before the match?',
+  is_fake: 'How do I know it is a fake?', seen_setup: 'They saw my setup. Do I change it?'
 } as const;
 export type Topic = keyof typeof TOPICS;
 /** Not offered as a button: they are no questions. */

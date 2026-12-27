@@ -8,7 +8,7 @@ import type { MapData } from '../src/data.ts';
 import { features, type BooModel } from '../src/understand.ts';
 import type { Job } from '../src/match-plan.ts';
 
-const HERE = import.meta.dirname, OUT = join(HERE, '../public/results/boo-model.json'), SLOTS = 8192, ROUNDS = 20;
+const HERE = import.meta.dirname, OUT = join(HERE, '../public/results/boo-model.json'), SLOTS = 8192, ROUNDS = 16, SETTLED = 5;
 /** Above SURE Boo answers. Between the two it offers two questions. Below MAYBE it says what it can do. */
 export const SURE = 0.5, MAYBE = 0.08;
 export type Example = { q: string; topic: Topic; also?: Topic };
@@ -21,7 +21,7 @@ const orders = { team: '52324', map: 'haven', calls: [], jobs: FIVE.map(([name, 
 export const marks = (q: string) => listen(d, orders, q, '').marked;
 
 export function train(examples: Example[], slots = SLOTS, seed = 7): BooModel {
-  const K = topics.length, w = new Float64Array(slots * K), g = new Float64Array(slots * K).fill(1e-6), bias = new Float64Array(K), gb = new Float64Array(K).fill(1e-6);
+  const K = topics.length, w = new Float64Array(slots * K), g = new Float64Array(slots * K).fill(1e-6), bias = new Float64Array(K), meanW = new Float64Array(slots * K), meanB = new Float64Array(K), gb = new Float64Array(K).fill(1e-6);
   let r = seed;
   const next = () => (r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff;
   const rows = examples.map((e) => ({ f: [...features(marks(e.q), slots)], y: topics.indexOf(e.topic), also: e.also ? topics.indexOf(e.also) : -1 }));
@@ -43,7 +43,10 @@ export function train(examples: Example[], slots = SLOTS, seed = 7): BooModel {
         for (const [i, x] of f) { const at = i * K + k, s = e * x + 2e-5 * w[at]; g[at] += s * s; w[at] -= 0.25 * s / Math.sqrt(g[at]); }
       }
     }
+    // The mean of the later rounds is steadier than the last one: it depends less on the order of the examples.
+    if (round >= SETTLED) { for (let i = 0; i < w.length; i++) meanW[i] += w[i] / (ROUNDS - SETTLED); for (let k = 0; k < K; k++) meanB[k] += bias[k] / (ROUNDS - SETTLED); }
   }
+  w.set(meanW); bias.set(meanB);
   const most = w.reduce((a, x) => Math.max(a, Math.abs(x)), 0), scale = most / 127;
   return { topics, slots, scale: Number(scale.toPrecision(6)), bias: [...bias].map((x) => Number(x.toFixed(4))), sure: SURE, maybe: MAYBE,
     w: Buffer.from(Int8Array.from(w, (x) => Math.round(x / scale)).buffer).toString('base64') };

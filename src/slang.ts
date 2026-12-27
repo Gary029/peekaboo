@@ -26,5 +26,5 @@ export function slang(t: string, name = ''): string {
 }
 
 /** A site letter. "a" alone is a small word, so it needs a word before it that points to a place, or a word after it that names one. */
-export const letterOfText = (t: string): string | null => (t.match(/\b(b|c)\b/) ?? t.match(/\b(?:on|at|to|in|into|hit\w*|rush\w*|push\w*|stack\w*|go|goes|going|take|retak\w*|plant\w*|anchor\w*|hold\w*|all|full|smoke|hear\w*|watch\w*|play\w*|near|from|or|call|tak\w*) (a)\b(?! (?:lot|few|bit|man|smoke|wall|flash|trap|cam|player|retake|plan|call|fake|lurk|good|real|round|op|call))/)
+export const letterOfText = (t: string): string | null => (t.match(/\b(b|c)\b/) ?? t.match(/\b(?:on|at|to|in|into|attack\w*|exec\w*|hit\w*|rush\w*|push\w*|stack\w*|go|goes|going|take|retak\w*|plant\w*|anchor\w*|hold\w*|all|full|smoke|hear\w*|watch\w*|play\w*|near|from|or|call|tak\w*) (a)\b(?! (?:lot|few|bit|man|smoke|wall|flash|trap|cam|player|retake|plan|call|fake|lurk|good|real|round|op|call))/)
   ?? t.match(/\b(a) (?:site|exec(?:ute)?|again|or what|long|short|main|lobby|link|garden|is|failed|stack\w*|rush|hit|retake|$)/) ?? t.match(/ (a) $/))?.[1].toUpperCase() ?? null;

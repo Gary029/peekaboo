@@ -56,6 +56,8 @@ export function onWay(d: MapData, live: LiveData, ways: WaysFile | null, team: s
   return [m && `On this way: ${moveText(d, map, m)}, ${m.n} of ${m.rounds} rounds.`,
     at && early && `One of them was at ${placeCalled(d, map, at[0])} early in ${at[1]} of ${early.rounds} rounds.`].filter(Boolean).join(' ');
 }
+/** The data leaves out places seen in fewer rounds than this (pipeline/ways.ts), so a missing count is not a zero. */
+const HIDDEN = 5;
 /** Where one of their players was seen most with the Operator on this side. */
 export function operatorSpot(d: MapData, team: string, map: string, x: UsualPerson): number | null {
   const [b] = holders(d, `${team}|${map}|${x.side}`, d.bands.length, 1).filter((y) => y.player === x.player).flatMap((y) => y.bands).sort((p, r) => r.at - p.at);
@@ -65,12 +67,13 @@ export function operatorSpot(d: MapData, team: string, map: string, x: UsualPers
  * `said`: the words of the call, so that nothing is said twice. Empty when we counted nothing like that. */
 export function careful(d: MapData, live: LiveData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, w: WayIn, said: string): string {
   const early = ways?.foes[`${team}|${map}`]?.early, was = (i: number) => early?.places.find(([k]) => k === i)?.[1] ?? 0, n = was(w.place), all = early?.rounds ?? 0, crowded = all > 0 && n >= all / 2,
+    /** A way is as busy as its busiest place. */ busy = (l: number[]) => Math.max(...l.map(was)),
     op = people.find((x) => { const i = x.kind === 'op' && x.side === 'defend' ? operatorSpot(d, team, map, x) : null; return i !== null && w.names.includes(placeCalled(d, map, i)); }),
     used = (live.moves[`${team}|${map}|defend`] ?? []).filter((m) => w.steps.includes(m.place) && m.n >= m.rounds / 2 && m.n >= 5 && !said.includes(moveText(d, map, m).split(' at ')[0])).sort((a, b) => b.n / b.rounds - a.n / a.rounds).slice(0, 2),
-    calm = waysTo(d, ways, map, w.site).filter((x) => x.place !== w.place && all > 0 && was(x.place) <= n - all / 5).sort((a, b) => was(a.place) - was(b.place))[0];
+    calm = waysTo(d, ways, map, w.site).filter((x) => x.place !== w.place && !x.steps.includes(w.place) && !w.steps.includes(x.place) && all >= 20 && busy(x.steps) <= n - all / 5).sort((a, b) => busy(a.steps) - busy(b.steps))[0];
   return [crowded && `One of them was at ${w.from} early in ${n} of ${all} rounds.`,
     op && `${usualTitle(d, op).replace(': ', ' ')}, seen most at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}${op.last && !op.last.n ? ', but not in their last match' : ''}.`,
     used.length > 0 && `Expect ${used.map((m) => `${moveText(d, map, m)}, ${m.n} of ${m.rounds} rounds`).join(', and ')}.`,
     (crowded || op) && `Smoke or flash ${w.from} before the first of us walks in.`,
-    (crowded || op || used.length > 0) && calm && `${calm.from} was emptier early: ${was(calm.place)} of ${all} rounds.`].filter(Boolean).join(' ');
+    (crowded || op || used.length > 0) && calm && `The way through ${calm.from} was emptier early: somebody at its busiest place in ${busy(calm.steps) || `fewer than ${HIDDEN}`} of ${all} rounds.`].filter(Boolean).join(' ');
 }

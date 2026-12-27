@@ -178,3 +178,12 @@ test('basic questions about them get an answer about them', () => {
   assert.match(ask('gia', 'What do they do after they plant?'), /^We do not count/);
   assert.match(ask('gia', 'What do I do when they hit A and I am on C?'), /^Stay at C Site until .* at A Site/);
 });
+test('a hidden small count is never told as zero', () => {
+  for (const key of Object.keys(ways.foes)) {
+    const [t, map] = key.split('|');
+    if (map.includes('-before-') || !d.maps[map]) continue;
+    for (const site of d.maps[map].places.filter((p) => p.kind === 'site')) for (const w of waysTo(d, ways, map, site.name)) {
+      assert.doesNotMatch(careful(d, live, ways, usual[key]?.people ?? [], t, map, { ...w, call: 0, chosen: false }, ''), /\b0 of \d+ rounds/, `${key} ${w.from}`);
+    }
+  }
+});
