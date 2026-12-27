@@ -1,5 +1,5 @@
 // Boo's ears and mouth together: which topic, how sure, and the answer. Two questions in one sentence get two answers.
-import { answerTopic, type Asked } from './boo-answers.ts';
+import { answerTopic, BEST, BUY_OP, type Asked } from './boo-answers.ts';
 import { NO_BUTTON, TOPICS, type Topic } from './boo-topics.ts';
 import { gapFirst } from './boo-gap.ts';
 import { factsOf, fits } from './boo-facts.ts';
@@ -41,6 +41,23 @@ function told(topic: Topic, a: Asked): Ask {
   const x = answerTopic(topic, a);
   return x.kind === 'answer' ? { ...x, say: gapFirst(a.d, a.o, topic, a.h, x.say) } : x;
 }
+/** Questions about the plan that can be read from the words alone, so a guess can never turn them round. */
+function plainly({ h, me, o }: Asked): Topic | null {
+  const is = (r: RegExp) => r.test(h.t), their = is(/\b(?:they|them|their)\b/);
+  if (h.call && is(/\b(?:switch|change|swap|move|go over)\b/) && is(/\bto (?:the |our )?(?:call|first|second|third|[123](?:st|nd|rd))\b/)) return 'call_failed';
+  if (h.call && (me || is(/\bwe\b/)) && is(/\bwhat (?:do|should|am|will) i\b|\bmy (?:job|part|role|task)\b/) && !h.things.length && !h.mate && !h.foe
+    && !is(/\b(?:if|when|after|fail\w*|instead|wrong|say|tell|buy)\b/)) return 'call_n';
+  if (is(/\b(?:wrong|mistakes?|lost|lose|bad|badly)\b/) && is(/\b(?:did|went|was|were|made|make)\b/) && is(/\b(?:last (?:time|match|game)|against them|that (?:game|match))\b/) && !is(/\bround|\bpistol/)) return 'last_result';
+  if (me && is(/\b(?:i am|am i) (?:the )?(?:first|entry)\b/) && !h.mate) return 'am_i_first';
+  if (me && h.call && is(/\bflank\b|\bour back\b|\bstay back\b/)) return 'call_n';
+  if (h.site && is(/\bwhy\b.*\b(?:not|never|arent)\b/) && is(/\bwe\b/) && is(/\b(?:go|going|hit|hitting|attack|attacking)\b/) && !their) return 'can_we_go';
+  if (is(/\b(?:we|i) (?:have|got) (?:the )?spike\b/) && !is(/\bplant|\bretak/) && is(/\bsmok/) && me) return 'my_smoke';
+  if (is(BUY_OP) && !their && !is(/\d/)) return 'against_op';
+  if (o.star && is(BEST) && (!is(/\b(?:our|my|i|me)\b/) || is(/\bwatch out for\b|\blook out for\b|\bworry about\b/))) return 'not_counted';
+  if (is(/\b(?:we|i)\b/) && !their && is(/\b(?:play|go|hit|attack|take|start)\b[a-z ]{0,10}\b[abc](?: site)? or [abc]\b/)) return 'our_site';
+  if (is(/\bwhere (?:do|are|will|would) they (?:usually |mostly |normally |always |all )*(?:stand|standing|sit|sitting|hold|holding|play|playing|start|set up)\b/) && !h.things.length && !h.foe && !h.letter && !is(/\battack|\bpistol|\bplant|\bafter\b/)) return 'they_push';
+  return null;
+}
 export function hearBoo(who: From, said: string): Ask {
   // "I'm sarie, what is my job": the sentence says who asks.
   const name = said.match(/\b(?:i'?m|i am|this is|i play|i'?m on)(?: playing| on)? (\w+)/i)?.[1].toLowerCase(), named = name ? who.o.jobs.find((j) => j.name.toLowerCase() === name) ?? who.o.jobs.find((j) => j.agent === name) : null,
@@ -54,6 +71,8 @@ export function hearBoo(who: From, said: string): Ask {
   if (r) return { kind: r };
   const { sure, maybe } = limits(), whole = one(from, said);
   if (/\b(?:bets?|betting|bucks|gambl\w*|wager)\b/i.test(said)) return answerTopic('predict', whole.a);
+  const topic = plainly(whole.a);
+  if (topic) return answerTopic(topic, whole.a);
   // Two places and "safer": compare the two.
   if (whole.a.h.spots.length > 1 && /\b(?:safe\w*|empt\w*)\b/i.test(said)) return answerTopic('they_push', whole.a);
   // A long sentence or a question is never the result of a try.

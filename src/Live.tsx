@@ -94,7 +94,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
   } | null>(null), [text, setText] = useState(''), [sound, setSound] = useState(true);
   const [where, setWhere] = useState<'here' | 'pack' | 'away'>('away'), [ears, setEars] = useState<'' | 'mic' | 'tab'>(
     ''), [note, setNote] = useState(''), [ai, setAi] = useState(false), [thinking, setThinking] = useState(false);
-  const stop = useRef<(() => void) | null>(null),
+  const asking = useRef(0), stop = useRef<(() => void) | null>(null),
     latest = useRef(now),
     set = useRef(0),
     stood = useRef(0),
@@ -193,6 +193,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
   const saidNow = useRef(said);
   saidNow.current = said;
   const quiet = () => {
+    asking.current++;
     stop.current?.();
     stop.current = null;
     setEars('');
@@ -202,10 +203,8 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
       (s) => setAi(!!s?.on),
       () => {}
     );
-    return () => stop.current?.();
+    return () => { asking.current++; stop.current?.(); };
   }, []);
-  // Only ask the browser about its speech pack once this screen is open.
-  useEffect(() => { if (on && canListen()) void whereHeard().then(setWhere); }, [on]);
   useEffect(() => { if (!on) quiet(); }, [on]);
   const open = async (kind: 'mic' | 'tab') => {
     if (ears) return quiet();
@@ -217,9 +216,13 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
       track = s.getAudioTracks()[0];
       if (!track) return setNote('That tab shared no sound. Choose a browser tab and switch on its sound.');
     } catch { return; }
+    // Asked only now: this question alone can close the test browsers that AI agents use.
+    const mine = ++asking.current, heardAt = await whereHeard();
+    if (mine !== asking.current) return track?.stop(); // closed, or pressed again, while the browser was answering
+    setWhere(heardAt);
     // Boo's own voice would be heard as an answer, so it is quiet while the microphone is open without headphones: the coach decides with the box below.
     stop.current = listen({
-      local: where === 'here',
+      local: heardAt === 'here',
       track,
       onSaid: (t) => void saidNow.current(t, kind === 'tab'),
       onStop: (why) => {

@@ -12,8 +12,6 @@ SCREENS = ['pe', 'plan', 'boo', 'me', 'live', 'pistol', 'spike', 'bots', 'map', 
 XSS = ['<script>window.hacked=1</script>', '"><img src=x onerror=window.hacked=1>', "javascript:window.hacked=1//'"]
 SQL = ["' OR '1'='1", "1; DROP TABLE plans; --", "' UNION SELECT edit_key_hash FROM plans --"]
 STACK = ('at Object.', 'at async', 'node_modules', 'Traceback', 'syntax error', 'pg_', 'edit_key_hash', 'C:\\', '/src/')
-# The hidden test browser hangs inside its own speech recognition, so the page sees a browser without it.
-NO_SPEECH = 'delete window.SpeechRecognition; delete window.webkitSpeechRecognition'
 # Groups that do not look at the 3D parts run without them. This is faster, and it proves that the app works without 3D.
 NO_3D = ('const real = HTMLCanvasElement.prototype.getContext;'
          'HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : real.call(this, k, ...a); };')
@@ -47,7 +45,7 @@ def plan(**more): return {'title': 'E2E', 'opponent': 'X', 'map': 'haven', 'note
 
 def new_page(browser, context=None, **size):
     c = context or browser.new_context(viewport={'width': size.get('width', 1280), 'height': 900}, reduced_motion='reduce')
-    if not context: c.add_init_script(NO_SPEECH + (';' + NO_3D if GROUP not in ('smoke', 'small', 'security') else ''))
+    if not context and GROUP not in ('smoke', 'small', 'security'): c.add_init_script(NO_3D)
     g = c.new_page(); g.set_default_timeout(9000); g.problems = []
     # Not our problems: fonts are blocked here, and some groups turn 3D off on purpose.
     ours = lambda m: m.type == 'error' and 'fonts.g' not in m.location.get('url', '') and 'WebGL context' not in m.text

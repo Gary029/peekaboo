@@ -29,6 +29,8 @@ export type Orders = {
   /** What they do in and after pistol rounds. */ pistol?: string[];
   /** How often they won the pistol round. */ pistolWins?: string;
   /** What saving and buying did for all teams after a lost pistol. */ lostPistol?: string;
+  /** Their player with the best kills and deaths, in one or two sentences. */ star?: string;
+  /** Our last match here, when we lost it, and which of their habits came back. */ lossSay?: string;
   /** What they buy after a lost round, in one or two sentences. */ money?: string | null
 };
 export type Ask = { kind: 'good' | 'bad' | 'undo' | 'job' | 'score' | 'none'; near?: string[] } | { kind: 'answer'; say: string };

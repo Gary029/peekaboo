@@ -11,8 +11,8 @@ results = pathlib.Path(__file__).resolve().parent.parent / 'public/results'
 with sync_playwright() as p:
     b = p.chromium.launch(headless=True, args=['--host-resolver-rules=MAP fonts.googleapis.com 127.0.0.1:9, MAP fonts.gstatic.com 127.0.0.1:9', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'])
     page, errors = b.new_context(viewport={'width': width, 'height': 900}, reduced_motion='reduce').new_page(), []
-    # The test browser gets stuck when it is asked about its speech pack.
-    page.add_init_script("for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) Object.defineProperty(window, k, { value: undefined, configurable: true });")
+    # This small test browser closes when a page asks about its speech pack. The app asks only when somebody presses the microphone,
+    # so opening every screen here also checks that.
     page.set_default_timeout(10000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto('http://localhost:5180/', wait_until='networkidle')

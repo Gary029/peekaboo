@@ -1,6 +1,7 @@
 // Screen: Practise it, where a plan is changed, saved and printed.
 import { lastLine } from './last-match.ts';
-import type { LookBackFile } from './look-back-logic.ts';
+import { lossSay, type LookBackFile } from './look-back-logic.ts';
+import { starSay, type PlayerFile } from './player-logic.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { watchText, type MatchUp } from './Boo';
@@ -96,11 +97,13 @@ export function PlanView({
   onTrain,
   onOrders,
   onPages,
+  standing,
   spike,
   money,
   ways
 }: {
   ways: WaysFile | null;
+  standing: PlayerFile | null;
   spike: SpikeData | null;
   money: string | null;
   onPages: () => void;
@@ -291,6 +294,7 @@ export function PlanView({
   // Boo reads the same calls and jobs to our players, with the coach's own words.
   const orders = JSON.stringify({ team, map, calls, jobs, spots: spotsOf(data, map, plan.cards), ways: wayIns.filter((w) => w !== null),
     onWays: calls.map((_, i) => (wayIns[i] ? onWay(data, live, ways, team, map, wayIns[i]!) : '')), careful: dangers, covers, foeWays: ways?.foes[`${team}|${map}`] ?? null, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
+    star: standing ? starSay(data, team, standing) : '', lossSay: lossSay(lookBack?.entries[`${team}|${map}`], live.meetings[team], map, data.maps[map]?.name ?? map),
     pistol: pistol && data.maps[map] ? pistolLines(data, pistol, team, map) : [], pistolWins: pistol ? pistolWins(pistol, team) : undefined, lostPistol: pistol ? lostPistolSay(pistol) : undefined });
   useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
   const setJob = (player: string, text: string | null) => {

@@ -10,7 +10,7 @@ with sync_playwright() as w:
     page = b.new_context(viewport={'width': width, 'height': 900}).new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.add_init_script('delete window.SpeechRecognition; delete window.webkitSpeechRecognition; window.print = () => {}')
+    page.add_init_script('window.print = () => {}')
     page.goto('http://localhost:5180')
     page.locator('.versus').wait_for()
     plan = lambda: page.locator('.roster').get_by_role('button', name='Practise it').click()

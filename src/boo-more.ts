@@ -10,7 +10,7 @@ import type { WayIn } from './way-in.ts';
 /** What the answers need. boo-answers.ts fills it in once. */
 export type Known = {
   d: MapData; map: string; mine: Job | undefined; jobs: Job[]; hits: { n: number; i: number; site: string | null; c: Card }[]; only: 0 | 1 | null; is: (r: RegExp) => boolean; tool: string | null; /** Both, when the question names two of my abilities. */ tools: string[]; ult: string | null; moment: Moment; sentinel: boolean; site: string | null;
-  way: (i: number | undefined) => WayIn | undefined; come: NonNullable<Orders['foeWays']>['come'] | undefined; called: (i: number) => string; from: (s: string | null | undefined) => string | null; mates: (s: string) => string[]; openers: string[]; money: string | null; spots: string; twoSpots: number[];
+  way: (i: number | undefined) => WayIn | undefined; come: NonNullable<Orders['foeWays']>['come'] | undefined; called: (i: number) => string; from: (s: string | null | undefined) => string | null; mates: (s: string) => string[]; openers: string[]; money: string | null; /** The exact spot, or the place that the plan gives to this ability. */ spots: string; twoSpots: number[];
   watches: Job | undefined; odds: (us: number, them: number) => string; best: string
 };
 const up = (s: string) => s && s[0].toUpperCase() + s.slice(1), list = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] ?? '');

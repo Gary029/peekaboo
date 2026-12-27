@@ -6,7 +6,7 @@ Peekaboo is a VALORANT scouting app: a React and three.js website (`src/`), scri
 | To do this | Run |
 | --- | --- |
 | Start the app | `npm install`, then `npm run dev` (port 5173) |
-| Test | `npm test` (about 320 tests, no match data needed) |
+| Test | `npm test` (about 330 tests, no match data needed) |
 | Check types and build | `npm run build` |
 | Test one file | `node --test pipeline/site-model.test.ts` |
 | Test the server | In `server/`: `npm install`, `npm run check`, `npm test`. Needs the [local database](server/README.md). Without it, run `node --test test/rounds.test.ts` |

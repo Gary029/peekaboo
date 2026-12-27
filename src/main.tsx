@@ -352,6 +352,7 @@ function Game({
         onCard={put} /></div>
       <div hidden={screen !== 'plan'}><PlanView onOrders={setOrders}
         onPages={() => jump('me')}
+        standing={standing}
         spike={spike}
         money={spendingAnswer(spending, match.team, match.map, data.teams[match.team])}
         live={live}

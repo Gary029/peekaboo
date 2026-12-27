@@ -35,6 +35,13 @@ export const luck = (l: PlayerRow['last']) => (l.tries ? (l.won - l.usual) / Mat
   l.usual * (1 - l.usual / l.tries)
 )) : 0);
 
+/** Boo's answer to "who is their best player". */
+export function starSay(d: { lineup: Record<string, string[]>; players: Record<string, string> }, team: string, f: PlayerFile): string {
+  const five = (d.lineup[team] ?? []).filter((p) => f.players[p]).map((id) => ({ id, name: d.players[id] ?? id, row: f.players[id] })),
+    top = standouts(five).find((x) => x.key === 'top');
+  return !five.length || !top ? '' : top.who ? `Their top player is ${top.who}. ${top.text} ${top.plan}` : top.text;
+}
+
 /** The four people a coach asks about. A name is only given when the numbers hold one, and a close race is called close. */
 export function standouts(five: Named[]): Pick4[] {
   const ready = five.filter((p) => p.row.rounds >= ROUNDS), nobody = 'Not enough rounds yet.';

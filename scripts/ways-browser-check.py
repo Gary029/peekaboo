@@ -9,7 +9,7 @@ with sync_playwright() as w:
     page = b.new_context(viewport={'width': width, 'height': 900}).new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.add_init_script('delete window.SpeechRecognition; delete window.webkitSpeechRecognition; window.print = () => {}; '
+    page.add_init_script('window.print = () => {}; '
                          'Object.defineProperty(navigator, "clipboard", {value: {writeText: async (t) => { window.copied = t; }}})')
     page.goto('http://localhost:5180')
     page.locator('.versus').wait_for()

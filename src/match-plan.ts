@@ -11,7 +11,7 @@ import { anywhere, counterOf, holding, onTheWay, opening } from './counters.ts';
 import { posts, siteIn, siteOfPlace } from './sites.ts';
 import { lookProof, rankSites, siteProof, type Choice } from './site-choice.ts';
 import { isMany, manyDo, manyProof } from './thin.ts';
-import { howOften, usualCard, usualTitle, worth } from './usual.ts';
+import { howOften, lastNote, usualCard, usualTitle, worth } from './usual.ts';
 
 export const CALLS = 3, DETAIL = 400, WE = 240;
 /** Our own first text stops here, so the coach can still add an answer to it. */
@@ -125,7 +125,7 @@ export function alsoThere(d: MapData, live: LiveData | null | undefined, team: s
   const list = [...new Map(all.map((x) => [`${x.player}|${x.ability}`, x])).values()].slice(0, 2),
     people = (usual?.[`${team}|${map}`]?.people ?? []).filter((x) => x.side === 'defend' && x.kind !== 'first' && !(x.player === not?.player && x.kind === not.ability))
       .filter((x) => { const at = spotOf(d, team, map, x); return at >= 0 && siteOfPlace(d, map, at) === site; })
-      .map((x) => `${nameOf(d, x.player)} ${howOften(x)} ${x.kind === 'op' ? 'holds the Operator' : 'starts'} there${x.last && !x.last.back ? ', but not in their last match' : ''}.`);
+      .map((x) => `${nameOf(d, x.player)} ${howOften(x)} ${x.kind === 'op' ? 'holds the Operator' : 'starts'} there${lastNote(x)}.`);
   return [people[0], list.length && `Also expect ${list.map((x, i) => (i && x.player === list[0].player ? '' : `${nameOf(d, x.player)}'s `)
     + nice(x.ability)).join(' and ')} there.`].filter(Boolean).join(' ');
 }
@@ -196,7 +196,8 @@ export function callForPerson(
       close = siteOfPlace(d, map, spot) === g.site;
     we = !g.first ? [theSwitch(g), !close ? `${name} is often at ${at}, not there.` : p.kind === 'op' ? `${name} often holds the Operator at ${at}: smoke or flash it first.`
       : `${name} is often at ${at}, so look there before you cross.`, also, gone, SWITCH_BY]
-      : p.kind === 'op' ? [`Do not cross the view at ${at}. Smoke or flash it, then go to ${g.site} together.`, also, gone, 'They need money for an Operator, so do not expect it after a lost pistol.']
+      : p.kind === 'op' ? [close ? `Do not cross the view at ${at}. Smoke or flash it, then go to ${g.site} together.`
+        : `Stay out of the view at ${at}. Go to ${g.site} together.`, also, gone, 'They need money for an Operator, so do not expect it after a lost pistol.']
         : [`Look at ${at} first. ${name} there? Leave one of us to keep them busy. The others go to ${g.site} together.`, also, gone];
     no = `ask where ${name} is, and do not cross an open view alone.`;
   } else we = [p.kind === 'op' && p.side === 'attack' ? `Do not look down the same long view twice. Say where ${name} is.`
@@ -344,7 +345,7 @@ const about = (title: string) => title.match(/^[^:]+: ([^:]+?) from /)?.[1];
 export const jobFor = (text: string, side: (typeof SIDES)[number]) => text.split('\n').find((l) => l.startsWith(side)) ?? text;
 export const weAttack = (title: string) => !/\(they attack\)|on attack$/.test(title);
 /** How every first version of a call begins. Anything else is a coach's own text, and then their words are the job. */
-export const OURS = /^(?:Expect it in most rounds|Say it when you see it|(?:Go to|Take) [A-C] Site|Look first, then go to|The switch\. |Look at .+ (?:first|early)\. |Show two early|Shoot the first |Do not cross the view|Stay on your sites|Do not look down the same|Do not meet .+ alone at the start|Agree who checks|Ask early where)/;
+export const OURS = /^(?:Expect it in most rounds|Say it when you see it|(?:Go to|Take) [A-C] Site|Look first, then go to|The switch\. |Look at .+ (?:first|early)\. |Show two early|Shoot the first |Do not cross the view|Stay out of the view|Stay on your sites|Do not look down the same|Do not meet .+ alone at the start|Agree who checks|Ask early where)/;
 /** The way in, "from C Long", is a place name and not one more thing to do, so it does not push out the next call. */
 export const words = (s: string) => s.replace(/ from [A-Z][^.,]*(?=[.,]|$)/g, '').split(' ').length;
 /** The part of a coach's text that names a player: "marceline opens B and gia smokes Heaven" has one for each. */

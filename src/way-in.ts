@@ -7,8 +7,8 @@ import type { MapData, UsualPerson } from './data.ts';
 import { moveText } from './live-logic.ts';
 import { coverFor, OURS, splitDo, weAttack, type Cover, type Ours } from './match-plan.ts';
 import { holders } from './operator.ts';
-import { siteIn } from './sites.ts';
-import { usualTitle } from './usual.ts';
+import { siteIn, siteOfPlace } from './sites.ts';
+import { lastNote, usualTitle } from './usual.ts';
 
 /** `call` counts from 0. `from` is the last place before the site. */
 export type WayIn = { call: number; site: string; place: number; from: string; names: string[]; steps: number[]; line: Way['line']; share: number; rounds: number; t: number; chosen: boolean };
@@ -73,7 +73,9 @@ function dangerAt(d: MapData, ways: WaysFile | null, people: UsualPerson[], team
 export function coversFor(d: MapData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, at: (WayIn | null)[], calls: Card[], five: Ours[]): Cover[][] {
   return at.map((w, i) => {
     if (!w) return [];
-    const view = splitDo(calls[i].detail)[0].match(/(?:Do not cross the view at|holds the Operator at) ([^.:]+)[.:]/)?.[1], { crowded, op } = dangerAt(d, ways, people, team, map, w);
+    const named = splitDo(calls[i].detail)[0].match(/(?:Do not cross the view at|holds the Operator at) ([^.:]+)[.:]/)?.[1],
+      // Only a place on our way in, or at the site we go to: a smoke on the other side of the map helps nobody.
+      spot = d.maps[map].places.findIndex((p) => p.name === named), view = named && (w.names.includes(named) || (spot >= 0 && siteOfPlace(d, map, spot) === w.site)) ? named : undefined, { crowded, op } = dangerAt(d, ways, people, team, map, w);
     const l: Cover[] = [];
     for (const place of new Set([view, (crowded || op) && w.from])) { const c = place && coverFor(d, map, five, calls[i], place, l.map((x) => x.player)); if (c) l.push(c); }
     return l;
@@ -94,7 +96,7 @@ export function careful(d: MapData, live: LiveData, ways: WaysFile | null, peopl
     used = (live.moves[`${team}|${map}|defend`] ?? []).filter((m) => w.steps.includes(m.place) && m.n >= m.rounds / 2 && m.n >= 5 && !said.includes(moveText(d, map, m).split(' at ')[0])).sort((a, b) => b.n / b.rounds - a.n / a.rounds).slice(0, 2),
     calm = waysTo(d, ways, map, w.site).filter((x) => x.place !== w.place && !x.steps.includes(w.place) && !w.steps.includes(x.place) && all >= 20 && busy(x.steps) <= n - all / 5).sort((a, b) => busy(a.steps) - busy(b.steps))[0];
   return [busiest(d, map, w, was, all, other), crowded && `One of them was at ${w.from} early in ${n} of ${all} rounds.`,
-    op && `${usualTitle(d, op).replace(': ', ' ')}, seen most at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}${op.last && !op.last.n ? ', but not in their last match' : ''}.`,
+    op && `${usualTitle(d, op).replace(': ', ' ')}, seen most at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}${lastNote(op)}.`,
     used.length > 0 && `Expect ${used.map((m) => `${moveText(d, map, m)}, ${m.n} of ${m.rounds} rounds`).join(', and ')}.`,
     ...covers.map((c) => `${c.name} uses ${c.ability} at ${c.place} before ${c.own ? 'going' : `${c.entry} goes`} in.`),
     (crowded || op) && !covers.some((c) => c.place === w.from) && `None of us has a smoke or a flash for ${w.from}, so do not cross it alone.`,

@@ -6,7 +6,7 @@ import { abilityKind } from './ability-kinds.ts';
 import { typeOf } from './agent-types.ts';
 import { nice } from './cards.ts';
 import { mended } from './listen.ts';
-import { SMOKES, type Job } from './match-plan.ts';
+import { SMOKES, splitDo, weAttack, type Job } from './match-plan.ts';
 import type { Orders } from './player-side.ts';
 import { siteIn } from './sites.ts';
 import { letterOfText, slang } from './slang.ts';
@@ -97,11 +97,16 @@ export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
   const them = (foe || /\b(?:they|their|them)\b/.test(t) || mark.includes('xfoe')) && !/\b(?:we|i|my|our|us|me)\b/.test(t) ? /\bon (?:pistol |eco )?attack\b|\battack pistol\b/.test(t) ? 'defend' : /\bon (?:pistol |eco )?defen[cs]e\b|\bdefen[cs]e pistol\b/.test(t) ? 'attack' : null : null;
   // "How do I stop them taking A": they come, so we defend.
   const stopThem = /\b(?:stop|keep) (?:them|her|him|it) (?:from )?(?:tak|com|gett|push|hitt|plant|rush|enter)\w*/.test(t);
-  const attack = /\b(?:we|i|us) (?:are |am )?(?:on |to )?(?:attack|go|hit|push|execute|entry)\w*|\bour attack\b|\bthey (?:are )?(?:on )?defen|\bon (?:the )?(?:attack|hit|exec\w*|entry)\b|\bmy (?:slide|entry|dash)\b|\bwhen we (?:get|enter|come)\b/.test(t) && !/\bthey (?:are )?(?:on )?attack/.test(t),
+  const attack = /\b(?:we|i|us) (?:are |am )?(?:on |to )?(?:attack|go|hit|push|execute|entry)\w*|\bour attack\b|\bthey (?:are )?(?:on )?defen|\bon (?:the )?(?:attack|hit|exec\w*|entry)\b|\b(?:for|on|in|before|during) (?:an? |the |our |my |this )?(?:[abc] )?(?:site )?(?:hit|exec\w*|entry|take)\b|\b(?:for|on) (?:a |the |our )?[abc] go\b|\bmy (?:slide|entry|dash)\b|\bwhen we (?:get|enter|come)\b/.test(t) && !/\bthey (?:are )?(?:on )?attack/.test(t),
     defend = /\b(?:we|i|us) (?:are |am )?(?:on )?(?:defen|hold|anchor)\w*|\bthey (?:are )?(?:on )?(?:attack|hit|rush|push|come)\w*|\bon defen[cs]e\b|\bdefen[cs]e\b/.test(t);
+  // "Where do I go on defence": the side by its name counts more than the word "go".
+  const byName = (r: string) => new RegExp(`\\b(?:on|in|for|during|our|my) (?:the )?${r}`).test(t) && !new RegExp(`\\bthey (?:are |play |start )?(?:on )?${r}`).test(t),
+    onDefence = byName('defen'), onAttack = byName('attack'), named = onDefence === onAttack ? null : onDefence ? 'defend' : 'attack';
+  // "On the A Site call": the call that goes there.
+  const goes = t.match(/\bthe ([abc]) (?:site )?(?:call|one|play)\b|\b([abc]) site (?:call|play)\b/), goesTo = goes ? o.calls.findIndex((x) => weAttack(x.title) && siteIn(splitDo(x.detail)[0]) === `${(goes[1] ?? goes[2]).toUpperCase()} Site`) + 1 : 0;
   return {
     t, marked: mark.filter(Boolean).map((w) => (c && c[0].split(' ').includes(w) ? 'xnumber' : w)).join(' '), letter, site: sites.find((s) => s[0] === letter) ?? siteIn(said), place, spots,
-    side: stopThem ? 'defend' : them ?? (attack ? 'attack' : defend ? 'defend' : null), call: call ? num[call[1] ?? call[2]] ?? Number(call[1]) : null, count: c ? [n(c[1]), n(c[2])] : left ? [n(left[2]), n(left[1])] : right ? [n(right[1]), n(right[2])] : lone ? [1, n(lone[1])] : null, mate, foe, agent,
+    side: stopThem ? 'defend' : them ?? named ?? (attack ? 'attack' : defend ? 'defend' : null), call: call ? num[call[1] ?? call[2]] ?? Number(call[1]) : goesTo || null, count: c ? [n(c[1]), n(c[2])] : left ? [n(left[2]), n(left[1])] : right ? [n(right[1]), n(right[2])] : lone ? [1, n(lone[1])] : null, mate, foe, agent,
     type: t.match(/\b(sentinel|duelist|initiator|controller|smoker)s?\b/)?.[1]?.replace('smoker', 'controller') ?? (/\b(?:play\w*|has|have|do\w*|who) smokes?\b.*\b(?:them|their|they)\b/.test(t) ? 'controller' : null) ?? (/\btheir entry\b/.test(t) ? 'duelist' : null), things, named: [...new Set([...full, ...short])]
   };
 }

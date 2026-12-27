@@ -46,9 +46,9 @@ with sync_playwright() as p:
 
     # Live: talk, and Boo answers aloud with the count.
     page.get_by_role('button', name='Talk to Boo').first.click()
-    assert 'For watching only' in live.inner_text() and 'stays on this device' in live.inner_text()
+    assert 'For watching only' in live.inner_text() and 'may send the sound' in live.inner_text()  # nothing asked yet
     versus.nth(1).select_option('pearl'); live.locator('.actions').get_by_role('button', name='Talk to Boo').click()
-    assert page.evaluate('window.local') is True
+    live.get_by_text('stays on this device').first.wait_for(); page.wait_for_function('window.local === true')
     for s in ('they are attacking', 'two abilities near A thirty seconds in'): page.evaluate('s => hearing(s)', s)
     live.get_by_text('2 abilities near A').first.wait_for(); answer = live.locator('.bubble:visible').inner_text()
     assert answer.startswith('Likely A') and page.evaluate('spoken.at(-1)').startswith('Likely A') and fits()

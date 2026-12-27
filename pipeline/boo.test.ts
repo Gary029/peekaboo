@@ -15,6 +15,10 @@ import { aboutPast, hearPlayer, type Orders } from '../src/player-side.ts';
 import type { LiveData } from './live.ts';
 import { useModel } from '../src/understand.ts';
 import { careful, coversFor, onWay, wayOf, waysTo } from '../src/way-in.ts';
+import { lossSay } from '../src/look-back-logic.ts';
+import { starSay } from '../src/player-logic.ts';
+import { lastNote } from '../src/usual.ts';
+import { siteOfPlace } from '../src/sites.ts';
 import { gameFact } from '../src/game-facts.ts';
 import type { WaysFile } from './ways-types.ts';
 
@@ -23,7 +27,8 @@ useModel(read('boo-model'));
 const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike = read('spike'), ways: WaysFile = read('ways');
 const team = Object.keys(d.teams).find((t) => d.teams[t] === 'FlyQuest Red')!, five = ourFive(d, live, 'haven'),
   calls = pickCalls(d, usual, live, team, 'haven', five, read('look-back').last), at = calls.map((_, i) => wayOf(d, ways, 'haven', calls, calls, i)), covers = coversFor(d, ways, usual[`${team}|haven`].people, team, 'haven', at, calls, five),
-  o: Orders = { team, map: 'haven', calls, jobs: jobsFor(d, live, team, 'haven', calls, five, at.map((w) => w?.from ?? null), covers), covers, careful: at.map((w, i) => (w ? careful(d, live, ways, usual[`${team}|haven`].people, team, 'haven', w, calls[i].detail, covers[i], at.find((y, k) => y && k !== i)) : '')), ways: at.filter((w) => w !== null), foeWays: ways.foes[`${team}|haven`], people: usual[`${team}|haven`].people, sites: usual[`${team}|haven`].sites };
+  o: Orders = { team, map: 'haven', calls, jobs: jobsFor(d, live, team, 'haven', calls, five, at.map((w) => w?.from ?? null), covers), covers, careful: at.map((w, i) => (w ? careful(d, live, ways, usual[`${team}|haven`].people, team, 'haven', w, calls[i].detail, covers[i], at.find((y, k) => y && k !== i)) : '')), ways: at.filter((w) => w !== null), foeWays: ways.foes[`${team}|haven`], people: usual[`${team}|haven`].people, sites: usual[`${team}|haven`].sites,
+    star: starSay(d, team, read('players')), lossSay: lossSay(read('look-back').entries[`${team}|haven`], live.meetings[team], 'haven', 'Haven') };
 const ask = (name: string, s: string) => {
   const a = hearPlayer(d, live, o, s, o.jobs.find((j) => j.name === name)?.player ?? '', spike);
   return a.kind === 'answer' ? a.say : a.kind;
@@ -226,4 +231,59 @@ test('call 1 says when it goes to their busiest site, and Boo says it too', () =
   assert.match(ask('yunie', 'What is my job on call 1?'), /they stand at C Site most often/);
   assert.match(ask('marceline', 'Who flashes for me on call 2?'), /yunie uses Curveball at A Long before you go in/);
   assert.match(ask('yunie', 'What is my job on call 2?'), /[Uu]se Curveball at A Long before marceline goes in/);
+});
+
+test('a question about one call is about that call', () => {
+  for (const who of ['', 'marceline']) assert.match(ask(who, 'when should we switch to call 2'), /^Switch to call 2, A Site, when C Site is full/);
+  assert.match(ask('yunie', 'what if call 1 fails'), /^Then switch\. Go to A Site, that is call 2/);
+  assert.match(ask('', 'I play Neon, what do I do on call 2?'), /^Call 2, you lead: go in first at A Site/);
+  assert.match(ask('yunie', 'where do I throw my curveball'), /^Call 2: use Curveball at A Long before marceline goes in/);
+  assert.equal(ask('', 'Who trades yunie on the first call?'), 'On call 1, marceline trades yunie.');
+  assert.equal(ask('yunie', 'Who trades yunie on the first call?'), 'On call 1, marceline trades you.');
+  assert.match(ask('leelee', 'whats my job in the second call'), /^Call 2, you: use Prowler at A Site before marceline goes in/, 'never "the same" without the call before it');
+  assert.match(ask('', "remind me of leelee's role on the A Site call"), /^leelee \(Fade\), call 2: use Prowler at A Site/);
+  assert.equal(ask('marceline', 'ok so second call im first in right'), 'Yes, you go first on call 2, at A Site.');
+  assert.match(ask('yunie', 'am i first on call 2'), /^No\. marceline goes first/);
+  assert.match(ask('leelee', 'whats the backup if A gets shut down'), /^Then switch\. Go to C Site/);
+  assert.match(ask('leelee', 'why arent we going B ever'), /^B Site is not in the plan/);
+  assert.match(ask('yunie', 'should we play A or C?'), /^C Site first\. A Site when/);
+});
+
+test('our hit is an attack, and defence by its name is defence', () => {
+  assert.match(ask('gia', 'where do i smoke for a C hit'), /^For call 1: Dark cover at C Site/);
+  assert.match(ask('gia', 'they hit C where do i smoke'), /^Dark cover on C Long, because most of them come in there/);
+  assert.match(ask('gia', 'where do i smoke for a b hit'), /^The plan does not go to B Site/);
+  assert.match(ask('marceline', 'where do i go on defense'), /^On defence you hold A Site with leelee/);
+  assert.match(ask('marceline', 'where do i go on attack'), /^On attack, call 1/);
+});
+
+test('Boo uses what the other screens know', () => {
+  assert.match(ask('yunie', 'who is their best player'), /^Their top player is melya\./);
+  assert.doesNotMatch(ask('yunie', 'who is our best player'), /melya/);
+  assert.match(ask('yunie', 'who do i gotta watch out for'), /^Their top player is melya/);
+  assert.match(ask('', 'did jazzy stop using the operator'), /^Jazzyk1ns does not stand out with the Operator/);
+  assert.match(ask('yunie', 'what did we do wrong last time'), /^We lost 9 to 13 on Haven, 20 July\. What we did wrong, we do not count\./);
+  assert.match(ask('', 'does edith still use the operator'), /but not in their last match/);
+  assert.match(ask('marceline', 'should i op'), /costs 4,700 credits/);
+  assert.doesNotMatch(ask('yunie', 'do they play an op'), /4,700/);
+});
+
+test('a hidden count is never called "not in their last match"', () => {
+  const last = (n: number | null, back: boolean) => ({ last: { date: '2026-07-20', n, rounds: 12, back } });
+  assert.equal(lastNote(last(0, false)), ', but not in their last match');
+  assert.equal(lastNote(last(null, false)), ', but less in their last match');
+  assert.equal(lastNote(last(null, true)), '');
+  assert.equal(lastNote({}), '');
+});
+
+test('a smoke or flash is only for our way in or the site we go to', () => {
+  for (const key of Object.keys(usual)) {
+    const [t, map] = key.split('|');
+    if (t === CLOUD9_GC || !d.maps[map] || map.includes('-before-') || !live.moves[`${key}|defend`]) continue;
+    const us = ourFive(d, live, map), c = pickCalls(d, usual, live, t, map, us, read('look-back').last), way = c.map((_, i) => wayOf(d, ways, map, c, c, i));
+    // Every way that a coach can choose, not only the first one.
+    way.forEach((w, i) => w && waysTo(d, ways, map, w.site).forEach((x) => { const at = way.map((y, k) => (k === i ? { ...x, call: i, chosen: true } : y));
+      coversFor(d, ways, usual[key].people, t, map, at, c, us)[i].forEach((y) => assert.ok(x.names.includes(y.place)
+        || siteOfPlace(d, map, d.maps[map].places.findIndex((p) => p.name === y.place)) === x.site, `${key} call ${i + 1}: ${y.place} for ${x.site}`)); }));
+  }
 });
