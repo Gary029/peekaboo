@@ -33,7 +33,7 @@ test('the page shows a proof only with enough rounds', () => {
 test('every opponent gets one main site, a sign to switch, and no count in the text', () => {
   for (const team of teams) for (const map of maps) {
     const calls = pickCalls(d, usual, live, team, map, ourFive(d, live, map), read('look-back').last), text = calls.map((c) => c.detail).join('\n');
-    assert.match(text, /The switch\. Go to [ABC] Site when [ABC] Site is full/, `${team} ${map}`);
+    assert.match(text, /Go to [ABC] Site when [ABC] Site is full/, `${team} ${map}`);
     assert.equal(calls.length, 3);
     assert.equal(calls.filter((c) => !weAttack(c.title)).length, 1, 'always a call for our defence');
     assert.doesNotMatch(text, /\b\d+ of \d+\b/);

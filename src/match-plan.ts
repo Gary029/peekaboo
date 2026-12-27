@@ -15,7 +15,7 @@ import { howOften, lastNote, usualCard, usualTitle, worth } from './usual.ts';
 
 export const CALLS = 3, DETAIL = 400, WE = 240;
 /** Our own first text stops here, so the coach can still add an answer to it. */
-const FIRST = 215;
+const FIRST = 225;
 const IF_NOT = '\nIf not: ';
 /** One text on the server, two boxes on the page. */
 export const joinDo = (we: string, ifNot: string) => (ifNot.trim() ? `${we}${IF_NOT}${ifNot}` : we);
@@ -106,7 +106,7 @@ export const inMost = (h: Pick<Habit, 'n' | 'rounds'>) => h.n / h.rounds >= MOST
 export type Around = { live?: LiveData; usual?: UsualData | null; used?: Set<string>;
   /** Sites of later calls: this call stays the first one, and takes another site. */ later?: Set<string> };
 /** Sentences in order of weight, as many as fit in the box on the page. */
-const fit = (parts: (string | false | null | undefined)[]) => parts.flatMap((p) => (p ? p.split(/ (?=Also expect )/) : [])).reduce<string>((all, p) => (!p || all.length + p.length + 1 > FIRST
+const fit = (parts: (string | false | null | undefined)[]) => parts.flatMap((p) => (p ? p.split(/ (?=Also expect |If \S+ is on )/) : [])).reduce<string>((all, p) => (!p || all.length + p.length + 1 > FIRST
   ? all : `${all}${all && ' '}${p}`), '');
 const nameOf = (d: MapData, p: string) => d.players[p] ?? p;
 /** The place where a player of `usual.json` starts, or where they were seen most with the Operator. -1 when we do not know. */
@@ -114,6 +114,14 @@ function spotOf(d: MapData, team: string, map: string, p: UsualPerson): number {
   return p.kind === 'stand' ? d.maps[map].places.findIndex((x) => x.name === p.what) : p.kind === 'op'
     ? holders(d, `${team}|${map}|${p.side}`, d.bands.length, 1).filter((x) => x.player === p.player)
       .flatMap((x) => x.bands).sort((a, b) => b.at - a.at)[0]?.place ?? -1 : -1;
+}
+
+/** The agent to name with an ability: only for a player who also played another one here, in a quarter of the rounds or more.
+ * One player has one agent in a match, so abilities of two agents never come together. Empty when there is nothing to add. */
+export function onlyOn(d: MapData, key: string, player: string, agent: string): string {
+  const l = Object.entries(d.playerRounds).flatMap(([k, [n]]) => { const x = k.split('|'); return k.startsWith(`${key}|${player}|`) && x[4] ? [[x[4], n] as const] : []; }),
+    all = l.reduce((a, [, n]) => a + n, 0), here = l.find(([a]) => a === agent)?.[1] ?? 0;
+  return all > 0 && here / all <= 0.75 ? agent : '';
 }
 
 /** Everything else we know about a site when they defend, so a call does not send us into the next trap or player. */
@@ -126,8 +134,13 @@ export function alsoThere(d: MapData, live: LiveData | null | undefined, team: s
     people = (usual?.[`${team}|${map}`]?.people ?? []).filter((x) => x.side === 'defend' && x.kind !== 'first' && !(x.player === not?.player && x.kind === not.ability))
       .filter((x) => { const at = spotOf(d, team, map, x); return at >= 0 && siteOfPlace(d, map, at) === site; })
       .map((x) => `${nameOf(d, x.player)} ${howOften(x)} ${x.kind === 'op' ? 'holds the Operator' : 'starts'} there${lastNote(x)}.`);
-  return [people[0], list.length && `Also expect ${list.map((x, i) => (i && x.player === list[0].player ? '' : `${nameOf(d, x.player)}'s `)
-    + nice(x.ability)).join(' and ')} there.`].filter(Boolean).join(' ');
+  const on = (x: Habit) => onlyOn(d, `${team}|${map}|defend`, x.player, x.agent), sure = list.filter((x) => !on(x)), may = list.filter(on),
+    both = (l: Habit[]) => l.map((x) => nice(x.ability)).join(' and ');
+  return [people[0], sure.length && `Also expect ${sure.map((x, i) => (i && x.player === sure[0].player ? '' : `${nameOf(d, x.player)}'s `)
+    + nice(x.ability)).join(' and ')} there.`, ...[...new Set(may.map((x) => `${x.player}|${x.agent}`))].map((k) => {
+    const l = may.filter((x) => `${x.player}|${x.agent}` === k);
+    return `If ${nameOf(d, l[0].player)} is on ${nice(l[0].agent)}, expect ${both(l)} there.`;
+  })].filter(Boolean).join(' ');
 }
 
 /** The site for a call on our attack. The first call is where we start, the second is the switch, so they never compete.
@@ -141,8 +154,8 @@ function goTo(ranked: Choice[], used: Set<string>, not?: string | null, later: S
 type Going = ReturnType<typeof goTo>;
 const LOOK = 'Look first, then go to';
 const plainStart = (g: Going) => `${LOOK} ${g.site}. Three or more there early? Switch to ${g.other}.`;
-const theSwitch = (g: Going) => `The switch. Go to ${g.site} when ${g.other} is full, or after they stop us there twice.`;
-const SWITCH_BY = 'Switch with 35 seconds left at the latest.';
+const theSwitch = (g: Going) => `Go to ${g.site} when ${g.other} is full, or after they stop us there twice.`;
+const SWITCH_BY = 'Switch with 35 seconds left.';
 /** The site they plant at most, when it is clear. Plant sites partly come back in later matches (docs/RESULTS.md). */
 function plantsMost(usual: UsualData | null | undefined, team: string, map: string): string {
   const [a, b] = [...usual?.[`${team}|${map}`]?.sites ?? []].sort((x, y) => y.n - x.n);

@@ -76,3 +76,21 @@ test("a coach's own words get no way from us", () => {
   assert.equal(wayOf(d, ways, 'haven', calls, calls, 0), null);
 });
 test('the words name places in order', () => assert.equal(wayText({ names: ['C Lobby', 'C Cubby'], site: 'C Site' }), 'C Lobby, then C Cubby, onto C Site'));
+test('two agents of one player are never expected together, and every switch has its time', () => {
+  let named = 0;
+  for (const [team, map] of plans) {
+    const five = ourFive(d, live, map), calls = pickCalls(d, usual, live, team, map, five, last), at = calls.map((_, i) => wayOf(d, ways, map, calls, calls, i)), people = usual[`${team}|${map}`].people,
+      covers = coversFor(d, ways, people, team, map, at, calls, five), rounds = (p: string) => Object.entries(d.playerRounds).filter(([k]) => k.startsWith(`${team}|${map}|defend|${p}|`)).map(([, [n]]) => n);
+    calls.forEach((c, i) => {
+      if (/after they stop us there twice/.test(c.detail)) assert.match(c.detail, /Switch with 35 seconds left\./, `${team} ${map}`);
+      const says = `${c.detail} ${at[i] ? careful(d, live, ways, people, team, map, at[i]!, c.detail, covers[i], null, true) : ''}`;
+      named += says.match(/If \S+ is on /g)?.length ?? 0;
+      for (const [, who] of says.matchAll(/[Ee]xpect (\S+)'s /g)) {
+        const p = (d.lineup[team] ?? []).find((x) => d.players[x] === who), n = p ? rounds(p) : [];
+        if (n.length > 1) assert.ok(Math.max(...n) > 0.75 * n.reduce((a, b) => a + b, 0), `${team} ${map}: ${who} played more than one agent here`);
+      }
+      if (/may have the Operator/.test(says) && people.some((p) => p.kind === 'op' && p.side === 'defend' && p.last?.n === 0 && says.includes(`${d.players[p.player]} may have`))) assert.match(says, /may have the Operator at [^.]+, but not in their last match/);
+    });
+  }
+  assert.ok(named > 5);
+});

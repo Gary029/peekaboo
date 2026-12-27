@@ -1,6 +1,7 @@
 // Boo's ears and mouth together: which topic, how sure, and the answer. Two questions in one sentence get two answers.
 import { answerTopic, BEST, BUY_OP, type Asked } from './boo-answers.ts';
 import { NO_BUTTON, TOPICS, type Topic } from './boo-topics.ts';
+import { aboutOurs, jobOnly } from './boo-ours.ts';
 import { gapFirst } from './boo-gap.ts';
 import { factsOf, fits } from './boo-facts.ts';
 import { listen, ownAbilities, type Heard } from './boo-words.ts';
@@ -50,6 +51,9 @@ function plainly({ h, me, o }: Asked): Topic | null {
   if (is(/\b(?:wrong|mistakes?|lost|lose|bad|badly)\b/) && is(/\b(?:did|went|was|were|made|make)\b/) && is(/\b(?:last (?:time|match|game)|against them|that (?:game|match))\b/) && !is(/\bround|\bpistol/)) return 'last_result';
   if (me && is(/\b(?:i am|am i) (?:the )?(?:first|entry)\b/) && !h.mate) return 'am_i_first';
   if (me && h.call && is(/\bflank\b|\bour back\b|\bstay back\b/)) return 'call_n';
+  if (h.site && is(/^ (?:so |but |and )?why not (?:go |start |hit |attack )?(?:to |on |at )?[abc]\b/)) return 'can_we_go';
+  if (h.agent && !h.things.length && is(/\b(?:against|beat|counter|stop) (?:their |the |an? )?\w+ $/)) return 'foe_does';
+  if (h.site && !their && is(/\bwhy (?:do |are |is )?(?:we |it |the plan )?(?:go |going |start |starting |hit |hitting |attack |attacking )?(?:to |on |at )?[abc](?: site)?(?: first)? (?:and |but )?(?:not|over|before|instead)\b/)) return 'can_we_go';
   if (h.site && is(/\bwhy\b.*\b(?:not|never|arent)\b/) && is(/\bwe\b/) && is(/\b(?:go|going|hit|hitting|attack|attacking)\b/) && !their) return 'can_we_go';
   if (is(/\b(?:we|i) (?:have|got) (?:the )?spike\b/) && !is(/\bplant|\bretak/) && is(/\bsmok/) && me) return 'my_smoke';
   if (is(BUY_OP) && !their && !is(/\d/)) return 'against_op';
@@ -71,7 +75,9 @@ export function hearBoo(who: From, said: string): Ask {
   if (r) return { kind: r };
   const { sure, maybe } = limits(), whole = one(from, said);
   if (/\b(?:bets?|betting|bucks|gambl\w*|wager)\b/i.test(said)) return answerTopic('predict', whole.a);
-  const topic = plainly(whole.a);
+  const ours = aboutOurs(whole.a);
+  if (ours) return { kind: 'answer', say: ours };
+  const topic = jobOnly(whole.a) ?? plainly(whole.a);
   if (topic) return answerTopic(topic, whole.a);
   // Two places and "safer": compare the two.
   if (whole.a.h.spots.length > 1 && /\b(?:safe\w*|empt\w*)\b/i.test(said)) return answerTopic('they_push', whole.a);

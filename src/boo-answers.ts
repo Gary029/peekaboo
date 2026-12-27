@@ -51,7 +51,7 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     /** The ability in the question: one they use here if we counted it, else the first one the words can mean. */ thing = h.things.find((a) => theirs.includes(a)) ?? h.things[0] ?? null,
     callOn = (a: string | null) => (a ? calls.find((x) => x.c.title.includes(nice(a))) : undefined), alive = live.alive, missing = h.letter && !h.site ? `There is no ${h.letter} on ${d.maps[o.map].name}.` : null;
   /** A call without its leader and its smaller notes. */
-  const inShort = (c: Card) => sentences(splitDo(c.detail)[0]).filter((x) => !/ leads\.$|sometimes starts there|at the latest|^Also expect|^Watch for/.test(x)).slice(0, 4).join(' ');
+  const inShort = (c: Card) => sentences(splitDo(c.detail)[0]).filter((x) => !/ leads\.$|sometimes starts there|seconds left|^Also expect|^If \S+ is on|^Watch for/.test(x)).slice(0, 4).join(' ');
   /** My part in one attack call. */
   const partOf = (j: Job | undefined, n: number) => line(0, j).split(/(?=Call \d)/).find((y) => new RegExp(`\\bcall ${n}\\b`, 'i').test(y)) ?? '';
   /** The same, in full: "the same at A Site" says nothing without the call before it. */
@@ -296,6 +296,9 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     case 'our_site': return say(first ? `${/^Look at (.+?) first\./.test(splitDo(first.c.detail)[0].replace(/^\S+ leads\. /, '')) ? `We look at ${splitDo(first.c.detail)[0].match(/Look at (.+?) first\./)![1]}, then go to ${first.site}.` : `${first.site} first.`}${second ? ` ${second.site} when ${first.site} is full or they stop us there twice.` : ''}` : 'The plan names no site yet. Ask your coach.');
     case 'can_we_go': { if (missing || !h.site) return say(missing ?? `The plan goes to ${list(hits.map((x) => x.site!)) || 'no site yet'}. Move only when somebody sees it is empty.`);
       if (is(/\bwhy\b/) && !callAt(h.site)) return say(`${h.site} is not in the plan${rankSites(d, live, o.map).find((y) => y.site === h.site)?.rare ? ', because few teams go there together' : ''}. We go to ${list(hits.map((x) => x.site!))}. The coach can choose another site under Change the plan.`);
+      // "Why C and not A": both sites are in the plan, so say why one of them is first.
+      const why = first && /\bnot\b|\bnt\b|\bover\b|\bbefore\b|\binstead\b/.test(h.t) ? siteWhy(d, live, o.map, first.site!, null) : '';
+      if (is(/\bwhy\b/) && why) return say(`We start at ${first!.site}: ${why.replace(' here,', ' there,')}${second ? ` ${second.site} is call ${second.n}: go there when ${first!.site} is full, or after they stop us there twice.` : ''} That is from past rounds, so test it in practice.`);
       if (is(/\bwhy\b/)) return answerTopic(callAt(h.site) && !is(/\bnot\b|\bnt\b/) ? 'why_call' : 'evidence', q);
       const x = callAt(h.site), look = hits.find((y) => y.c.detail.includes(`Look at ${h.site} first`)), r = rankSites(d, live, o.map).find((y) => y.site === h.site);
       return say(x ? `Yes, that is call ${x.n}. Look first: three or more there means go to ${elsewhere(h.site)}.` : look ? `Only if it is nearly empty. Call ${look.n} looks at ${h.site} first: one defender or nobody there, go in together. More, go to ${look.site}.` : `It is not in the plan${r?.rare ? ', because few teams go there together' : ''}. If somebody sees it is empty, go fast and together. If not, go to ${first?.site ?? elsewhere(h.site)}.`); }
@@ -306,7 +309,7 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       const to = h.call && is(/\b(?:to|into) (?:the |our |plan |option )*(?:call|first|second|third|[123](?:st|nd|rd))\b/) ? hits.find((x) => x.n === h.call)
         : only !== 1 && (!h.call || h.call === first?.n) && is(/\bwhen\b/) && !is(/\bfail\w*|\bnot (?:work|come)|\bwrong\b|\bstop(?:s|ped)? us/) ? second : undefined;
       if (to && to === first && second) return say(`We start with call ${to.n}, ${to.site}. Go back to it when ${second.site} is full. Say it early, and go together.`);
-      if (to && first && to !== first) return say(`Switch to call ${to.n}, ${to.site}, when ${first.site} is full, or after they stop us there twice. ${/35 seconds/.test(to.c.detail) ? 'Switch with 35 seconds left at the latest. ' : ''}Say it early, and go together.`);
+      if (to && first && to !== first) return say(`Switch to call ${to.n}, ${to.site}, when ${first.site} is full, or after they stop us there twice. ${/35 seconds/.test(to.c.detail) ? 'Switch with 35 seconds left. ' : ''}Say it early, and go together.`);
       return say(first ? `Then switch. ${goInstead(from)}` : 'The plan has no second site yet. Ask your coach.'); }
     case 'not_come': { const x = callOn(thing) ?? calls.find((y) => y.n === h.call) ?? (h.foe ? calls.find((y) => y.c.title.includes(d.players[h.foe!] ?? ' ')) : undefined) ?? (thing ? undefined : calls.find((y) => y.leader === mine && splitDo(y.c.detail)[1]) ?? calls.find((y) => splitDo(y.c.detail)[1])), no = splitDo(x?.c.detail ?? '')[1];
       return say(no ? up(no) : 'The plan has no call about that. Play your normal game, and say it early.'); }
@@ -496,7 +499,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
         return say(`${called(l[0])} was emptier early: somebody stood there ${stood(l[0]) ? `in ${n(l[0])}` : n(l[0])}, and at ${called(l[1])} ${stood(l[1]) ? `in ${n(l[1])}` : n(l[1])}. It can change, so look first.`); }
       const i = h.spots[0], use = i === undefined ? [] : moves.filter((x) => x.side === 'defend' && x.m.place === i);
       if (i !== undefined) return say(`${stood(i) ? `One of them was at ${called(i)} early in ${stood(i)} of ${early.rounds} defence rounds.` : `They were almost never at ${called(i)} early, in ${early.rounds} defence rounds.`}${use.length ? ` Expect ${top(use).split(', and ')[0]}.` : ''}`);
-      const l = early.places.filter(([k]) => places[k].kind === 'area' && (!h.letter || places[k].name.startsWith(`${h.letter} `))).slice(0, 3);
+      const where = is(/\b(?:stand\w*|sit\w*|hold\w*|positions?|set up)\b/); // where they are counts the sites too, where they push does not
+      const l = early.places.filter(([k]) => (places[k].kind === 'area' || (where && places[k].kind === 'site')) && (!h.letter || places[k].name.startsWith(`${h.letter} `))).slice(0, 3);
       return say(l.length ? `Early on defence, one of them was most often at ${list(l.map(([k, n], x) => `${called(k)} (${n}${x ? '' : ` of ${early.rounds} rounds`})`))}. Early means 5 to 20 seconds in.` : 'No early place of theirs stands out.');
     }
     case 'round_start': { const w = wayFor(mine!.call ?? undefined) ?? o.ways?.[0];

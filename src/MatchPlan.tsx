@@ -53,7 +53,7 @@ const shortProof = (proof: string) => [!count(proof) && proof.split(/\. (?=[A-Z]
 /** One step per line, so a player finds theirs quickly. What the heading or the Careful line says already is left out,
  * and only our own sentences get shorter: a coach's words stay as they are. */
 const steps = (text: string, careful = '') => text.split(/(?<=[a-z)]\.) +/).filter((s) => s && s !== 'The switch.' && !(careful.includes('the Operator') && /holds the Operator there/.test(s)))
-  .map((s) => s.replace(/^(Go|Switch) with (\d\d) seconds left at the latest\.$/, '$1 by 0:$2 on the clock.'));
+  .map((s) => s.replace(/^(Go|Switch) with (\d\d) seconds left(?: at the latest)?\.$/, '$1 by 0:$2 on the clock.'));
 
 /** One call: what we see, what we do, and what if it does not come. */
 export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, spots, way, wayMore, why, careful, onChange, children }: {

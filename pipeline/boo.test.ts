@@ -289,3 +289,20 @@ test('a smoke or flash is only for our way in or the site we go to', () => {
         || siteOfPlace(d, map, d.maps[map].places.findIndex((p) => p.name === y.place)) === x.site, `${key} call ${i + 1}: ${y.place} for ${x.site}`)); }));
   }
 });
+
+test('an agent or a role gets the job of our player on it, never the job of somebody else', () => {
+  assert.match(ask('yunie', 'what do i do on omen'), /^gia \(Omen\): .* In this plan you are on Phoenix\.$/);
+  assert.match(ask('yunie', 'im on sova what do i do'), /^Nobody of ours plays Sova in this plan\. The plan has you on Phoenix/);
+  assert.match(ask('yunie', 'what should the initiator do on attack'), /^leelee \(Fade\): On attack/);
+  assert.match(ask('yunie', 'controller smokes where on attack haven'), /^gia \(Omen\): On attack/);
+  assert.match(ask('yunie', 'what comp are we running'), /^Our five in this plan: yunie on Phoenix/);
+  assert.equal(ask('sarie', 'sarie job pls'), 'job');
+  assert.equal(ask('yunie', 'what do i do on phoenix'), 'job');
+  // About them, or about an agent of theirs: not our jobs.
+  for (const s of ['what does their controller do', 'how do i play against omen', 'where do they put the recon on haven']) assert.doesNotMatch(ask('yunie', s), /leelee|gia|On attack, lead/, s);
+});
+test('why C and not A gets a reason, and where they stand names the sites too', () => {
+  for (const s of ['why are we going C and not A', 'why C over A', 'why not A']) assert.match(ask('yunie', s), /^We start at C Site: .*\d+% there, \d+% at A Site \(all teams\)\. A Site is call 2/, s);
+  assert.match(ask('yunie', 'why not B'), /^B Site is not in the plan/);
+  assert.match(ask('yunie', 'where do they stand most on defence'), /most often at C Site \(\d+ of \d+ rounds\), A Long/);
+});

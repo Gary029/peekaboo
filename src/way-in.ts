@@ -2,10 +2,10 @@
 // The counts say what is usual. They do not say what is best.
 import type { LiveData } from '../pipeline/live.ts';
 import type { Way, WaysFile } from '../pipeline/ways-types.ts';
-import type { Card } from './cards.ts';
+import { nice, type Card } from './cards.ts';
 import type { MapData, UsualPerson } from './data.ts';
 import { moveText } from './live-logic.ts';
-import { coverFor, OURS, splitDo, weAttack, type Cover, type Ours } from './match-plan.ts';
+import { coverFor, onlyOn, OURS, splitDo, weAttack, type Cover, type Ours } from './match-plan.ts';
 import { holders } from './operator.ts';
 import { siteIn, siteOfPlace } from './sites.ts';
 import { lastNote, usualTitle } from './usual.ts';
@@ -95,15 +95,18 @@ function busiest(d: MapData, map: string, w: WayIn, was: (i: number) => number, 
 export function careful(d: MapData, live: LiveData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, w: WayIn, said: string, covers: Cover[] = [], other?: WayIn | null, short = false): string {
   const { was, n, all, crowded, op } = dangerAt(d, ways, people, team, map, w),
     /** A way is as busy as its busiest place. */ busy = (l: number[]) => Math.max(...l.map(was)),
-    used = (live.moves[`${team}|${map}|defend`] ?? []).filter((m) => w.steps.includes(m.place) && m.n >= m.rounds / 2 && m.n >= 5 && !said.includes(moveText(d, map, m).split(' at ')[0])).sort((a, b) => b.n / b.rounds - a.n / a.rounds).slice(0, 2),
+    used = (live.moves[`${team}|${map}|defend`] ?? []).filter((m) => w.steps.includes(m.place) && m.n >= m.rounds / 2 && m.n >= 5 && !(said.includes(d.players[m.player] ?? m.player) && said.includes(nice(m.ability)))).sort((a, b) => b.n / b.rounds - a.n / a.rounds).slice(0, 2),
     calm = waysTo(d, ways, map, w.site).filter((x) => x.place !== w.place && !x.steps.includes(w.place) && !w.steps.includes(x.place) && all >= 20 && busy(x.steps) <= n - all / 5).sort((a, b) => busy(a.steps) - busy(b.steps))[0];
+  /** The agent, for a player who also plays another one here. */ const on = (m: typeof used[0]) => onlyOn(d, `${team}|${map}|defend`, m.player, m.agent),
+    sure = used.filter((m) => !on(m));
   const cover = covers.map((c) => `${c.name} uses ${c.ability} at ${c.place} before ${c.own ? 'going' : `${c.entry} goes`} in.`),
     alone = (crowded || op) && !covers.some((c) => c.place === w.from) && `None of us has a smoke or a flash for ${w.from}, so do not cross it alone.`;
-  if (short) return [busiest(d, map, w, was, all, other, true), op ? `${d.players[op.player] ?? op.player} may have the Operator at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}.` : crowded && `Often somebody at ${w.from} early.`,
-    used.length > 0 && `Expect ${used.map((m) => moveText(d, map, m)).join(', and ')}.`, ...cover, alone].filter(Boolean).join(' ');
+  if (short) return [busiest(d, map, w, was, all, other, true), op ? `${d.players[op.player] ?? op.player} may have the Operator at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}${lastNote(op)}.` : crowded && `Often somebody at ${w.from} early.`,
+    sure.length > 0 && `Expect ${sure.map((m) => moveText(d, map, m)).join(', and ')}.`,
+    ...used.filter(on).map((m) => `If ${d.players[m.player] ?? m.player} is on ${nice(m.agent)}, expect ${moveText(d, map, m).split("'s ").slice(1).join("'s ")}.`), ...cover, alone].filter(Boolean).join(' ');
   return [busiest(d, map, w, was, all, other, false), crowded && `One of them was at ${w.from} early in ${n} of ${all} rounds.`,
     op && `${usualTitle(d, op).replace(': ', ' ')}, seen most at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}${lastNote(op)}.`,
-    used.length > 0 && `Expect ${used.map((m) => `${moveText(d, map, m)}, ${m.n} of ${m.rounds} rounds`).join(', and ')}.`,
+    used.length > 0 && `Expect ${used.map((m) => `${moveText(d, map, m)}, ${m.n} of ${m.rounds} rounds${on(m) ? ` on ${nice(m.agent)}` : ''}`).join(', and ')}.`,
     ...cover, alone,
     (crowded || op || used.length > 0) && calm && `The way through ${calm.from} was emptier early: somebody at its busiest place in ${busy(calm.steps) || `fewer than ${HIDDEN}`} of ${all} rounds.`].filter(Boolean).join(' ');
 }
