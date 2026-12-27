@@ -1,4 +1,5 @@
 // Messy questions, as players type them, and what the trained model makes of them (27 December 2026).
+import { letterOfText, slang } from '../src/slang.ts';
 import { explained } from '../src/ability-facts.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -99,6 +100,8 @@ test('a player who does not lead the first call watches what comes to the site t
 test('the newer questions get their own answer', () => {
   assert.match(ask('gia', 'how long does my smoke last'), /about 15 seconds/);
   assert.match(ask('leelee', 'what does seize do'), /Seize holds/);
+  assert.match(ask('yunie', 'what if I see the alarmbot'), /^Call \d/);
+  assert.match(ask('yunie', 'who goes in with me'), /^On attack/);
   assert.match(ask('yunie', 'did we beat them last time'), /we (?:won|lost|drew) \d+ to \d+/);
   assert.match(ask('marceline', 'what is plan b'), /call 2/);
   assert.match(ask('sarie', 'do they push through smoke'), /do not count that/);
@@ -112,4 +115,9 @@ test('a question about past rounds is not taken for a report of this round', () 
   assert.ok(aboutPast('Where do they attack most?', ['They attack']));
   assert.ok(!aboutPast('they attack A, where next', ['They attack']));
   assert.ok(!aboutPast('three at A, where do they go', ['They attack', '3 at A']));
+});
+test('plan B is not B Site, and "no one" is nobody', () => {
+  assert.equal(letterOfText(slang(' what is plan b if c is stacked ')), 'C');
+  assert.equal(letterOfText(slang(' what is plan b ')), null);
+  assert.match(slang(' no one at c '), /nobody/);
 });

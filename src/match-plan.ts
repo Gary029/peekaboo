@@ -103,7 +103,8 @@ export const EXPECT = 'Expect it in most rounds';
 export const inMost = (h: Pick<Habit, 'n' | 'rounds'>) => h.n / h.rounds >= MOST_ROUNDS;
 
 /** What a call can lean on besides the habit: all teams' results per site, this opponent's lines, and sites that other calls already go to. */
-export type Around = { live?: LiveData; usual?: UsualData | null; used?: Set<string> };
+export type Around = { live?: LiveData; usual?: UsualData | null; used?: Set<string>;
+  /** Sites of later calls: this call stays the first one, and takes another site. */ later?: Set<string> };
 /** Sentences in order of weight, as many as fit in the box on the page. */
 const fit = (parts: (string | false | null | undefined)[]) => parts.flatMap((p) => (p ? p.split(/ (?=Also expect )/) : [])).reduce<string>((all, p) => (!p || all.length + p.length + 1 > FIRST
   ? all : `${all}${all && ' '}${p}`), '');
@@ -131,9 +132,9 @@ export function alsoThere(d: MapData, live: LiveData | null | undefined, team: s
 
 /** The site for a call on our attack. The first call is where we start, the second is the switch, so they never compete.
  * `not` is the site where their habit is: the first call uses it up there and finishes somewhere else. */
-function goTo(ranked: Choice[], used: Set<string>, not?: string | null): { site: string; other: string; first: boolean } {
-  const free = ranked.filter((s) => !used.has(s.site)), { site } = (used.size ? free[0] : free.find((s) => s.site !== not)) ?? ranked[0],
-    first = !used.size, other = first ? ranked.find((s) => s.site !== site)!.site : [...used][0];
+function goTo(ranked: Choice[], used: Set<string>, not?: string | null, later: Set<string> = new Set()): { site: string; other: string; first: boolean } {
+  const free = ranked.filter((s) => !used.has(s.site) && !later.has(s.site)), { site } = (used.size ? free[0] : free.find((s) => s.site !== not)) ?? ranked[0],
+    first = !used.size, other = first ? [...later].find((s) => s !== site) ?? ranked.find((s) => s.site !== site)!.site : [...used][0];
   used.add(site);
   return { site, other, first };
 }
@@ -141,13 +142,14 @@ type Going = ReturnType<typeof goTo>;
 const LOOK = 'Look first, then go to';
 const plainStart = (g: Going) => `${LOOK} ${g.site}. Three or more there early? Switch to ${g.other}.`;
 const theSwitch = (g: Going) => `The switch. Go to ${g.site} when ${g.other} is full, or after they stop us there twice.`;
+const SWITCH_BY = 'Switch with 35 seconds left at the latest.';
 /** The site they plant at most, when it is clear. Plant sites partly come back in later matches (docs/RESULTS.md). */
 function plantsMost(usual: UsualData | null | undefined, team: string, map: string): string {
   const [a, b] = [...usual?.[`${team}|${map}`]?.sites ?? []].sort((x, y) => y.n - x.n);
   return a && a.rounds >= 20 && a.n / a.rounds >= 0.5 && a.n >= 1.25 * (b?.n ?? 0) ? `They plant most at ${a.what}, so be ready to help there.` : '';
 }
 
-export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, { live, usual, used = new Set() }: Around = {}): Card {
+export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, { live, usual, used = new Set(), later }: Around = {}): Card {
   const who = leader(five, h, busy), next = second(d, h), c = draft(d, 'stop', h), what = nice(h.ability),
     where = d.maps[h.map].places[h.place].name, smoke = SMOKES.has(h.ability), home = siteOfPlace(d, h.map, h.place);
   const card = (we: string, no: string): Card => ({
@@ -158,12 +160,12 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
       holding(h.ability), plantsMost(usual, h.team, h.map)]),
     next ? `say "no ${what}". It may come from ${next.place}. Hold your sites.` : `say "no ${what}", hold your sites and wait for the first players.`
   );
-  const g = goTo(rankSites(d, live, h.map), used, smoke ? null : home), also = alsoThere(d, live, h.team, h.map, g.site, h, usual),
+  const g = goTo(rankSites(d, live, h.map), used, smoke ? null : home, later), also = alsoThere(d, live, h.team, h.map, g.site, h, usual),
     flash = five.some((p) => tool(d, h.map, p, ['flash'])) ? 'flash before you go in' : 'go in pairs';
-  if (!g.first) return card(fit([theSwitch(g), onTheWay(h.ability, what, home === g.site ? null : home), also]),
+  if (!g.first) return card(fit([theSwitch(g), onTheWay(h.ability, what, home === g.site ? null : home), also, SWITCH_BY]),
     `say "no ${what}". ${next ? `It may be at ${next.place}, so look there too.` : `They can still use it, so ${flash}.`}`);
   return card(
-    fit([...opening(h.ability, what, where, g.site), also, 'Go with 40 seconds left at the latest.']),
+    fit([...opening(h.ability, what, where, g.site), also, 'Go with 50 seconds left at the latest.']),
     smoke || counterOf(h.ability)?.how === 'hide' ? `say "no ${what}". They still have it, so ${flash} at ${g.site}.`
       : `say "no ${what}". One defender or nobody at ${home}? Go in there together. ${next ? `It may be at ${next.place}, so look there too.` : `More? Go to ${g.site}.`}`
   );
@@ -171,10 +173,10 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
 
 /** When nothing they do stands out on one side: a call from all teams' rounds, or from where they plant. */
 export const PLAIN = 'plan|';
-export function plainCall(d: MapData, team: string, map: string, five: Ours[], busy: Set<string>, { live, usual, used = new Set() }: Around): Card {
-  const g = goTo(rankSites(d, live, map), used);
+export function plainCall(d: MapData, team: string, map: string, five: Ours[], busy: Set<string>, { live, usual, used = new Set(), later }: Around): Card {
+  const g = goTo(rankSites(d, live, map), used, null, later);
   return { kind: 'stop', habit: [PLAIN.slice(0, -1), team, map, g.site].join('|'), title: `Our attack: ${g.site} ${g.first ? 'first' : 'as the switch'} (they defend)`,
-    detail: joinDo(joinLead(leader(five, { side: 'defend' }, busy), fit([g.first ? plainStart(g) : theSwitch(g), alsoThere(d, live, team, map, g.site, undefined, usual)])),
+    detail: joinDo(joinLead(leader(five, { side: 'defend' }, busy), fit([g.first ? plainStart(g) : theSwitch(g), alsoThere(d, live, team, map, g.site, undefined, usual), !g.first && SWITCH_BY])),
       `say what you see and go to ${g.other} together.`) };
 }
 export function plainDefence(team: string, map: string, five: Ours[], busy: Set<string>, usual?: UsualData | null): Card {
@@ -184,16 +186,16 @@ export function plainDefence(team: string, map: string, five: Ours[], busy: Set<
 }
 
 export function callForPerson(
-  d: MapData, team: string, map: string, p: UsualPerson, five: Ours[], busy?: Set<string>, { live, usual, used = new Set() }: Around = {}
+  d: MapData, team: string, map: string, p: UsualPerson, five: Ours[], busy?: Set<string>, { live, usual, used = new Set(), later }: Around = {}
 ): Card {
   const who = leader(five, p, busy), c = usualCard(d, team, map, p), name = nameOf(d, p.player), places = d.maps[map].places,
     spot = spotOf(d, team, map, p), at = spot >= 0 ? places[spot].name : '', gone = p.last && !p.last.back && `${name} did it less in their last match, so check first.`;
   let we: (string | false | null | undefined)[], no = 'say so early and play our normal plan.';
   if (p.side === 'defend' && spot >= 0) {
-    const g = goTo(rankSites(d, live, map), used, siteOfPlace(d, map, spot)), also = alsoThere(d, live, team, map, g.site, { player: p.player, ability: p.kind }, usual),
+    const g = goTo(rankSites(d, live, map), used, siteOfPlace(d, map, spot), later), also = alsoThere(d, live, team, map, g.site, { player: p.player, ability: p.kind }, usual),
       close = siteOfPlace(d, map, spot) === g.site;
     we = !g.first ? [theSwitch(g), !close ? `${name} is often at ${at}, not there.` : p.kind === 'op' ? `${name} often holds the Operator at ${at}: smoke or flash it first.`
-      : `${name} is often at ${at}, so look there before you cross.`, also, gone]
+      : `${name} is often at ${at}, so look there before you cross.`, also, gone, SWITCH_BY]
       : p.kind === 'op' ? [`Do not cross the view at ${at}. Smoke or flash it, then go to ${g.site} together.`, also, gone, 'They need money for an Operator, so do not expect it after a lost pistol.']
         : [`Look at ${at} first. ${name} there? Leave one of us to keep them busy. The others go to ${g.site} together.`, also, gone];
     no = `ask where ${name} is, and do not cross an open view alone.`;

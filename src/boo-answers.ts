@@ -113,12 +113,18 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       const s = h.site ?? mine!.post;
       if (!s) return say('The plan gives you no site yet. Ask your coach.');
       if (s !== mine!.post) return say(`You are not at ${s} on defence: ${list(mates(s)) || 'nobody'} ${holds(mates(s))} it. You hold ${mine!.post}${mates(mine!.post!).length ? ` with ${list(mates(mine!.post!))}` : ' alone'}.`);
+      if (only !== 1 && is(/\bgo(?:es|ing)? in\b|\bentry\b|\bpush\w*\b/)) {
+        const toAttack = { ...q, h: { ...h, side: 'attack' as const, site: null, letter: null, mate: null } }, parts = [answerTopic('who_first', toAttack), answerTopic('who_trades_me', toAttack)];
+        return say(parts.flatMap((x) => (x.kind === 'answer' ? [x.say] : [])).join(' '));
+      }
       const lone = is(/\b(?:alone|solo|by myself|on my own)\b/);
       return say(mates(s).length ? `${lone ? 'No, ' : ''}${list(mates(s))} ${mates(s).length > 1 ? 'are' : 'is'} at ${s} with you on defence.` : `${lone ? 'Yes' : 'Nobody'}${lone ? ',' : ':'} on defence you hold ${s} alone. Stay alive and call for help.`);
     }
     case 'my_smoke': {
       const has = ownAbilities(d, mine).filter((a) => SMOKES.has(a) || abilityKind(a) === 'wall'), can = o.jobs.filter((j) => j !== mine && ownAbilities(d, j).some((a) => SMOKES.has(a))).map((j) => j.name);
       if (!has.length) return say(`You have no smoke. ${can.length ? `${list(can)} can smoke.` : ''}`);
+      const call = only !== 1 && h.site ? callAt(h.site) : null, tool = has.find((a) => SMOKES.has(a));
+      if (call && tool) return say(`For call ${call.n}: ${nice(tool)} at ${h.site}, just before the first player goes in. The plan does not name the exact spot, so agree it with your coach.`);
       const l = part(/smoke|the same|Keep/i), m = (['attack', 'defend'] as const).filter((s) => only === null || (s === 'attack') === (only === 0)).flatMap((s) => {
         const x = (live.moves[`${CLOUD9_GC}|${o.map}|${s}`] ?? []).filter((y) => y.player === me && has.includes(y.ability)).sort((p, r) => r.n / r.rounds - p.n / p.rounds)[0];
         return x ? [`at ${places[x.place].name} for it ${s === 'attack' ? 'on attack' : 'on defence'}`] : []; });
@@ -133,7 +139,7 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       if (SMOKES.has(a)) return answerTopic('my_smoke', q);
       const l = part(new RegExp(nice(a))), stood = (['attack', 'defend'] as const).flatMap((s) => { const r = d.abilities.find((x) => x[0] === CLOUD9_GC && x[1] === o.map && x[2] === s && x[3] === me && x[4] === mine!.agent && x[5] === a); let spot = -1, n = 4;
         if (r) for (let i = 0; i < r[7].length; i += 3) if (r[7][i + 1] > n) [spot, n] = [r[7][i], r[7][i + 1]]; return spot < 0 ? [] : [`${s === 'attack' ? 'on attack' : 'on defence'} from ${places[spot].name}`]; });
-      const idea = ['flash', 'scout'].includes(abilityKind(a)) ? 'Use it just before the first player goes in.' : abilityKind(a) === 'trap' ? 'Put it on the way they come in.' : 'Agree the moment with your coach.';
+      const idea = a === 'neural-theft' ? 'It needs a dead enemy, so use it right after our first kill.' : ['flash', 'scout'].includes(abilityKind(a)) ? 'Use it just before the first player goes in.' : abilityKind(a) === 'trap' ? 'Put it on the way they come in.' : 'Agree the moment with your coach.';
       return say(`${l || `The plan has nothing about your ${nice(a)}. ${idea}`}${stood.length ? ` Until now you used it most ${list(stood)}.` : ''}${spy(a)}`);
     }
     case 'my_agent': return say(mine!.agent ? `${nice(mine!.agent)} here: you played it most on this map, or on any map. Your coach can change it.` : 'I do not know your agent here. Ask your coach.');
@@ -220,7 +226,9 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     case 'watch_for': return say(moves.length ? `Expect ${top(onSide(moves))}.${/They can read/.test(mine?.tell ?? '') && is(/\bmy|me\b/) ? '' : first && only !== 1 ? ` We still start at ${first.site}.` : ''}` : 'No habit of theirs stands out here.');
     case 'their_money': if (is(/\bpistols?\b/) && o.pistol?.length) return say(o.pistol.at(-1)!);
       return say(o.money || 'We have too few of their rounds to say what they buy.');
-    case 'their_pistol': return say((is(/\blos|\bafter\b|\bwin|\bwon|\bsecond\b/) ? o.pistol?.at(-1) : o.pistol?.slice(0, 2).join(' ')) || 'We know too little about their pistol rounds. Ask your coach.');
+    case 'their_pistol': if (only === 1 && !is(/\blos|\bafter\b|\bwin|\bwon|\bsecond\b/) && o.pistol?.[0]?.startsWith('When they defend')) {
+      const x = o.pistol.find((y) => y.startsWith('When they attack')); return say(x ?? 'We counted nothing clear for their pistol round on attack.'); }
+      return say((is(/\blos|\bafter\b|\bwin|\bwon|\bsecond\b/) ? o.pistol?.at(-1) : o.pistol?.slice(0, 2).join(' ')) || 'We know too little about their pistol rounds. Ask your coach.');
     case 'weak_site': return say(`Past results at one site did not come back in later matches, so I cannot name a weak site.${first ? ` The plan goes to ${first.site} first.` : ''}`);
     case 'fake_lurk': { const w = o.jobs.find((j) => /watch our back/.test(line(0, j)));
       return say(`Our counts do not show fakes, or who walks alone.${w ? ` On attack, ${w === mine ? 'you watch' : `${w.name} watches`} our back.` : ''} ${only === 0 ? '' : 'Wait for a second sign before you leave your site.'}`); }
@@ -268,7 +276,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       if (!all.length) return say('Our data has no match of us against them.');
       return say(`${here.length ? '' : `We have not met them on ${d.maps[o.map].name} in our data. `}${l.length > 3 ? `We met ${l.length} times in our data and won ${w}. The latest: ` : ''}${[...l].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3).map((m) => `${name(m.map)}, ${new Date(`${m.date}T12:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}: we ${m.us > m.them ? 'won' : m.us < m.them ? 'lost' : 'drew'} ${m.us} to ${m.them}.`).join(' ')}${is(/\bwhy\b|\bbecause\b/) ? ' Why, I cannot tell.' : ''}`);
     }
-    case 'plan_b': return say(only === 1 ? 'The plan has one call for defence. If it does not come, stay on your sites until you see three of them or the spike.'
+    case 'plan_b': if (h.site && only !== 1) return say(`Do not go to ${h.site}. ${goInstead(h.site)}`);
+      return say(only === 1 ? 'The plan has one call for defence. If it does not come, stay on your sites until you see three of them or the spike.'
       : second ? `Plan B is call ${second.n}: go to ${second.site}. ${second.leader ? `${second.leader === mine ? 'You lead' : `${second.leader.name} leads`}. ` : ''}Use it when ${first.site} is full or they stop us there.` : 'The plan has no second call for our attack yet. Ask your coach.');
     case 'nobody_calls': { const x = only === 1 ? null : hits.find((y) => h.mate && y.leader === h.mate) ?? first, who = h.mate && x?.leader === h.mate ? o.jobs.find((j) => j !== h.mate && line(0, j).includes(`Trade ${h.mate!.name}.`)) : x?.leader;
       if (!x) return say(only === 1 ? 'Then stay on your sites and say only what you see: how many, and where. Three of them or the spike? Go there together.' : 'Then stay in pairs and ask your coach for one call.');
@@ -293,6 +302,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       return say(used ? `The plan names only ${nice(used)}. Our idea: use what finds or blinds them first, then go in.` : 'The plan gives no order. Our idea: use what finds or blinds them first, then smoke, then go in.'); }
     case 'not_counted': { const firsts = is(/\bopen\w*|\bfirst (?:kills?|bloods?|fights?|duels?)\b|\bentr(?:y|ies)\b/) ? (o.people ?? []).filter((x) => x.kind === 'first') : [];
       if (firsts.length) return say(firsts.map((x) => `${usualTitle(d, x).replace(': ', ' ')}.`).join(' '));
+      if (is(/\bbest player\b|\btop player\b|\bstar\b|\bmvp\b/)) return say('Pe has that one: open Know it and look for "Top player". There you see the kills and deaths behind it.');
+      if (is(/\b(?:ban|veto|pick)\b/) && is(/\bmaps?\b/)) return say('I cannot choose the maps for you. The practice plan lists the maps they played most.');
       return say(`We do not count that, so I will not guess. I know where they use abilities, where they stand, who takes the Operator, and where and how fast they plant.${moves.length ? ` The clearest habit: ${top(onSide(moves).slice().sort((a, b) => b.m.n / b.m.rounds - a.m.n / a.m.rounds).slice(0, 1))}.` : ''}`); }
     case 'our_risk': { const lone = o.jobs.filter((j) => j.post && at(j.post).length === 1), told = o.jobs.find((j) => /They can read/.test(j.tell));
       return say([lone.length && `${(lone[0] === mine ? up : (s: string) => s)(list(lone.map((j) => (j === mine ? 'you' : j.name))))} ${lone.length > 1 || lone[0] === mine ? 'hold' : 'holds'} ${list(lone.map((j) => j.post!))} alone on defence, so the others must come together and early.`, first && `On attack, everything starts at ${first.site}: if three or more are there, switch early.`,

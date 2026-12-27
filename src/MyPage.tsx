@@ -56,6 +56,7 @@ export function MyPageView({ data, usual, orders, standing, live, spike, me, onM
             <p className="small">{page.job.name}{page.job.agent && `, ${nice(page.job.agent)}`},
               against {name} on {where}. Your coach can change it in the match plan.</p></div>
         </div>
+        <AskBoo data={data} live={live} orders={orders} spike={spike} me={me} />
         <div className="my-cards one">
           <article><h3>Who I watch</h3>
             {page.watch ? <>{page.watch.habit && <div className="mini"><MiniMap g={data.maps[orders.map]} place={page.watch.habit.place} to={page.watch.habit.side === 'defend' ? siteIn(page.watch.we) : null} /></div>}<h4>{page.watch.title}</h4><p>{page.watch.we.replace(`${page.job.name} (${nice(page.job.agent ?? '')}) leads.`, 'You lead.')}</p>{page.watch.ifNot && <p><b>If it does not
@@ -68,7 +69,6 @@ export function MyPageView({ data, usual, orders, standing, live, spike, me, onM
                 </div>}</>
               : <p>There is no call against {name} here yet. Ask your coach.</p>}</article>
         </div>
-        <AskBoo data={data} live={live} orders={orders} spike={spike} me={me} />
         <details className="fold"><summary>What they can read about me</summary><div className="my-cards one"><article>
             {page.tells.map((h) => <div key={h.id} className="tell">
               <h4>{nice(h.ability)} from {data.maps[orders.map].places[h.place].name}, {h.side === 'attack'

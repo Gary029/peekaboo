@@ -15,7 +15,10 @@ function one(from: From, said: string): { g: Guess[]; a: Asked } {
   const h = listen(from.d, from.o, said, from.me);
   return { g: guess(h.marked), a: { ...from, h } };
 }
-export function hearBoo(from: From, said: string): Ask {
+export function hearBoo(who: From, said: string): Ask {
+  // "I'm sarie, what is my job": the sentence says who asks.
+  const name = said.match(/\b(?:i'?m|i am|this is) (\w+)/i)?.[1].toLowerCase(), named = name ? who.o.jobs.find((j) => j.name.toLowerCase() === name) : null,
+    from = named ? { ...who, me: named.player } : who;
   const button = FIXED.get(said.trim().toLowerCase()), n = said.trim().split(/\s+/).length;
   // Our own buttons and the plain result of a try need no guess.
   if (button) return answerTopic(button, { ...from, h: listen(from.d, from.o, said, from.me) });

@@ -66,7 +66,7 @@ export type Heard = {
 };
 
 export function hear(d: MapData, map: string, before: Now, said: string): Heard {
-  let t = plain(said),
+  let t = plain(said).replace(/\bno (?:1|one)\b/g, 'nobody').replace(/\bplan b\b/g, 'second plan'),
     now: Now = {
       ...before,
       near: { ...before.near },

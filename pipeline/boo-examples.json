@@ -350,7 +350,13 @@
   "attack rounds as Omen, what's expected of me",
   "once we leave attacker spawn, what's my job",
   "if we're the ones entering sites, what's my part",
-  "sorry, dumb question, what's the difference between what I do in the two attack calls"
+  "sorry, dumb question, what's the difference between what I do in the two attack calls",
+  "when do i run in",
+  "when do i go in",
+  "when do i enter",
+  "when should i run in",
+  "when do i dash in",
+  "at what moment do i go in"
  ],
  "job_defence": [
   "whats my job on def",
@@ -959,7 +965,13 @@
   "who's behind me if I die entering C",
   "who is supposed to punish whoever kills me",
   "who gets the kill back if i fall",
-  "who's right behind me to trade"
+  "who's right behind me to trade",
+  "who goes in with me",
+  "who comes in with me",
+  "who enters with me",
+  "who goes in behind me",
+  "who pushes in with me",
+  "who is going in with me on attack"
  ],
  "who_do_i_trade": [
   "who do i trade",
@@ -3763,7 +3775,18 @@
   "how do we get through the toxic screen",
   "how do i stop the nanoswarm from killing me on the plant",
   "what do we do when the lockdown goes up",
-  "if lockdown comes out do we run or pretend we can break it"
+  "if lockdown comes out do we run or pretend we can break it",
+  "what if i see the alarmbot",
+  "i see the alarmbot, what now",
+  "i see their turret, what do i do",
+  "what do i do when i see the trap",
+  "what if we see their wall",
+  "i can see the alarmbot",
+  "what if i spot the turret",
+  "their alarmbot is there, what now",
+  "what if the alarmbot is there",
+  "we see the toxic screen, what do we do",
+  "what if i hear the alarmbot"
  ],
  "they_plant": [
   "where do they plant",
@@ -5883,7 +5906,9 @@
   "pistol round, does edith just run it down c",
   "how did they open the pistol the last time",
   "what's their pistol round like",
-  "Do they save or force after losing pistol?"
+  "Do they save or force after losing pistol?",
+  "how do they attack in the pistol round",
+  "what do they do on attack in the pistol"
  ],
  "weak_site": [
   "which site is weakest",
@@ -10017,7 +10042,12 @@
   "haven vs them before, did we win it",
   "0-2 or 1-2 last series?",
   "have the girls ever won against edith n co",
-  "prev result this opponent, quick"
+  "prev result this opponent, quick",
+  "what did they do last time on haven",
+  "what happened last time on this map",
+  "how did our last match against them go",
+  "what happened last time we played them",
+  "last time against them, how was it"
  ],
  "plan_b": [
   "backup plan?",
@@ -10107,7 +10137,11 @@
   "is there a backup plan",
   "tell me our plan B please",
   "what is plan b",
-  "if it's 12-12 do we change anything or keep the same calls"
+  "if it's 12-12 do we change anything or keep the same calls",
+  "what is plan b if c is stacked",
+  "plan b when a is full",
+  "plan b if they are all on c",
+  "what is our plan b if a is full"
  ],
  "nobody_calls": [
   "nobody's calling",
@@ -10356,7 +10390,12 @@
   "can u hear the owl drone or no",
   "phoenix wall heals her?? or just blocks view",
   "whats paranoia, the omen one, blind or deaf",
-  "how many rounds til sides swap"
+  "how many rounds til sides swap",
+  "how long does my smoke last",
+  "how long do my smokes last",
+  "how long does my smoke stay up",
+  "how long does our smoke stay",
+  "how many seconds is my smoke"
  ],
  "who_helps_me": [
   "who flashes for me?",
@@ -10627,7 +10666,18 @@
   "How have their last few matches gone, and against whom?",
   "How does their pistol defence setup differ from their normal one?",
   "How many rounds is the Operator actually out, and is it worth planning around?",
-  "my friend say they always go A in pistol, it is true?"
+  "my friend say they always go A in pistol, it is true?",
+  "do they push garage",
+  "do they push out early on defence",
+  "do they peek mid early",
+  "do they push forward when they defend",
+  "who is their best player",
+  "which of them is the strongest",
+  "which map should we ban against them",
+  "what map do we ban",
+  "should we pick haven or lotus",
+  "which map do we veto",
+  "what is the best map for us against them"
  ],
  "our_risk": [
   "our weak spot?",

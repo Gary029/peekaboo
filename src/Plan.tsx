@@ -35,6 +35,8 @@ import {
   inMost,
   weAttack,
   splitDo,
+  joinLead,
+  splitLead,
   timing
 } from './match-plan.ts';
 import { Call, Jobs, LastTime } from './MatchPlan.tsx';
@@ -294,7 +296,7 @@ export function PlanView({
     });
   };
   const last = useMemo(() => lastTime(live, team, map), [live, team, map]),
-    order = useMemo(() => mapOrder(data, live, team, out), [data, live, team, out]);
+    order = useMemo(() => mapOrder(data, live, team, out, map), [data, live, team, out, map]);
   const known = (['attack', 'defend'] as const).reduce((n, s) => n + (data.rounds[`${team}|${map}|${s}`]?.[0] ?? 0), 0);
   const pistolNotes = pistol && data.maps[map] ? pistolLines(data, pistol, team, map) : [],
     pct = (v: number) => `${Math.round(v * 100)}%`,
@@ -330,8 +332,12 @@ export function PlanView({
       p = people.find((x) => id === `p${people.indexOf(x)}`),
       busyNow = new Set<string>(),
       // Another call may already go to a site, and two calls should not go to the same one.
-      used = new Set(calls.flatMap((c, k) => (k === i || !c.title.trim() ? [] : siteIn(splitDo(c.detail)[0]) ?? []))), around = { live, usual, used };
-    edit(i, h ? callFor(data, h, five, busyNow, around) : p ? callForPerson(data, team, map, p, five, busyNow, around) : blank('stop'));
+      sites = (when: (k: number) => boolean) => new Set(calls.flatMap((c, k) => (!when(k) || !c.title.trim() || !weAttack(c.title) ? [] : siteIn(splitDo(c.detail)[0]) ?? []))),
+      around = { live, usual, used: sites((k) => k < i), later: sites((k) => k > i) },
+      // A leader the coach chose stays.
+      led = splitLead(five, splitDo(calls[i].detail)[0])[0],
+      keep = (c: Card): Card => { const [we, no] = splitDo(c.detail); return led ? { ...c, detail: joinDo(joinLead(led, splitLead(five, we)[1]), no) } : c; };
+    edit(i, h ? keep(callFor(data, h, five, busyNow, around)) : p ? keep(callForPerson(data, team, map, p, five, busyNow, around)) : blank('stop'));
   };
   const chosen = (c: Card) => (habitOf(c) ? c.habit : (() => {
     const u = findUsual(usual, c.habit),

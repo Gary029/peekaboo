@@ -9,7 +9,7 @@ export const HOURS = [1, 2, 4, 6, 10] as const;
 export type MapOrder = { map: string; name: string; games: number; met: string | null; out: boolean };
 
 /** Maps the opponent played most come first, because they are more likely to come up. */
-export function mapOrder(d: MapData, live: LiveData, team: string, out: Set<string>): MapOrder[] {
+export function mapOrder(d: MapData, live: LiveData, team: string, out: Set<string>, chosen = ''): MapOrder[] {
   return Object.keys(d.maps).filter((m) => !m.includes('-before-')).map((map) => {
     const games = Math.max(...(['attack', 'defend'] as const).map((s) => d.rounds[`${team}|${map}|${s}`]?.[1] ?? 0)),
       m = live.meetings[team]?.find((x) => x.map === map);
@@ -20,7 +20,7 @@ export function mapOrder(d: MapData, live: LiveData, team: string, out: Set<stri
       met: m ? `${m.us > m.them ? 'We won' : 'We lost'} ${m.us}-${m.them}` : null,
       out: out.has(map)
     };
-  }).filter((x) => x.games > 0).sort((a, b) => Number(a.out) - Number(b.out) || b.games - a.games
+  }).filter((x) => x.games > 0 || x.map === chosen).sort((a, b) => Number(a.out) - Number(b.out) || b.games - a.games
     || a.name.localeCompare(b.name));
 }
 

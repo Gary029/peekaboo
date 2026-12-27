@@ -23,6 +23,7 @@ import {
   type Grid,
   type Uses
 } from './map-counts.ts';
+import { startDays } from './look-back.ts';
 import { PLACES } from './places.ts';
 import { PLACED } from './plays.ts';
 import type { Point, Round, SeriesResult } from './types.ts';
@@ -126,7 +127,7 @@ const rows = (uses: Uses) => [...uses].map(([k, cells]) => {
   const s = summarise(cells, near[split(k)[1]]);
   return [...split(k), s.cells, s.places, s.total];
 });
-const latest = [...all].sort((a, b) => b.date.localeCompare(a.date));
+const started = startDays(all), latest = [...all].sort((a, b) => b.date.localeCompare(a.date));
 const lineup = Object.fromEntries([...teams].map((t) => {
   const game = latest.find((r) => r.attack.team === t || r.defend.team === t)!.game;
   return [t, [...lineups(all.filter((r) => r.game === game)).get(`${game}|${t}`)!.keys()]];
@@ -174,7 +175,7 @@ const id = (game: string, round: number) => {
     index.set(key, (i = list.length));
     list.push({
       game,
-      date: r.date.slice(0, 10),
+      date: started.get(game)!,
       number: Number(g.game_number),
       patch: g.patch,
       round,
