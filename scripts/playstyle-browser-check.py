@@ -25,6 +25,7 @@ with sync_playwright() as p:
 
     page.get_by_role('button', name='Open the map').click()
     screen = page.locator('.stage > div:not([hidden])')
+    if width < 640: screen.get_by_role('button', name='More filters').click()
     kind, agent = screen.get_by_label('Agent type', exact=True), screen.get_by_label('Agent', exact=True)
     everyone = agent.locator('option').count()
     for t in kind.locator('option').evaluate_all('o => o.map(x => x.value).filter(Boolean)'):

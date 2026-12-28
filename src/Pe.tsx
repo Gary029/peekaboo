@@ -89,6 +89,7 @@ export function PeView({
     // What was missing in the last match goes below what was still there.
     people = [...u?.people ?? []].sort((a, b) => Number(b.last?.back ?? true) - Number(a.last?.back ?? true)),
     planted = u?.sites[0]?.rounds ?? 0;
+  const known = (['attack', 'defend'] as const).some((s) => (data.rounds[`${team}|${map}|${s}`]?.[0] ?? 0) > 0);
   const label = ours ? 'Us' : 'They',
     say = peAnswer(data, ours, habits, people, lookBack?.last),
     entry = lookBack?.entries[`${team}|${map}`],
@@ -124,7 +125,7 @@ export function PeView({
   };
   return (
     <section id="pe" className="pe-view" aria-labelledby="pe-title">
-      {answer && <OneHabit data={data} name={name} answer={answer} onTrain={onTrain} onPlan={onPlan} onShow={onShow} />}
+      {answer && <OneHabit data={data} name={name} answer={answer} last={lookBack?.last[answer.habit.id]} onTrain={onTrain} onPlan={onPlan} onShow={onShow} />}
       <h2 id="pe-title">Know it</h2>
       <div className="modes" role="group" aria-label="Whose habits">
         <button type="button" aria-pressed={!ours} onClick={() => setOurs(false)}>What they usually do</button>
@@ -136,8 +137,8 @@ export function PeView({
         group.</p>
       {loss && entry && <OurLoss file={lookBack!} entry={entry} game={loss} name={name} mapName={g.name} onPlan={onPlan} />}
       {say && !answer && <SoWhat {...say} />}
-      {people.length + habits.length === 0 && <p className="none">No clear habit found for {name} on {g.name}. That can
-        mean too few rounds, new players, or that they play like everyone else.</p>}
+      {people.length + habits.length === 0 && <p className="none">{!known ? `We have no rounds of ${ours ? 'ours' : 'theirs'} on ${g.name} yet, so there is nothing to show. Add your own notes under Add matches.` : <>No clear habit found for {name} on {g.name}. That can
+        mean too few rounds, new players, or that they play like everyone else.</>}</p>}
       {!ours && people.length + habits.length === 0 && <FirstLook data={data} live={live} team={team} map={map} onShow={onShow} />}
       {people.length > 0 && <><h3 className="part">Players</h3><Few items={people.map(person)}
         one="player habit"

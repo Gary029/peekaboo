@@ -59,6 +59,8 @@ function plainly({ h, me, o }: Asked): Topic | null {
   if (h.site && is(/\bwhy\b.*\b(?:not|never|arent)\b/) && is(/\bwe\b/) && is(/\b(?:go|going|hit|hitting|attack|attacking)\b/) && !their) return 'can_we_go';
   if (is(/\b(?:we|i) (?:have|got) (?:the )?spike\b/) && !is(/\bplant|\bretak/) && is(/\bsmok/) && me) return 'my_smoke';
   if (is(/\b(?:bans?|banning)\b/)) return 'not_counted';
+  if (is(/\bwho (?:should|do|must) (?:i|we) (?:watch|look out|look)\b(?! our)/) && !is(/\bwhile\b|\btrad/)) return 'watch_for';
+  if (h.call && is(/\b(?:is|do we have|have we|got) (?:there )?(?:a )?(?:call|third|second)\b/)) return 'call_n';
   // "Who has the Operator and where do they hold it", "who opps on their team".
   if (is(/\b(?:op|ops|opps|opping|awper|awps)\b/) && is(/\bwho\b|\bwhere\b/) && !is(/\b(?:i|we|us|our|my|deals?|handles?|beats?|stops?|kills?)\b/) && !h.things.length) return 'they_op';
   // "What is the plan on defence?" asks for the call, not for one player's job.

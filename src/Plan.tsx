@@ -43,7 +43,7 @@ import {
   timing
 } from './match-plan.ts';
 import { Call, Jobs, LastTime } from './MatchPlan.tsx';
-import { fewRounds, sureness, WE } from './match-plan.ts';
+import { fewRounds, jobDrift, sureness, WE } from './match-plan.ts';
 import { SpotList, SpotPicker } from './Spots.tsx';
 import { packCards, spotCard, spotsOf, spotText } from './spots.ts';
 import { careful, coversFor, isWayCard, NO_WAY, onWay, siteOfCall, smokeIdea, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
@@ -259,8 +259,12 @@ export function PlanView({
         : 'Plan saved in this browser.';
     }
   });
+  const [again, setAgain] = useState(false);
+  useEffect(() => setAgain(false), [plan]);
   const startNew = () => {
-    drafts.current.clear();
+    // Only this plan: words written for other opponents stay.
+    drafts.current.delete(`${team}|${map}`);
+    setAgain(false);
     setPlan(fresh(match.team, match.map));
     setSaved(null);
     setSay('New plan started.');
@@ -281,7 +285,7 @@ export function PlanView({
     if (s) return s;
     const u = c.habit.startsWith('usual|') && findUsual(usual, c.habit);
     if (u) return `${usualProof(u)}${u.last ? ` ${lastLine(u.last)}` : ''}`;
-    if (c.habit.startsWith(PLAIN)) return weAttack(c.title) ? 'Nothing they do on defence stands out for this call, so it only chooses our site.'
+    if (c.habit.startsWith(PLAIN)) return weAttack(c.title) ? theirs.some((h) => h.side === 'defend') ? 'Their clear habits on defence are in the other call or in the lines above, so this one only chooses our site.' : 'Nothing they do on defence stands out for this call, so it only chooses our site.'
       : 'Nothing they do on attack stands out for this call.';
     return c.habit ? 'This habit is no longer in the latest results.' : '';
   };
@@ -300,7 +304,7 @@ export function PlanView({
   const auto = useMemo(() => jobsFor(data, live, team, map, calls, five, wayIns.map((w) => w?.from ?? null), covers), [data, live, team, map, plan.cards, five, wayIns, covers]);
   const jobs = auto.map((j) => {
     const own = plan.cards.find((c) => c.kind === 'job' && c.habit === `job|${j.player}`);
-    return { ...j, text: own ? own.detail : j.text, edited: !!own };
+    return { ...j, text: own ? own.detail : j.text, edited: !!own, drift: own ? jobDrift(own.detail, j.name, calls, five) : '' };
   });
   const dangers = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, people, team, map, wayIns[i]!, c.detail, covers[i], wayIns.find((w, k) => w && k !== i)) : ''));
   // Boo reads the same calls and jobs to our players, with the coach's own words.
@@ -353,6 +357,7 @@ export function PlanView({
   ]));
   const changed = !!saved && (plan.title !== saved.title || plan.notes !== saved.notes || packedCards(plan.cards)
     !== packedCards(slots(saved.cards)));
+  const first = useMemo(() => fresh(match.team, match.map), [match]), unsaved = saved ? changed : plan.title !== first.title || plan.notes !== first.notes || packedCards(plan.cards) !== packedCards(first.cards);
   const filled = calls.map((c, i) => ({ ...c, label: `Call ${i + 1}` })).filter((c) => c.title.trim()),
     more = [
       { ...plan.cards[HIDE], label: 'Ours to change' },
@@ -362,15 +367,18 @@ export function PlanView({
     return l.length ? `\nSpots: ${l.map((s) => spotText(s, true)).join('; ')}.` : ''; };
   const wayLine = (c: Card) => { const i = c.kind === 'stop' ? calls.findIndex((x) => x.title === c.title && x.habit === c.habit && x.detail === c.detail) : -1, w = wayIns[i];
     return w ? `Way in: ${wayText(w)}.${dangers[i] && ` Careful: ${short[i]}`}` : ''; };
-  const chat = () => navigator.clipboard.writeText(chatText(
+  // Discord takes 2,000 characters in one message, so the counts are left out when they do not fit.
+  const DISCORD = 2000, chatWith = (proof: boolean) => chatText(
     title,
-    [...filled, ...more].map((c) => ({ ...c, detail: `${c.detail}${wayLine(c) && `\n${wayLine(c)}`}${spotLine(c)}`, proof: evidence(c) })),
+    [...filled, ...more].map((c) => ({ ...c, detail: `${c.detail}${wayLine(c) && `\n${wayLine(c)}`}${spotLine(c)}`, proof: proof ? evidence(c) : '' })),
     [jobs.map((j) => `${j.name}: ${j.text}`).join('\n'), plan.notes].filter((x) => x.trim()).join('\n\n'),
     saved && !changed && !saved.id.startsWith('local-') ? location.href : undefined
-  )).then(
-    () => setSay('Copied. Paste it in Discord or any chat.'),
-    () => setSay('This browser did not allow copying.')
   );
+  const chat = () => { const whole = chatWith(true), text = whole.length > DISCORD ? chatWith(false) : whole; return navigator.clipboard.writeText(text).then(
+    () => setSay(text.length > DISCORD ? 'Copied. It is longer than one Discord message (2,000 characters), so paste it in two parts.'
+      : text !== whole ? 'Copied without the counts, so that it fits in one Discord message.' : 'Copied. Paste it in Discord or any chat.'),
+    () => setSay('This browser did not allow copying.')
+  ); };
   const [old, setOld] = useState<{ i: number; card: Card; spots: Card[]; way: Card | null } | null>(null);
   useEffect(() => setOld(null), [team, map]);
   const choose = (i: number, id: string) => {
@@ -396,7 +404,7 @@ export function PlanView({
   })());
   const label = (h: Habit) => `${titleWords(draft(data, 'stop', h).title)} (${h.side === 'attack' ? 'attack' : 'defence'})`;
   const often = (c: Card) => { const h = habitOf(c); return !!h && inMost(h); };
-  const hide = plan.cards[HIDE], drill = plan.cards[EXTRA], schedule = practicePlan(hours, order, map, filled, often);
+  const hide = plan.cards[HIDE], drill = plan.cards[EXTRA], schedule = practicePlan(hours, order, map, filled, often, (['attack', 'defend'] as const).some((s) => (live.moves[`${team}|${map}|${s}`]?.length ?? 0) > 0));
 
   return (
     <>
@@ -485,6 +493,7 @@ export function PlanView({
           maps={order}
           map={map}
           calls={filled}
+          canTrain={(m) => (['attack', 'defend'] as const).some((s) => (live.moves[`${team}|${m}|${s}`]?.length ?? 0) > 0)}
           onTrain={(m) => {
             onMatch({ team, map: m });
             onTrain();
@@ -517,7 +526,12 @@ export function PlanView({
         <div className="actions">
           <button type="button" className="main" disabled={busy} onClick={store}>{saved && !saved.key
           && !saved.id.startsWith('local-') ? 'Save my copy' : 'Save plan'}</button>
-          <button type="button" disabled={busy} onClick={startNew}>New plan</button>
+          <button type="button" disabled={busy} onClick={() => {
+            // Words that are not saved are gone after this, so ask once.
+            if (again || !unsaved) return startNew();
+            setAgain(true);
+            setSay(`This removes your changes for ${title}. Press again to do it, or save the plan first.`);
+          }}>{again ? 'Yes, start again' : 'New plan'}</button>
           {saved && !saved.id.startsWith('local-') && <button type="button"
             onClick={() => changed
               ? setSay('Save the plan first. The link still opens the old words.')

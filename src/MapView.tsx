@@ -82,6 +82,7 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
 }) {
   const seen = (s: string) => data.rounds[`${first.team}|${first.map}|${s}`]?.[0] ?? 0;
   const start = habit ?? { ...first, side: seen('attack') > seen('defend') ? 'attack' : 'defend' };
+  const [more, setMore] = useState(false);
   const [team, setTeam] = useState(start.team), [map, setMap] = useState(start.map), [side, setSide] = useState<string>(
     start.side);
   const [player, setPlayer] = useState(habit?.player ?? ''), [agent, setAgent] = useState(habit?.agent
@@ -295,6 +296,7 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
     ? `patches ${span.patches[0]} to ${span.patches.at(-1)}`
     : `patch ${span.patches[0]}`);
 
+  const inUse = [player, type, agent, patch, lineup].filter(Boolean).length;
   return (
     <section id="map" className="mapview" aria-labelledby="mapview-title">
       <h2 id="mapview-title">Where they play</h2>
@@ -309,7 +311,7 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
         ))}
       </div>
 
-      <div className="filters">
+      <div className={more ? 'filters open' : 'filters'}>
         <label>Team<select value={team} onChange={(e) => setTeam(e.target.value)}>
           {Object.entries(data.teams).sort((a, b) => Number(b[0] === CLOUD9_GC) - Number(a[0] === CLOUD9_GC)
             || a[1].localeCompare(b[1]))
@@ -323,19 +325,19 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
             ? 'Attack'
             : 'Defence'} ({data.rounds[`${team}|${map}|${s}`]?.[0] ?? 0} rounds)</option>)}
         </select></label>
-        <label>Player<select value={player} onChange={(e) => setPlayer(e.target.value)}>
+        <label className="extra">Player<select value={player} onChange={(e) => setPlayer(e.target.value)}>
           <option value="">All players</option>
           {players.map((p) => <option key={p} value={p}>{data.players[p]
             ?? p} ({counts.playerRounds[`${base}|${p}`]?.[0] ?? 0} rounds)</option>)}
         </select></label>
-        <label>Agent type<select aria-label="Agent type"
+        <label className="extra">Agent type<select aria-label="Agent type"
           value={type}
           onChange={(e) => setType(e.target.value as AgentType | '')}>
           <option value="">All types</option>
           {types.map((t) => <option key={t} value={t}>{t} ({agents.filter((a) => typeOf(a)
             === t).map(nice).join(', ')})</option>)}
         </select></label>
-        <label>Agent<select aria-label="Agent" value={agent} onChange={(e) => setAgent(e.target.value)}>
+        <label className="extra">Agent<select aria-label="Agent" value={agent} onChange={(e) => setAgent(e.target.value)}>
           {!type && <option value="">All agents</option>}
           {inType.map((a) => <option key={a} value={a}>{nice(a)} ({(player
             ? counts.playerRounds[`${base}|${player}|${a}`]
@@ -358,17 +360,18 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
             {data.bands.map((b, i) => <option key={b} value={i}>{b}</option>)}
           </select></label>
         )}
-        <label>Patches<select aria-label="Patches" value={patch} onChange={(e) => setPatch(e.target.value)}>
+        <label className="extra">Patches<select aria-label="Patches" value={patch} onChange={(e) => setPatch(e.target.value)}>
           <option value="">All patches</option>
           {!current && patch && <option value={patch}>{patch} and later</option>}
           {choices.patches.map((p) => <option key={p} value={p}>{p} and later</option>)}
         </select></label>
-        <label>Line-up<select aria-label="Line-up" value={lineup} onChange={(e) => setLineup(e.target.value)}>
+        <label className="extra">Line-up<select aria-label="Line-up" value={lineup} onChange={(e) => setLineup(e.target.value)}>
           <option value="">All line-ups</option>
           {!current && lineup && <option value={lineup}>{lineup.split('|').map(nice).join(', ')}</option>}
           {choices.lineups.map((l) => <option key={l.key}
             value={l.key}>{l.agents.map(nice).join(', ')} ({l.rounds} rounds, all patches)</option>)}
         </select></label>
+        <button type="button" className="link more" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Fewer filters' : `More filters${inUse ? ` (${inUse} in use)` : ''}`}</button>
       </div>
 
       {data !== published && <p className="small">{filtered

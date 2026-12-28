@@ -477,6 +477,22 @@ h3 {
   font-size: 16px;
 }
 
+.filters .more {
+  display: none;
+}
+
+/* On a phone the map comes first, so the filters that few people change wait behind a button. */
+@media (max-width: 640px) {
+  .filters:not(.open) .extra {
+    display: none;
+  }
+
+  .filters .more {
+    display: block;
+    justify-self: start;
+  }
+}
+
 .actions, .saved {
   display: flex;
   flex-wrap: wrap;
@@ -1766,8 +1782,8 @@ details summary {
   .brief {
     display: block;
     color: #000;
-    font-size: 9.6pt;
-    line-height: 1.28;
+    font-size: 9.2pt;
+    line-height: 1.24;
     overflow-wrap: anywhere;
   }
 
@@ -2542,6 +2558,11 @@ details summary {
 .result {
   margin-top: 16px;
   border: 3px solid var(--yellow);
+}
+
+.ourcalls.top {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
 }
 
 .ourcalls label {

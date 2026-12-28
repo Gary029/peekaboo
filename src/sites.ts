@@ -23,7 +23,8 @@ export const siteIn = (text: string): string | null => {
 };
 
 /** Which site each of us holds on defence: where they used their abilities most in our own rounds, with nobody missing from a site. */
-export function posts(d: MapData, map: string, five: { player: string; agent: string | null }[]): Record<string, string> {
+export function posts(d: MapData, map: string, five: { player: string; agent: string | null }[],
+  /** The site they plant at most: nobody holds it alone. */ most?: string | null): Record<string, string> {
   const sites = d.maps[map].places.filter((x) => x.kind === 'site').map((x) => x.name).sort();
   const share = five.map((p) => {
     const n = Object.fromEntries(sites.map((s) => [s, 0]));
@@ -37,7 +38,7 @@ export function posts(d: MapData, map: string, five: { player: string; agent: st
   const place = (at: number[], sum: number) => {
     if (at.length === five.length) {
       const count = sites.map((_, i) => at.filter((x) => x === i).length);
-      if (sum > top && count.every((n) => n >= 1 && n <= max)) [best, top] = [at, sum];
+      if (sum > top && count.every((n, i) => n >= (sites[i] === most ? Math.min(2, max) : 1) && n <= max)) [best, top] = [at, sum];
       return;
     }
     for (let i = 0; i < sites.length; i++) place([...at, i], sum + share[at.length][i]

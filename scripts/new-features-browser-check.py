@@ -20,7 +20,10 @@ with sync_playwright() as p:
             versus.nth(0).select_option(t); versus.nth(1).select_option(m)
             text = page.evaluate("document.querySelector('main').textContent")
             assert not any(w in text for w in ('NaN', 'undefined', 'Infinity')), (t, m)
+    # The app remembers the last opponent and map, so go back to the first ones.
+    versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven')
     page.reload(wait_until='networkidle')
+    assert versus.nth(0).evaluate('e => e.selectedOptions[0].text') == 'FlyQuest Red' and versus.nth(1).input_value() == 'haven'
 
     if page.locator('.tools:not([open])').count(): page.locator('.tools > summary').click()  # the menu "More tools"
     page.get_by_role('button', name='When the spike goes down').click()
@@ -42,7 +45,7 @@ with sync_playwright() as p:
         assert words in page.locator('.brief').text_content(), button
     assert page.evaluate('window.printed') == 3
     plan.get_by_role('button', name='Copy for Discord').click()
-    page.get_by_text('Copied. Paste it').wait_for()
+    page.get_by_text('Copied').wait_for()
     assert 'Retake against' in page.evaluate('navigator.clipboard.readText()')
     with page.expect_download() as d:
         plan.get_by_role('button', name='Rounds to watch').click()

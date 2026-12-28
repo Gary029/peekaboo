@@ -127,8 +127,8 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
   const lost = { ours: Math.max(0, before.us - now.us), theirs: Math.max(0, before.them - now.them) };
   if (now.us !== before.us || now.them !== before.them || alive) heard.push(`${now.us} of us, ${now.them} of them`);
   t = t.replace(/\b[1-5] ?(?:v|vs|versus|on|against) ?[1-5]\b/, ' ').replace(/\s+/g, ' ');
-  const left = t.match(/\b(?:([01]):([0-5]\d)|(\d{1,3}) (?:seconds?|secs?))( left| to go| remaining)?(?: in(?= *$))?/) ?? t.match(
-    /\b(1) minutes?(?: (\d{1,2}))?()( left)?/);
+  const left = t.match(/\b(?:([01]):([0-5]\d)|(\d{1,3}) ?(?:seconds?|secs?|s)\b)( left| to go| remaining)?(?: in(?= *$))?/) ?? t.match(
+    /\b(1) ?min(?:ute)?s?(?: (\d{1,2}))?()( left)?/);
   if (left) {
     const v = left[1] ? 60 * +left[1] + Number(left[2] ?? 0) : +left[3], s = left[4] ? LENGTH - v : v;
     if (s >= 0 && s <= LENGTH) {
@@ -185,6 +185,13 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
   const only = t.match(/^ (?:(?:no|only|just|actually|it|is|its|maybe) )*([1-5])(?: of them| players?| people)? $/),
     known = letters.filter((l) => now.stand[l] > 0);
   if (only && now.side === 'attack' && known.length === 1) t = ` ${only[1]} at ${known[0].toLowerCase()} `;
+  // "Not B, A" and "no, I mean A" move the group we know about to the other site.
+  const swap = t.match(/^ (?:(?:no|not (?:at |on )?[abc]|sorry|wait|i|mean|meant|it|is|its|actually|at|on) )+([abc]) $/)?.[1].toUpperCase();
+  if (swap && letters.includes(swap) && now.side === 'attack' && known.length === 1 && known[0] !== swap) {
+    const n = now.stand[known[0]];
+    now.stand = {};
+    t = ` ${n} at ${swap.toLowerCase()} `;
+  }
   let guessed = false;
   const names = places.map((p, i) => ({
     i,
@@ -210,7 +217,7 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     const fake = t.match(new RegExp(`\\bfaked? (?:at |on )?(${any})(?! (?:\\w+ )?(?:${THINGS})\\b)\\b.*?\\b(?:went|go|going|now|rotated|moved)(?: to| at)? (${any})\\b`));
     if (fake && fake[1] !== fake[2]) t = t.replace(fake[0], ` nobody at ${fake[1]} ; ${now.stand[of(fake[1])]
     || Math.min(GROUP, now.them)} at ${fake[2]} `);
-    if (!/^ (?:are|is|do|will|should|where|what|which)\b/.test(t) && !/\b(?:we|us|our|i)\b/.test(t) && !planted) {
+    if (!/^ (?:are|is|do|does|did|can|will|should|where|what|which|who|how|why|when)\b/.test(t) && !/\b(?:we|us|our|i)\b/.test(t) && !planted) {
       const [n, all] = ['(?:all [1-5]|all|every(?:one|body)|a couple|[1-5])', letters.map(site).join('|')],
         go = '(?:rush|hitt?|push|execut|exec|tak|rotat|swing|splitt?|explod|committ?|head|mov|go|runn?|flood|com)(?:e|es|s|ing|ed)?|went|fast',
         most = () => String(Math.min(GROUP, now.them)), count = (x: string | undefined) => {

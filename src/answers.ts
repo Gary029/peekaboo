@@ -55,9 +55,9 @@ const timing = {
   'after-30': 'First kill at 30 s or later'
 };
 const tryTiming = {
-  'before-15': 'Talk about a first fight before fifteen seconds: do we want it?',
-  '15-30': 'Talk about a first fight between fifteen and thirty seconds: do we want it?',
-  'after-30': 'Talk about a first fight after thirty seconds: do we want it?'
+  'before-15': 'Try to take the first fight before fifteen seconds.',
+  '15-30': 'Try to take the first fight between fifteen and thirty seconds.',
+  'after-30': 'Try to take the first fight after thirty seconds.'
 };
 const label = (maps: Record<string, MapInfo>, map: string, a: Answer) => a.kind === 'timing'
   ? timing[a.timing]
@@ -76,7 +76,7 @@ export function briefAnswer(maps: Record<string, MapInfo>, map: string, a: Answe
 }
 
 export function answerToTry(maps: Record<string, MapInfo>, map: string, a: Answer): string {
-  return a.kind === 'timing' ? tryTiming[a.timing] : `Talk about ${label(maps, map, a)}: do we want it?`;
+  return a.kind === 'timing' ? tryTiming[a.timing] : `Try ${label(maps, map, a)}.`;
 }
 
 /** One plain note for the whole plan: what the later-match check found. */

@@ -10,15 +10,23 @@ import { stays } from './player-side.ts';
 import { siteCell } from './round.ts';
 import { siteIn } from './sites.ts';
 
-export type PlanAsk = 'next' | 'first' | 'latest' | 'tool' | 'after_plant' | 'rush_place';
+export type PlanAsk = 'next' | 'first' | 'latest' | 'tool' | 'after_plant' | 'rush_place' | 'who_helps' | 'who_holds' | 'stacked' | 'who_stays' | 'who_back';
 const DIED = /\b(?:die[sd]?|dead|down|out|killed|falls|gone|picked)\b/, FIRST = /\bfirst\b|\bentr(?:y|ies)\b|\bopens?\b|\bleads? (?:us )?in\b|\breplaces?\b|\btakes? over\b/;
+/** "Three on B": enough of them to call a site full. */
+const STACKED = /\b(?:three|four|five|[3-5])(?: of them| players?| people)?(?: (?:are|is|already|standing|sitting))* (?:on|at|in|near) (?:the )?([abc])\b/;
 /** What the words ask, or null. The words are plain: small letters, no marks, a space at both ends. */
 export function planAsk(t: string): PlanAsk | null {
   const is = (r: RegExp) => r.test(t), their = is(/\b(?:they|them|their|enem\w+)\b/);
+  // "Who smokes A on call 1", "who has C on defence", "what if three are at B", "who stays at B": the plan names somebody.
+  if (is(/\bwho (?:will |should |can |has to |is going to |is |does the )?(?:smok|flash|blind)\w*\b/) && !their && is(/\bcall\b|\b(?:smok|flash|blind)\w* (?:off )?(?:the |on |for |at )*[abc]\b/) && !is(/\bdefen|\bplant|\bretak|\bfor me\b/)) return 'who_helps';
+  if (is(/\bwho (?:is |are |has |have |holds? |got |plays? |gets? )(?:holding |playing |on |at |in |the )*[abc]\b/) && !their && !is(/\bfirst\b|\battack/) && is(/\bdefen|\bdef\b|\bcall\b/)) return 'who_holds';
+  if (is(/\bwho (?:will |should |has to )?(?:stays?|remains?|is left)\b/) && !their && !is(/\balive\b|\bplant|\bmost\b|\boften\b/)) return 'who_stays';
+  if (is(/\bwho (?:will |should )?(?:looks?|watch(?:es)?|is watching|is looking|guards?|covers?) (?:our |the )?back\b/) && !their) return 'who_back';
+  if (STACKED.test(t) && (is(/\bwhat (?:if|happens|do we|now)\b|\bif\b/) || is(/\b(?:should|do|can) we (?:go|hit|play|attack|take)\b/)) && !is(/\bdefen|\bplant|\bretak|\bon (?:pistol|eco)|\bthey (?:rush|come|push|hit|attack)/)) return 'stacked';
   if (is(/\bwho\b/) && is(DIED) && is(FIRST) && !their && !is(/\bretak/)) return 'next';
   if (is(/\bafter (?:the |our |we |a )?plant\w*|\bpost ?plant\b/) && is(/\bwhere\b/) && is(/\b(?:i|we|me)\b/) && !their) return 'after_plant';
   if (is(/\bwho\b/) && !their && !is(/\bfirst (?:call|site|half|round|smokes?|flash\w*)\b|\bretak|\btrad|\bdefen/) && is(/\b(?:goes?|gets?|is|are|comes?|walks?|runs?|does|do|will|should)\b.{0,16}\bfirst\b|\bfirst (?:in|one in|man in|player in)\b|\bentr(?:y|ies)\b|\bopens?\b/)) return 'first';
-  if (!their && !is(/\bafter\b|\bwarm|\bult|\brotat|\bif\b/) && (is(/\b(?:latest|deadline|how late|last (?:moment|second|time) (?:to|we|for))\b/) || is(/\b(?:when|what time|by when|how long)\b.{0,14}\b(?:do|can|should|must|have|may) (?:we )?(?:have to |need to )?(?:go|hit|execute|exec|switch|move|wait)\b/) || is(/\b(?:when|what time|how long) (?:do|can|should|must|may) we (?:have to |need to )?(?:go|hit|execute|exec|switch|wait)\b/))) return 'latest';
+  if (!their && !is(/\bafter\b|\bwarm|\bult|\brotat|\bif\b/) && (is(/\b(?:latest|deadline|how late|last (?:moment|second|time) (?:to|we|for))\b/) || is(/\b(?:when|what time|by when|how long)\b.{0,14}\b(?:do|can|should|must|have|may) (?:we |i )?(?:have to |need to )?(?:go|hit|execute|exec|switch|move|wait)\b/) || is(/\b(?:when|what time|how long) (?:do|can|should|must|may) we (?:have to |need to )?(?:go|hit|execute|exec|switch|wait)\b/))) return 'latest';
   if (is(/\b(?:where|when|what)\b/) && is(/\bi\b/) && !their && is(/\bflash\w*\b|\bblind\b/) && !is(/\bplant|\bretak|\bdefen/)) return 'tool';
   return is(/\bthey (?:are |all |just |will )*(?:rush|push|run|come|hit|flood|walk|swarm)\w*\b/) && is(/\bi\b|\bwe\b|\bnow\b/) ? 'rush_place' : null;
 }
@@ -38,6 +46,35 @@ export function planFirst({ d, o, me, h }: Asked): string | null {
     asked = h.call ? hits.filter((x) => x.n === h.call) : h.site ? hits.filter((x) => x.site === h.site) : [], lead = (i: number) => o.jobs.find((j) => j.first?.includes(i)),
     you = (j: { player: string; name: string }, verb: string) => (j === mine || j.player === me ? `you ${verb}` : `${j.name} ${verb}${/(?:o|ss|sh)$/.test(verb) ? 'es' : 's'}`), up = (s: string) => (s.startsWith('you') ? `Y${s.slice(1)}` : s),
     from = (i: number) => o.ways?.find((w) => w.call === i)?.names.at(-1), notThere = h.site && !asked.length ? `The plan does not go to ${h.site}.` : '';
+  if (ask === 'who_helps') {
+    if (notThere) return `${notThere} We go to ${list(hits.map((x) => x.site!))}.`;
+    const smoke = /\bwho [a-z ]*?smok/.test(h.t), l = (asked.length ? asked : hits).map((x) => {
+      const by = o.jobs.flatMap((j) => { const line = j.text.split('\n')[0], parts = line.split(/(?=Call \d)/), part = parts.find((y) => new RegExp(`\\bcall ${x.n}\\b`, 'i').test(y)) ?? '',
+        cover = (o.covers?.[x.i] ?? []).find((c) => c.player === j.player && c.smoke === smoke), re = smoke ? /smoke .*?with ([A-Z][a-z ]+)\./ : /use ([A-Z][a-z ]+) at/, tool = part.match(re)?.[1] ?? (/the same at/.test(part) ? line.match(re)?.[1] : undefined);
+        const flash = tool && (smoke || abilityKind(tool.toLowerCase().replaceAll(' ', '-')) === 'flash') ? tool : null;
+        return cover ? [`${j === mine ? 'you' : j.name} with ${cover.ability} at ${cover.place}`] : flash ? [`${j === mine ? 'you' : j.name} with ${flash} at ${x.site}`] : []; });
+      return by.length ? `Call ${x.n}: ${list(by)}.` : `Call ${x.n}: the plan names nobody for a ${smoke ? 'smoke' : 'flash'}. Agree it before the round.`; });
+    return l.length ? l.join(' ') : null;
+  }
+  if (ask === 'who_holds') {
+    if (!h.site || (h.call && hits.some((x) => x.n === h.call))) return null;
+    const l = o.jobs.filter((j) => j.post === h.site).map((j) => (j === mine ? 'you' : j.name));
+    return `On defence, ${list(l) || 'nobody'} ${l.length === 1 && l[0] !== 'you' ? 'holds' : 'hold'} ${h.site}.${mine?.post && mine.post !== h.site ? ` You hold ${mine.post}.` : ''}`;
+  }
+  if (ask === 'who_back') {
+    const l = (asked.length ? asked : hits).flatMap((x) => o.jobs.flatMap((j) => { const part = j.text.split('\n')[0].split(/(?=Call \d)/).find((y) => new RegExp(`\\bcall ${x.n}\\b`, 'i').test(y)) ?? '';
+      return /look back|watch our back/.test(part) ? [`Call ${x.n}: ${j === mine ? 'you go' : `${j.name} goes`} in last and ${j === mine ? 'look' : 'looks'} back.`] : []; }));
+    return l.length ? l.join(' ') : `The plan names nobody to look back${h.call ? ` on call ${h.call}` : ''}. Our idea: the last one in does it. Say who before the round.`;
+  }
+  if (ask === 'who_stays') {
+    const l = hits.flatMap((x) => o.jobs.flatMap((j) => { const at = stays(o, j.player, x.i), foe = x.we.match(/first\. (\S+) there\?/)?.[1]; return at && (!h.call || h.call === x.n) ? [`Call ${x.n}: ${j === mine ? 'you stay' : `${j.name} stays`} at ${at}${foe ? `, if ${foe} is there` : ''}, while the others go to ${x.site}.`] : []; }));
+    return l.length ? l.join(' ') : `Nobody stays behind${h.call ? ` on call ${h.call}` : ''}: all five go in together.`;
+  }
+  if (ask === 'stacked') {
+    const site = `${h.t.match(STACKED)![1].toUpperCase()} Site`, to = hits.find((x) => x.site !== site), at = hits.find((x) => x.site === site);
+    if (!to) return `Three or more at ${site} means it is full.${at ? ` The plan has only call ${at.n} for our attack, and it goes there. Our idea: do not go in. Wait together and look at ${list(d.maps[o.map].places.filter((p) => p.kind === 'site' && p.name !== site).map((p) => p.name).sort())} first.` : ''}`;
+    return `Three or more at ${site} means it is full. ${at || h.site ? `Go to ${to.site} instead, that is call ${to.n}.` : `Good for us: go to ${to.site}, that is call ${to.n}.`} Say it early, and go together.`;
+  }
   if (ask === 'next') {
     const dead = h.mate ?? (/\b(?:i|me)\b/.test(h.t) ? mine : undefined);
     if (!dead) return null;
@@ -60,10 +97,12 @@ export function planFirst({ d, o, me, h }: Asked): string | null {
     // "When do we switch to call 2" wants the reason to switch too: Boo has that answer.
     if (/\bswitch|\bmove\b/.test(h.t) && !/\blatest\b/.test(h.t)) return null;
     const l = (asked.length ? asked : hits).flatMap((x) => { const m = x.we.match(/(Go|Switch) with (\d+) seconds left/); return m ? [`Call ${x.n}: ${m[1] === 'Go' ? 'go' : 'switch'} to ${x.site} with ${m[2]} seconds left on the clock at the latest.`] : []; });
+    const why = asked.length === 1 ? asked[0].we.match(/Go to [A-C] Site when ([A-C] Site) is full, or after they stop us there twice\./)?.[1] : undefined, l0 = asked[0] && lead(asked[0].i);
+    if (asked.length === 1) return `${why ? `Call ${asked[0].n} is the switch: go when ${why} is full, or after they stop us there twice. ` : ''}${l.length ? why ? l.join(' ').replace(/^Call \d: switch to [A-C] Site w/, 'W').replace(' at the latest', ' at the latest, go anyway') : l.join(' ') : `The plan gives no time for call ${asked[0].n}, so agree one before the round.`}${l0 ? ` ${up(you(l0, 'go'))} in first.` : ''}`;
     return l.length ? l.join(' ') : null;
   }
   if (ask === 'tool') {
-    if (!mine) return null;
+    if (!mine) return 'Which player are you? Choose your name on My page, then ask again.';
     const flash = ownAbilities(d, mine).filter((a) => abilityKind(a) === 'flash' && !SMOKES.has(a)), names = flash.map((a) => nice(a)), others = o.jobs.filter((j) => j !== mine && ownAbilities(d, j).some((a) => abilityKind(a) === 'flash')).map((j) => j.name);
     if (!flash.length) return `You have no flash on ${nice(mine.agent ?? 'this agent')}.${others.length ? ` ${list(others)} can blind them.` : ''}`;
     if (notThere) return `${notThere} We go to ${list(hits.map((x) => x.site!))}.`;

@@ -2,7 +2,7 @@
 import type { Card } from './cards.ts';
 import { HOURS, practicePlan, scrims, type MapOrder } from './practice-plan.ts';
 
-export function PracticePlanView({ hours, onHours, maps, map, calls, most: often, onTrain, onPlan }: {
+export function PracticePlanView({ hours, onHours, maps, map, calls, most: often, canTrain, onTrain, onPlan }: {
   hours: number;
   onHours: (h: number) => void;
   maps: MapOrder[];
@@ -10,10 +10,12 @@ export function PracticePlanView({ hours, onHours, maps, map, calls, most: often
   calls: Card[];
   /** They do this in most rounds, so the copying side shows it more often. */
   most?: (c: Card) => boolean;
+  /** Boo has a script only for maps where we have rounds of theirs. */
+  canTrain: (map: string) => boolean;
   onTrain: (map: string) => void;
   onPlan: (map: string) => void
 }) {
-  const plan = practicePlan(hours, maps, map, calls, often), games = scrims(plan), most = maps.find((m) => !m.out) ?? maps[0],
+  const plan = practicePlan(hours, maps, map, calls, often, canTrain(map)), games = scrims(plan), most = maps.find((m) => !m.out) ?? maps[0],
     first = maps.find((m) => m.map === map) ?? most;
   return <div className="practice">
     <label className="hours">Practice hours before the match<select value={hours}
@@ -34,7 +36,7 @@ export function PracticePlanView({ hours, onHours, maps, map, calls, most: often
         in the map pool in December 2026. Check that it can still come up.</p>}
       <ol className="hoursplan">{plan.map((h) => <li key={h.hour}><h4>Hour {h.hour}</h4>
         <ul>{h.blocks.map((b, i) => <li key={i} className={b.kind}><span className="min">{b.minutes} min</span>
-          <div><b>{b.what}</b><p>{b.how}</p><p className="done">Done when: {b.done}</p>{b.kind === 'run' && h.hour === 1 && h.blocks[i + 1]?.kind !== 'run'
+          <div><b>{b.what}</b><p>{b.how}</p><p className="done">Done when: {b.done}</p>{b.kind === 'run' && h.hour === 1 && h.blocks[i + 1]?.kind !== 'run' && canTrain(first.map)
             && <button type="button" className="link" onClick={() => onTrain(first.map)}>Open Boo's training mode
               for {first.name}</button>}</div>
         </li>)}</ul>

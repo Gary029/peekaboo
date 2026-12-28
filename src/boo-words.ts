@@ -19,7 +19,8 @@ const near = (a: string, b: string): boolean => {
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;
-  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+  // Two letters the wrong way round, as in "sarei", count as one mistake too.
+  return (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2)) || a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
 };
 /** Real words that are one letter away from a name. */
 const COMMON_WORD = new Set(['their', 'there', 'these', 'then', 'them', 'they', 'meta', 'serie', 'june', 'tune']);
@@ -80,10 +81,12 @@ export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
     whose = (a: string) => (ourTools.has(a) === theirTools.has(a) ? 'xability' : ourTools.has(a) ? 'xours' : 'xtheirs');
   for (const a of full) take(nice(a), whose(a));
   if (!full.length) for (const [r, a] of SHORT) { const w = t.match(r)?.[0].split(' ')[0], i = w ? mark.indexOf(w) : -1; if (i >= 0) mark[i] = whose(a); }
+  // "Not call 1, call 2": the one they do not mean is left out.
+  const meant = t.replace(/\b(?:not|no) (?:the )?(?:call (?:one|two|three|[1-3])|(?:first|second|third) (?:call|one))\b(?=.*\b(?:call|first|second|third)\b)/, '');
   const letter = letterOfText(t) ?? t.match(/\b(d|e) (?:site|main|long)\b/)?.[1].toUpperCase() ?? null, sites = d.maps[o.map].places.filter((p) => p.kind === 'site').map((p) => p.name),
     places = placeNames(d, o.map), heardAt = places.filter((p) => t.includes(` ${p.n} `)), spots = heardAt.filter((p, k) => !heardAt.slice(0, k).some((x) => x.n.includes(p.n))).map((p) => p.i).filter((x, k, l) => l.indexOf(x) === k),
-    place = spots[0] ?? null, call = t.match(/\bcall (?:number )?(one|two|three|to|too|[1-3])\b|\b(first|second|third|1st|2nd|3rd) (?:att?ac?k )?(?:call|one|option|strat|play)\b/)
-      ?? t.match(/\b(?:option|number|plan) (one|two|three|[1-3])\b/);
+    place = spots[0] ?? null, call = meant.match(/\bcall (?:number )?(one|two|three|to|too|[1-3])\b|\b(first|second|third|1st|2nd|3rd) (?:att?ac?k )?(?:call|one|option|strat|play)\b/)
+      ?? meant.match(/\b(?:option|number|plan) (one|two|three|[1-3])\b/);
   const num: Record<string, number> = { one: 1, two: 2, to: 2, too: 2, three: 3, first: 1, second: 2, third: 3, '1st': 1, '2nd': 2, '3rd': 3, four: 4, five: 5 },
     c = t.match(/\b([1-5]|one|two|three|four|five) ?(?:of us )?(?:v|vs|versus|on|against) ?([1-5]|one|two|three|four|five)\b/), n = (x: string) => num[x] ?? Number(x);
   // "They have 5 alive and we have 3", "theyre 5 left im 1": numbers without "against".

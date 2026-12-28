@@ -133,7 +133,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     if (!plan) {
       setHeard({ said: s, got: h.heard, guess: h.guess });
       keep(h.now);
-    } else if (h.heard.some((x) => /^\d of us, \d of them$/.test(x))) keep(h.now); // "marceline died, who goes first now?" asks the plan and tells the round
+    } else if (h.heard.some((x) => /^\d of us, \d of them$/.test(x) || (/^\d of them near/.test(x) && !/\bif\b/i.test(s)))) keep(h.now); // "marceline died, who goes first now?" asks the plan and tells the round
     // A question about the opponent, not about the round: the match plan and the counts answer it.
     if (orders && !stream && (plan || aboutPast(s, h.heard))) {
       const a = plan ? planAnswer(data, live, orders, s, me, spike) : hearPlayer(data, live, orders, s, me, spike);
@@ -508,7 +508,7 @@ function Training({ me, orders, spike, data, live, usual, match: { team, map }, 
       {!done && <button type="button" aria-expanded={shown} onClick={() => setShown(!shown)}>{shown
         ? 'Hide the script'
         : 'Show the script'}</button>}
-      {tries.length > 0 && !done && t === null && <button type="button" onClick={() => write(tries.slice(0, -1))}>Undo
+      {tries.length > 0 && t === null && <button type="button" onClick={() => write(tries.slice(0, -1))}>Undo
         the last one</button>}
     </div>
     <Mic on={on} hint="Start, stop, it worked, it did not work" onSaid={said} />

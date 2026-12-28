@@ -205,7 +205,7 @@ export function SpikeView({ data, spike, match, active, view, onView, onCard }: 
         <Times side={attack!} name={planter} />
         <p className="small">Use it to choose where to practise, not to guess the next site. Past sites and times say
           little about the next match, and past retake results did not come back at all. Plants recorded after a round
-          was over are left out.</p>
+          was over are left out, so a count here can be one or two lower than in the match plan.</p>
       </div>
     </div> : <p className="none">Not enough data: {planter} planted in {rounds(all)} on {g.name}, fewer
       than {ENOUGH}.</p>}

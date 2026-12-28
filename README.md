@@ -22,7 +22,7 @@ In VALORANT, two teams of five play short rounds. One team attacks and tries to 
 
 **Would we have seen it coming?** Cloud9 GC lost to FlyQuest Red on Haven, 9:13, on 20 July 2026. The matches before it already showed 5 habits, and 4 came back. Not always: on Pearl, another opponent's habit fell from 17 of 30 rounds to fewer than 5 of 8. Knowing a habit does not win a match, but it gives the team something to prepare.
 
-**Can a coach check it?** Yes. Every habit has a list of the matches behind it, with the date, the opponent and the count. On a computer with the licensed match data, it also lists every round with the round clock, including the rounds where the habit did not come.
+**Can a coach check it?** Yes. Every ability habit has a list of the matches behind it, with the date, the opponent and the count. On a computer with the licensed match data, it also lists every round with the round clock, including the rounds where the habit did not come.
 
 The three scouts turn a habit into work:
 
@@ -62,8 +62,8 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 
 | Criterion | Where to look |
 | --- | --- |
-| Technological Implementation | A pipeline that reads 857 matches, two small models trained by our own code, tests on later matches, and about 300 automatic tests. How we used JetBrains tools is below, with [eight mistakes we caught](AI_SHOWCASE.md) |
-| Design | One choice of opponent and map drives every screen. All 3D art is ours, made in code |
+| Technological Implementation | A pipeline that reads 857 matches, two small models trained by our own code, tests on later matches, and more than 350 automatic tests. How we used JetBrains tools is below, with [eight mistakes we caught](AI_SHOWCASE.md) |
+| Design | One choice of opponent and map drives the plan, the player pages, the practice and Boo. The map follows it too, and has its own filters for a closer look. All 3D art is ours, made in code |
 | Potential Impact | Habits are tested on later matches, below. Among Game Changers teams they came back in 58% of rounds, against 31% for other teams |
 | Quality of the Idea | One habit goes from a number, to a call, to a drill where teammates copy it and sometimes leave it out |
 | Presentation | The [one-page PDF](docs/one-page/Peekaboo-one-page.pdf). The video is on its way |
@@ -72,7 +72,7 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 
 | Tool | What it did | Proof |
 | --- | --- | --- |
-| **Junie** | Nine coding tasks, such as the code for the maps Split and Pearl, and separate recounts of how teams guard each site. Also eight reviews, mostly of code by Claude Code. The last two found a fault in our own test and a sentence that claimed too much | [Task files](docs/tasks), [reviews](docs/reviews) |
+| **Junie** | Nine tasks: seven coding tasks, such as the code for the maps Split and Pearl, and two recounts of how teams guard each site. Also six reviews, mostly of code by Claude Code. The last two found a fault in our own test and a sentence that claimed too much | [Task files](docs/tasks), [reviews](docs/reviews) |
 | **JetBrains Air** | A Claude agent in Air built the first map view and the look-back test | [Task 1](docs/tasks/01-map-view.md), [task 9](docs/tasks/09-look-back.md) |
 | **WebStorm** | Run buttons, the list of agent sessions, and the formatter that laid out all the code | [.run](.run), [.idea](.idea) |
 

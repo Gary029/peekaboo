@@ -14,6 +14,7 @@ with sync_playwright() as p:
         page.get_by_role('button', name='Open the map').click()
         panel = page.locator('#map')
         initial = panel.locator('.summary').inner_text()
+        if width < 640: panel.get_by_role('button', name='More filters').click()  # on a phone the map comes first
         patch = panel.get_by_label('Patches')
         lineup = panel.get_by_label('Line-up')
         page.wait_for_function("document.querySelector('#map select[aria-label=\"Patches\"] option:nth-child(2)') || [...document.querySelectorAll('#map label')].find(x => x.textContent.startsWith('Patches'))?.querySelector('option:nth-child(2)')")

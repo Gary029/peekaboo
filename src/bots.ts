@@ -25,6 +25,7 @@ export type BotTeam = {
   side: 'attack' | 'defend';
   abilities: string[];
   matches: BotMatch[];
+  /** Only for a team without rounds: who walks. */ line?: string[];
   name?: string
 };
 /** One player's round as squares at 0, 5, 10 ... s. Null when there is no position, or after they were out. */
@@ -163,6 +164,8 @@ function fill(own: Uses, l: Log, usual: Uses, rounds: number): Uses {
 export const OWN = 80;
 
 /** Adds the chosen matches together. Each player gets the agent they played most in them. */
+/** The name of a team that we have no rounds of here: five of the agents that are played most, as any player plays them. */
+export const TYPICAL = 'typical';
 export function makeBots(
   data: BotTeam,
   matches: BotMatch[],
@@ -175,8 +178,9 @@ export function makeBots(
     const logs = matches.flatMap((m) => m.players[player] ?? []), agents = new Map<string, number>();
     for (const l of logs) bump(agents, l.agent, l.rounds);
     let [agent, rounds] = [...agents].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
-    if (!rounds) return [];
-    const pick = want[player], strange = !!pick && !agents.has(pick) && !!league[pick] && !!typical?.uses[pick];
+    const pick = want[player];
+    if (!rounds && !(data.team === TYPICAL && pick)) return [];
+    const strange = !!pick && !agents.has(pick) && !!league[pick] && !!typical?.uses[pick];
     if (pick && (strange || agents.has(pick))) {
       agent = pick;
       rounds = agents.get(pick) ?? league[pick].rounds;

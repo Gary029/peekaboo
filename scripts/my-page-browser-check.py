@@ -51,7 +51,7 @@ with sync_playwright() as p:
     me.get_by_role('button', name='See it on the map').first.click()
     assert page.locator('.stage > div:not([hidden]) svg').count() > 0 and not me.is_visible()
     page.get_by_role('button', name='My page', exact=True).click()
-    me.get_by_text('One thing to practise').click(); me.get_by_role('button', name='Practise with Boo').click()
+    me.get_by_text('One thing to practise').click(); me.get_by_role('button', name='Practise your job with Boo').click()
     live = page.locator('#live')
     assert live.get_by_label('Who are you?').locator('option:checked').text_content().startswith('sarie')
     assert 'Watch the Garage door first.' in live.locator('.bubble:visible').text_content()

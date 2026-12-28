@@ -137,10 +137,17 @@ function Game({
     } catch { return false; }
   };
   const data = counted && mine.rounds ? mine.all : published, own = counted ? mine.own : [];
-  const [chosen, setMatch] = useState<MatchUp>(() => {
+  const [chosen, setChosen] = useState<MatchUp>(() => {
     const { team, map } = firstMatchUp(published);
+    try {
+      const [t, m] = (localStorage.getItem('peekaboo.match') ?? '').split('|');
+      if (t && m) return { team: t, map: m };
+    } catch { /* only this visit */ }
     return { team, map };
-  });
+  }), setMatch = (m: MatchUp) => {
+    setChosen(m);
+    try { localStorage.setItem('peekaboo.match', `${m.team}|${m.map}`); } catch { /* only this visit */ }
+  };
   const match = useMemo(() => {
     if (data.teams[chosen.team] && data.maps[chosen.map]) return chosen;
     const { team, map } = firstMatchUp(data);
@@ -193,6 +200,12 @@ function Game({
     go(to);
     requestAnimationFrame(() => {
       if ((stage.current?.getBoundingClientRect().top ?? 0) < 0) stage.current?.scrollIntoView();
+      // The button that was pressed is gone, so the keyboard and a screen reader go on at the new title.
+      const title = [...stage.current?.querySelectorAll('h2') ?? []].find((x) => x.offsetParent);
+      if (title) {
+        title.tabIndex = -1;
+        title.focus({ preventScroll: true });
+      }
     });
   };
   const show = (habit: Spot) => {
@@ -404,7 +417,8 @@ function Game({
         view={view}
         onView={look}
         onCard={put} /></div>}
-      <div hidden={screen !== 'bots'}><BotsView orders={orders}
+      <div hidden={screen !== 'bots'}><BotsView me={data.players[me]}
+        orders={orders}
         people={usual[`${match.team}|${match.map}`]?.people}
         published={published}
         own={own}
@@ -423,7 +437,9 @@ function Game({
         check={modelCheck}
         mine={mine}
         saved={!!text}
-        onOwn={keep} /></div>
+        text={text}
+        onOwn={keep}
+        onShow={(team, map) => { setMatch({ team, map }); jump('pe'); }} /></div>
       <div hidden={screen !== 'map'}><MapView published={published}
         data={data}
         match={match}

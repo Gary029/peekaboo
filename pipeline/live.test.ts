@@ -231,7 +231,7 @@ test('a plan has at most three calls, says who leads, and gives every player a s
     for (const c of calls) {
       assert.ok(c.title.length <= 80 && c.detail.length <= 400);
       const [we, no] = splitDo(c.detail);
-      assert.ok(we && no);
+      assert.ok(we && (no || c.habit.startsWith('plan|')), c.detail);
       assert.ok(five.some((p) => c.detail.startsWith(p.name)), c.detail);
       assert.doesNotMatch(`${c.title} ${c.detail}`, /undefined|\d+ of \d+/, 'no match data is saved in a plan');
     }

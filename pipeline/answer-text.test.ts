@@ -55,10 +55,10 @@ test('describes counts and writes a try without persisting result counts', () =>
   const a = answer(20);
   assert.equal(answerText(maps, 'haven', a), 'Recon bolt from C Lobby: won 5 of 20. Without it: 5 of 30.');
   assert.equal(briefAnswer(maps, 'haven', a), 'Recon bolt from C Lobby: won 5/20, 5/30 without.');
-  assert.equal(answerToTry(maps, 'haven', a), 'Talk about Recon bolt from C Lobby: do we want it?');
+  assert.equal(answerToTry(maps, 'haven', a), 'Try Recon bolt from C Lobby.');
   assert.equal(
     answerToTry(maps, 'haven', { kind: 'timing', timing: '15-30', with: use(20), without: use(20) }),
-    'Talk about a first fight between fifteen and thirty seconds: do we want it?'
+    'Try to take the first fight between fifteen and thirty seconds.'
   );
 });
 

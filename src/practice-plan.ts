@@ -34,13 +34,13 @@ export type Block = {
 /** How often the copying side does it: 7 of 10, or 9 of 10 when they do it in most rounds. The other tries come without it. */
 const SHOW = 7, SURE_SHOW = 9;
 /** Ten tries of our own calls: what the copying side shows, how often, and what counts as done. */
-export function callDrills(calls: Card[], most: (c: Card) => boolean = () => false): Block[] {
+export function callDrills(calls: Card[], most: (c: Card) => boolean = () => false, /** False when we have no rounds of theirs here: then Boo has nothing to read out. */ script = true): Block[] {
   const l = calls.filter((c) => c.title.trim());
   return l.map((c, i) => {
     const what = c.title.replace(/ \((?:they|we) \w+\)$/, '').replace(/ on (?:attack|defence)$/, ''), n = c.detail.includes(EXPECT) || most(c) ? SURE_SHOW : SHOW, plain = c.habit.startsWith(PLAIN), no = splitDo(c.detail)[1];
     return { kind: 'run', minutes: 0, what: `Call ${i + 1}: ${what}, ${TRIES} tries`,
-      how: plain ? `Two or three teammates ${weAttack(c.title) ? 'defend' : 'attack'} and choose a site in secret. Boo reads the script to them only.`
-        : `Two or three teammates copy it in ${n} tries and leave it out in ${TRIES - n}. Only Boo and they know which. Stop a try once the choice is made, and start again: under a minute each.`,
+      how: plain ? `Two or three teammates ${weAttack(c.title) ? 'defend' : 'attack'} and choose a site in secret.${script ? ' Boo reads the script to them only.' : ' We have none of their rounds here, so Boo has no script: the coach tells them what to do.'}`
+        : `Two or three teammates copy it in ${n} tries and leave it out in ${TRIES - n}. ${script ? 'Only Boo and they' : 'Only they'} know which. Stop a try once the choice is made, and start again: under a minute each.`,
       done: `We said early what we saw, and did the right half of the call in ${ENOUGH_GOOD} of ${TRIES}.${no && !plain ? ` Without it, that is: ${no}` : ''}` };
   });
 }
@@ -49,7 +49,7 @@ const prep = (map: string, calls: number, drills: Block[] = []): Block[] => [
     kind: 'watch',
     minutes: 10,
     what: `Watch ${map}`,
-    how: 'The coach shows our last game and two or three rounds for each call. No more.',
+    how: 'The coach shows two or three rounds for each call, and our last game against them if there is one. No more.',
     done: 'Every player can say the calls in their own words.'
   },
   {
@@ -101,11 +101,11 @@ const scrim = (map: string, again: boolean): Block[] => [
 ];
 
 /** Hours of one hour each: prepare the map that is open, then play it, then the maps they played most. */
-export function practicePlan(hours: number, maps: MapOrder[], map: string, calls: Card[], most?: (c: Card) => boolean): {
+export function practicePlan(hours: number, maps: MapOrder[], map: string, calls: Card[], most?: (c: Card) => boolean, script = true): {
   hour: number;
   blocks: Block[]
 }[] {
-  const drills = callDrills(calls, most), open = maps.find((m) => m.map === map), pool = maps.filter((m) => m !== open && (!m.out || maps.every((x) => x.out))),
+  const drills = callDrills(calls, most, script), open = maps.find((m) => m.map === map), pool = maps.filter((m) => m !== open && (!m.out || maps.every((x) => x.out))),
     names = [...(open ? [open] : []), ...pool].slice(0, 3).map((m) => m.name), here = open?.name;
   // The number of calls is only known for the map that is open.
   const steps: Block[][] = names.flatMap((n) => [prep(n, n === here ? drills.length : 0, n === here ? drills : []), scrim(n, false)]);

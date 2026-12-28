@@ -65,7 +65,7 @@ with sync_playwright() as p:
     assert versus.nth(0).locator('option:checked').text_content() == 'Night Owls'
     if page.locator('.tools:not([open])').count(): page.locator('.tools > summary').click()  # the menu "More tools"
     page.get_by_role('button', name='Add your matches').first.click()
-    page.get_by_role('button', name='Remove my rounds').click()
+    page.get_by_role('button', name='Remove all my rounds').click()
     assert mine.count() == 0 and shown() == before and not broken()
     assert not errors, errors
     print(f'{width}: own rounds OK')

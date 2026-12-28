@@ -14,7 +14,7 @@ import { counterOf } from './counters.ts';
 import { CLOUD9_GC, type MapData } from './data.ts';
 import { FEW, moveText } from './live-logic.ts';
 import { jobFor, SIDES, siteText, SMOKES, splitDo, weAttack, type Job } from './match-plan.ts';
-import { callText, type Ask, type Orders } from './player-side.ts';
+import { callText, stays, type Ask, type Orders } from './player-side.ts';
 import { rankSites, siteWhy } from './site-choice.ts';
 import { practise } from './my-page.ts';
 import { siteIn } from './sites.ts';
@@ -52,15 +52,17 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     callOn = (a: string | null) => (a ? calls.find((x) => x.c.title.includes(nice(a))) : undefined), alive = live.alive, missing = h.letter && !h.site ? `There is no ${h.letter} on ${d.maps[o.map].name}.` : null;
   /** A call without its leader and its smaller notes. */
   const inShort = (c: Card) => sentences(splitDo(c.detail)[0]).filter((x) => !/ leads\.$|sometimes starts there|seconds left|^Also expect|^If \S+ is on|^Watch for/.test(x)).slice(0, 4).join(' ');
+  /** A job says "you" to its own player. Told to somebody else, it is about them. */
+  const ofMate = (s: string) => s.replace(/([^ .]+) trades you\./g, (_, w) => (w === mine?.name ? 'You trade them.' : `${w} trades them.`)).replace(/\bYou are alone, so stay alive and call for help\./g, 'They are alone there.').replace(/\byou lead\b/g, 'they lead').replace(/before you go\b/g, 'before they go');
   /** My part in one attack call. */
   const partOf = (j: Job | undefined, n: number) => line(0, j).split(/(?=Call \d)/).find((y) => new RegExp(`\\bcall ${n}\\b`, 'i').test(y)) ?? '';
   /** The same, in full: "the same at A Site" says nothing without the call before it. */
   const wholePart = (j: Job | undefined, n: number): string => {
-    const p = partOf(j, n), site = p.match(/the same at ([^.]+)\./)?.[1], base = site ? hits.find((x) => x.n !== n && !/the same at/.test(partOf(j, x.n)) && partOf(j, x.n)) : undefined;
+    const p = partOf(j, n), site = p.match(/the same at (.+?)(?: from [^.]+)?\./)?.[1], way = p.match(/the same at .+?( from [^.]+)\./)?.[1], base = site ? hits.find((x) => x.n !== n && !/the same at/.test(partOf(j, x.n)) && partOf(j, x.n)) : undefined;
     // The same at a site, or the same smoke or flash at the next dangerous place.
     const old = /^[A-C] Site$/.test(site ?? '') ? base?.site : base && o.covers?.[base.i]?.find((x) => x.player === j?.player)?.place;
     if (!site || !base || !old) return p;
-    const lead = o.jobs.find((x) => x.first?.includes(base.i))?.name, now = o.jobs.find((x) => x.first?.includes(n - 1))?.name, t = partOf(j, base.n).replace(HEAD, '').replaceAll(old, site);
+    const lead = o.jobs.find((x) => x.first?.includes(base.i))?.name, now = o.jobs.find((x) => x.first?.includes(n - 1))?.name, t = partOf(j, base.n).replace(HEAD, '').replace(/ from [A-Z][^.]*(?=\.)/, way ?? '').replaceAll(old, site);
     return `Call ${n}: ${lead && now ? t.replaceAll(lead, now) : t}`;
   };
   /** Where the plan tells me to use this smoke or flash. A job that the coach rewrote counts, not our first idea. */
@@ -178,6 +180,11 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     case 'who_trades_me': case 'who_do_i_trade': {
       const on = calls.find((x) => x.n === h.call && x.attack), whom = h.mate ?? (topic === 'who_trades_me' ? mine : undefined);
       // For one call: the plan names somebody else on the next one.
+      // "Who does leelee trade?" is the other way round: not who trades them.
+      const name = h.mate?.name.toLowerCase();
+      if (h.mate && name && is(new RegExp(`\\bwho(?:m)? (?:does|do|is|should|will|must|can) \\w+ (?:supposed to |going to |meant to |have to )?trad`)) && !is(/\bdo i\b|\bam i\b/)) { const m = h.mate, whomIn = (s: string) => s.match(/\bTrade ([^ .]+)\./)?.[1], you = (w: string) => (w === mine?.name ? 'you' : w);
+        if (on) { const w = whomIn(partOf(m, on.n)); return say(w ? `On call ${on.n}, ${m.name} trades ${you(w)}.` : `On call ${on.n}, the plan gives ${m.name} nobody to trade.`); }
+        return say(([0, 1] as const).filter((k) => only === null || k === only).map((k) => { const w = whomIn(line(k, m)) ?? o.jobs.find((j) => line(k, j).includes(`${m.name} trades you.`))?.name; return `${SIDES[k]}, ${w ? `${m.name} trades ${you(w)}` : `the plan gives ${m.name} nobody to trade`}.`; }).join(' ')); }
       if (on && whom) { const w = o.jobs.find((j) => partOf(j, on.n).includes(`Trade ${whom.name}.`))?.name ?? partOf(whom, on.n).match(/([^ .]+) trades you\./)?.[1];
         return say(w ? `On call ${on.n}, ${w === mine?.name ? 'you trade' : `${w} trades`} ${whom === mine ? 'you' : whom.name}.` : `On call ${on.n}, the plan names nobody to trade ${whom === mine ? 'you' : whom.name}. Agree it before the round.`); }
       if (on && mine) { const w = partOf(mine, on.n).match(/\bTrade ([^ .]+)\./)?.[1], lead = o.jobs.find((j) => j.first?.includes(on.i));
@@ -186,10 +193,10 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       if (h.mate && !is(/\bdo i\b|\bam i\b|\bme\b/)) { const m = h.mate, l = ([0, 1] as const).filter((k) => only === null || k === only).map((k) => { const w = line(k, m).match(/([^ .]+) trades you\./)?.[1] ?? o.jobs.find((j) => line(k, j).includes(`Trade ${m.name}.`))?.name; return `${SIDES[k]}, ${w === mine?.name ? 'you trade' : w ? `${w} trades` : 'the plan names nobody to trade'} ${m.name}.`; }); return say(l.join(' ')); }
       if (topic === 'who_trades_me') {
       const l = both.map((k) => { const w = line(k).match(/([^ .]+) trades you\./)?.[1], back = o.jobs.find((j) => j !== mine && line(k, j).includes(`Trade ${mine!.name}.`));
-        const near = k && mine!.post ? mates(mine!.post) : [], front = [...new Set(hits.flatMap((x) => o.jobs.filter((j) => j !== mine && j.first?.includes(x.i)).map((j) => j.name)))];
+        const near = k && mine!.post ? mates(mine!.post) : [], own = k ? [] : hits.filter((x) => mine!.first?.includes(x.i)).map((x) => `call ${x.n}`), front = [...new Set(hits.flatMap((x) => o.jobs.filter((j) => j !== mine && j.first?.includes(x.i)).map((j) => j.name)))];
         return `${SIDES[k]}, ${w || back ? `${w ?? back!.name} trades you` : near.length ? `${list(near)} ${near.length > 1 ? 'are' : 'is'} at ${mine!.post} with you, so you trade each other` : k && mine!.post
           ? `nobody is near: you are alone at ${mine!.post}, so stay alive and call for help` : /watch our back/.test(line(k)) ? 'you watch our back, so nobody is close: stay alive and call for help'
-            : front.length ? `you go in after ${list(front)}. The plan names nobody, so stay close enough that they can trade you` : 'the plan names nobody, so stay close to the others'}.`; });
+            : own.length ? `you go in first on ${list(own)}. The plan names nobody behind you there, so agree who stays close enough to trade you${front.length ? `. On the other call you go in after ${list(front)}` : ''}` : front.length ? `you go in after ${list(front)}. The plan names nobody, so stay close enough that they can trade you` : 'the plan names nobody, so stay close to the others'}.`; });
       return say(`${only !== 0 && h.site && mine!.post && h.site !== mine!.post ? `You hold ${mine!.post}, not ${h.site}. ` : ''}${l.join(' ')}`);
       }
       const l = both.flatMap((k) => { const w = line(k).match(/\bTrade ([^ .]+)\./)?.[1]; return w ? [`${SIDES[k]}, trade ${w}.`] : []; }), lead = hits.flatMap((x) => { const j = o.jobs.find((y) => y.first?.includes(x.i)); return j && j !== mine ? [`${j.name} goes first on call ${x.n}`] : []; });
@@ -268,8 +275,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
     case 'mate_job': {
       if (!h.mate && is(/\b(?:lurk\w*|flank\w*|back)\b/)) return answerTopic('fake_lurk', q);
       const j = h.mate ?? (mine && is(/\bdoes (?:i|me|my) (?:do|play|have)\b/) ? mine : undefined) ?? o.jobs.find((x) => x !== mine && x.agent && (x.agent === h.agent || (h.type && isType(x.agent, h.type)) || ownAbilities(d, x).some((a) => h.things.includes(a))));
-      if (j && h.call && partOf(j, h.call)) return say(`${j.name}${j.agent ? ` (${nice(j.agent)})` : ''}, call ${h.call}: ${low(wholePart(j, h.call).replace(HEAD, ''))}`);
-      return say(j ? `${j.name}${j.agent ? ` (${nice(j.agent)})` : ''}: ${only === null ? j.text.replace('\n', ' ') : line(only, j)}` : `Which teammate? ${list(o.jobs.filter((x) => x !== mine).map((x) => x.name))}.`);
+      if (j && h.call && partOf(j, h.call)) return say(`${j.name}${j.agent ? ` (${nice(j.agent)})` : ''}, call ${h.call}: ${low(ofMate(wholePart(j, h.call).replace(HEAD, '')))}`);
+      return say(j ? `${j.name}${j.agent ? ` (${nice(j.agent)})` : ''}: ${ofMate(only === null ? j.text.replace('\n', ' ') : line(only, j))}` : `Which teammate? ${list(o.jobs.filter((x) => x !== mine).map((x) => x.name))}.`);
     }
     case 'who_holds_site': if (missing) return say(missing);
       if (h.site) return say(`On defence, ${list(at(h.site).map((j) => (j === mine ? 'you' : j.name))) || 'nobody'} ${at(h.site).length === 1 && at(h.site)[0] !== mine ? 'holds' : 'hold'} ${h.site}.${mine?.post && mine.post !== h.site ? ` You hold ${mine.post}.` : ''}`);
@@ -285,8 +292,8 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       const x = calls.find((y) => y.n === h.call) ?? calls.find((y) => (only === 1 ? !y.attack : only === 0 ? y.attack : false));
       if (h.call && !x) return say(`There is no call ${h.call} in the match plan. It has ${calls.length}.`);
       // "What is my job on call 1": my part, not the whole call.
-      const mineIn = x && mine && is(/\b(?:my (?:job|part|role|task)|do i|am i|i do|should i)\b/) ? (x.attack ? wholePart(mine, x.n) : line(1).split(/(?=Call \d)/).find((y) => new RegExp(`\\bcall ${x.n}\\b`, 'i').test(y))) : undefined;
-      if (x && mineIn) { const w = wayFor(x.i); return say(`Call ${x.n}, you${x.leader === mine ? ' lead' : ''}: ${low(mineIn.replace(HEAD, ''))} ${w && !mineIn.includes(w.from) ? `Way in: ${w.names.join(', then ')}.` : ''} ${x.attack ? toMe(o.careful?.[x.i] ?? '').replace(/ ?You use [^.]+ goes? in\./, '') : ''}`); }
+      const mineIn = x && mine && is(/\b(?:my (?:job|part|role|task)|do i|am i|i do|should i)\b/) ? (x.attack ? wholePart(mine, x.n) || undefined : line(1).split(/(?=Call \d)/).find((y) => new RegExp(`\\bcall ${x.n}\\b`, 'i').test(y))) : undefined;
+      if (x && mineIn) { const w = stays(o, me, x.i) ? undefined : wayFor(x.i); return say(`Call ${x.n}, you${x.leader === mine ? ' lead' : ''}: ${low(mineIn.replace(HEAD, ''))} ${w && !mineIn.includes(w.from) ? `Way in: ${w.names.join(', then ')}.` : ''} ${x.attack && !stays(o, me, x.i) ? toMe(o.careful?.[x.i] ?? '').replace(/ ?You use [^.]+ goes? in\./, '') : ''}`); }
       if (x) return say(`${callText(o, x.i)}${mine && is(/\b(?:i|my|me|mine)\b/) ? ` You: ${low((line(x.attack ? 0 : 1).split(/(?=Call \d)/).find((y) => new RegExp(`\\bcall ${x.n}\\b`, 'i').test(y)) ?? line(x.attack ? 0 : 1)).replace(HEAD, ''))}` : ''}`); }
     // falls through
     case 'plan_short': { if (is(/\b(?:fourth|fifth|4th|5th)\b/)) return say(`The plan has ${calls.length} calls, not more.`);
@@ -309,7 +316,7 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       const to = h.call && is(/\b(?:to|into) (?:the |our |plan |option )*(?:call|first|second|third|[123](?:st|nd|rd))\b/) ? hits.find((x) => x.n === h.call)
         : only !== 1 && (!h.call || h.call === first?.n) && is(/\bwhen\b/) && !is(/\bfail\w*|\bnot (?:work|come)|\bwrong\b|\bstop(?:s|ped)? us/) ? second : undefined;
       if (to && to === first && second) return say(`We start with call ${to.n}, ${to.site}. Go back to it when ${second.site} is full. Say it early, and go together.`);
-      if (to && first && to !== first) return say(`Switch to call ${to.n}, ${to.site}, when ${first.site} is full, or after they stop us there twice. ${/35 seconds/.test(to.c.detail) ? 'Switch with 35 seconds left. ' : ''}Say it early, and go together.`);
+      if (to && first && to !== first) return say(`Switch to call ${to.n}, ${to.site}, when ${first.site} is full (three or more of them there), or after they stop us there twice. ${/35 seconds/.test(to.c.detail) ? 'Switch with 35 seconds left. ' : ''}Say it early, and go together.`);
       return say(first ? `Then switch. ${goInstead(from)}` : 'The plan has no second site yet. Ask your coach.'); }
     case 'not_come': { const x = callOn(thing) ?? calls.find((y) => y.n === h.call) ?? (h.foe ? calls.find((y) => y.c.title.includes(d.players[h.foe!] ?? ' ')) : undefined) ?? (thing ? undefined : calls.find((y) => y.leader === mine && splitDo(y.c.detail)[1]) ?? calls.find((y) => splitDo(y.c.detail)[1])), no = splitDo(x?.c.detail ?? '')[1];
       return say(no ? up(no) : 'The plan has no call about that. Play your normal game, and say it early.'); }

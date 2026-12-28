@@ -143,7 +143,7 @@ export function Call({ n, card, seen, five, home, before, proof, more, says, pic
 export function Jobs({ jobs, editing, open, onChange, onReset }: {
   open: boolean;
   editing: boolean;
-  jobs: (Job & { edited: boolean })[];
+  jobs: (Job & { edited: boolean; /** What the coach's own words and the calls disagree about. */ drift: string })[];
   onChange: (player: string, text: string) => void;
   onReset: (player: string) => void
 }) {
@@ -151,6 +151,7 @@ export function Jobs({ jobs, editing, open, onChange, onReset }: {
     {editing && <p>One line for attack and one for defence, short enough to remember. The site on defence is where they used their abilities most in our past rounds. "No call yet" means that nothing they do on that side is clear. The agent is the one they played most on this map, or on any map. Change any line.</p>}
     {!editing ? <ul className="jobs">{jobs.map((j) => <li key={j.player}><details open={open}><summary><b>{j.name}</b>{j.agent && <span> {nice(j.agent)}</span>}</summary>
       {j.text.split('\n').filter((l) => l.trim()).map((l) => <p key={l}>{l}</p>)}
+      {j.drift && <p className="danger"><b>Check this job:</b> {j.drift}</p>}
       {j.tell && <p className="small">{j.tell}</p>}</details></li>)}</ul>
     : <ul className="jobs">{jobs.map((j) => <li key={j.player}><h4>{j.name}{j.agent && <span> {j.agent[0].toUpperCase()
       + j.agent.slice(1)}</span>}</h4>
@@ -159,6 +160,7 @@ export function Jobs({ jobs, editing, open, onChange, onReset }: {
         maxLength={400}
         value={j.text}
         onChange={(e) => onChange(j.player, e.target.value)} />
+      {j.drift && <p className="danger" role="status"><b>Check this job:</b> {j.drift}</p>}
       {j.tell && <p className="small">{j.tell}</p>}
       {j.edited && <button type="button" className="link" onClick={() => onReset(j.player)}>Use the first
         version</button>}</li>)}</ul>}

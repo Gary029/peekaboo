@@ -1,5 +1,6 @@
 // A coach's own rounds from a spreadsheet, turned into the same counts as the match data. Nothing leaves the browser.
 import { STEP, STEPS, toLog, type BotMatch, type BotTeam, type Use, type Walk } from './bots.ts';
+import { listed } from './ability-kinds.ts';
 import { AGENTS } from './agent-types.ts';
 import type { MapData } from './data.ts';
 
@@ -50,30 +51,32 @@ const distance = (a: string, b: string) => {
   return prev[b.length];
 };
 
+/** Spreadsheets put quotes around a value that holds the separator, and double a quote inside it. */
+function cellsOf(l: string, mark: string): string[] {
+  const out = [''];
+  let quoted = false;
+  for (let i = 0; i < l.length; i++) {
+    const c = l[i];
+    if (c === '"' && quoted && l[i + 1] === '"') {
+      out[out.length - 1] += c;
+      i++;
+    } else if (c === '"' && (quoted || !out.at(-1)!.trim())) quoted = !quoted; else if (c === mark
+      && !quoted) out.push(''); else out[out.length - 1] += c;
+  }
+  return out.map((c) => c.trim());
+}
+
 /** Reads rows of `date, team, against, map, side, round, player, agent, second, place, ability`. The first line names the columns. `notes` is filled with the lines themselves. */
 export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTeam[] {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/),
     mark = [';', '\t', ','].find((m) => lines[0].includes(m)) ?? ',';
-  // Spreadsheets put quotes around a value that holds the separator, and double a quote inside it.
-  const cells = (l: string) => {
-    const out = [''];
-    let quoted = false;
-    for (let i = 0; i < l.length; i++) {
-      const c = l[i];
-      if (c === '"' && quoted && l[i + 1] === '"') {
-        out[out.length - 1] += c;
-        i++;
-      } else if (c === '"' && (quoted || !out.at(-1)!.trim())) quoted = !quoted; else if (c === mark
-        && !quoted) out.push(''); else out[out.length - 1] += c;
-    }
-    return out.map((c) => c.trim());
-  }, head = cells(lines[0]).map(id);
+  const cells = (l: string) => cellsOf(l, mark), head = cells(lines[0]).map(id);
   const missing = COLUMNS.filter((c) => c !== 'ability' && !head.includes(c));
   if (missing.length) throw new RowError(`The first line needs these columns too: ${missing.join(', ')}.`);
   if (lines.length > 20_000) throw new RowError('That file is too long. Use up to 20,000 lines.');
   const maps = Object.keys(d.maps).filter((m) => !m.includes('-before-'));
   const rounds = new Map<string, Line & { teamId: string; mapId: string; walk: Walk; uses: Use[]; botUses: Use[] }>();
-  const plants = new Map<string, [string, number]>(),
+  const known = new Set([...listed, ...(d.abilities ?? []).map((r) => r[5])]), plants = new Map<string, [string, number]>(),
     names = new Map<string, string>(),
     agentOf = new Map<string, string>(); // one spelling per player, one agent per match
   lines.forEach((raw, n) => {
@@ -84,7 +87,7 @@ export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTea
     if (!r.team) throw new RowError(`${at}the team is needed.`);
     let team = Object.keys(d.teams).find((t) => same(d.teams[t], r.team));
     if (!team) {
-      const near = Object.values(d.teams).find((name) => distance(id(name), id(r.team)) <= 2);
+      const near = Object.values(d.teams).find((name) => id(name).length > 3 && distance(id(name), id(r.team)) <= (id(name).length > 5 ? 2 : 1));
       if (near) throw new RowError(`${at}the team "${r.team}" is close to "${near}". Check the spelling.`);
       team = `own-${encodeURIComponent(id(r.team))}`;
     }
@@ -133,6 +136,8 @@ export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTea
     const meant = !AGENTS.includes(agent) && AGENTS.find((a) => distance(a, agent) <= (a.length > 4 ? 2 : 1)
       || [...a].sort().join() === [...agent].sort().join());
     if (meant) throw new RowError(`${at}the agent "${r.agent}" is close to "${meant}". Check the spelling.`);
+    const ability = r.ability ? id(r.ability) : '', near = ability && !known.has(ability) && [...known].find((a) => distance(a, ability) <= (a.length > 5 ? 2 : 1));
+    if (near) throw new RowError(`${at}the ability "${r.ability}" is close to "${near.replaceAll('-', ' ')}". Check the spelling.`);
     if ((agentOf.get(game) ?? agent)
       !== agent) throw new RowError(`${at}${r.player} has two agents in one match. If these are two matches on one day, write "${r.against} 2" as the other team in the second one.`);
     agentOf.set(game, agent);
@@ -207,6 +212,14 @@ export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTea
         && { name: list[0].team })
     };
   });
+}
+
+/** Two files as one, for a coach who adds a match every week. The same line twice counts once. The columns may stand in another order. */
+export function joinFiles(before: string, more: string): string {
+  if (!before.trim()) return more;
+  const table = (text: string) => { const l = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((x) => x.trim()), mark = [';', '\t', ','].find((m) => l[0].includes(m)) ?? ','; return { head: cellsOf(l[0], mark).map(id), rows: l.slice(1).map((x) => cellsOf(x, mark)) }; },
+    a = table(before), b = table(more), head = [...new Set([...a.head, ...b.head])], quote = (v: string) => (/[",;\t]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
+  return [head.join(','), ...new Set([a, b].flatMap((t) => t.rows.map((r) => head.map((c) => quote(r[t.head.indexOf(c)] ?? '')).join(','))))].join('\n');
 }
 
 /** Puts own matches beside the published ones. Ability numbers differ between the two lists, so they are matched by name. */

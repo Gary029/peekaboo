@@ -7,7 +7,7 @@ import type { MapData } from './data.ts';
 import type { LiveData } from '../pipeline/live.ts';
 import type { ModelCheck } from './Live.tsx';
 import { checkHabits, checkSites } from './own-check.ts';
-import { COLUMNS, readRounds, type Note } from './own-rounds.ts';
+import { COLUMNS, joinFiles, readRounds, type Note } from './own-rounds.ts';
 import { sideName } from './round.ts';
 import type { SiteModel } from './site-model.ts';
 
@@ -19,26 +19,32 @@ const count = (teams: BotTeam[]) => teams.reduce((n, x) => n + x.matches.reduce(
 type Loaded = { own: BotTeam[]; notes: Note[] };
 
 /** A coach adds new matches here, and Peekaboo shows how often it was right in them. */
-export function AddMatches({ published, live, model, check, mine, saved, onOwn }: {
+export function AddMatches({ published, live, model, check, mine, saved, text: before, onOwn, onShow }: {
   published: MapData;
   live: LiveData;
   model: SiteModel | null;
   check: ModelCheck | null;
   mine: Loaded;
   saved: boolean;
-  onOwn: (text: string) => boolean
+  /** The files added before, as one text. */ text: string;
+  onOwn: (text: string) => boolean;
+  /** Opens the habits of this team on this map. */ onShow: (team: string, map: string) => void
 }) {
+  const [see, setSee] = useState<BotTeam | null>(null);
   const [say, setSay] = useState(''), [example, setExample] = useState<Loaded | null>(null),
     shown = example ?? (mine.notes.length ? mine : null);
   const add = async (file?: File) => {
     if (!file) return;
     try {
-      const text = await file.text(), teams = readRounds(text, published), kept = onOwn(text);
+      const text = await file.text(), teams = readRounds(text, published), all = joinFiles(before, text);
+      readRounds(all, published); // both files must also fit together
+      const kept = onOwn(all);
       setExample(null);
+      setSee(teams[0] ?? null);
       setSay(`Added ${count(teams)} rounds for ${[
         ...new Set(teams.map((x) => `${x.name
         ?? published.teams[x.team]} on ${published.maps[x.map].name} ${sideName(x.side)}`))
-      ].join(', ')}. ${kept ? 'They stay in this browser.' : 'This browser could not keep them for next time.'}`);
+      ].join(', ')}.${before ? ` With the files before, you now have ${count(readRounds(all, published))} rounds.` : ''} ${kept ? 'They stay in this browser.' : 'This browser could not keep them for next time.'}`);
     } catch (e) { setSay(e instanceof Error ? e.message : 'That file could not be read.'); }
   };
   const tryIt = async () => {
@@ -67,8 +73,10 @@ export function AddMatches({ published, live, model, check, mine, saved, onOwn }
       }}>Close the example</button> : <button type="button" onClick={() => void tryIt()}>Try the example</button>}
       {saved && <button type="button" onClick={() => {
         onOwn('');
+        setSee(null);
         setSay('Your own rounds are removed.');
-      }}>Remove my rounds</button>}
+      }}>Remove all my rounds</button>}
+      {see && saved && !example && <button type="button" onClick={() => onShow(see.team, see.map)}>See {see.name ?? published.teams[see.team]} on {published.maps[see.map].name}</button>}
     </div>
     <p className="say" role="status">{say}</p>
     {shown && <Result key={example ? 'example' : 'mine'}
@@ -90,6 +98,7 @@ export function AddMatches({ published, live, model, check, mine, saved, onOwn }
       <p>A player counts only in rounds where you noted them, so also note rounds without an ability. Do not add
         official matches that Peekaboo already has, or they count twice and the check is not fair. For a second match on
         the same day, write the other team as "Name 2".</p>
+      <p>You can add one file after another: the rounds are counted together, and the same line twice counts once.</p>
       <p>The file stays in this browser, but a card you save in a plan is saved with that plan. A team that is not in
         Peekaboo yet becomes a new opponent.</p>
     </details>

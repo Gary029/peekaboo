@@ -51,7 +51,7 @@ export function script(
       text: `${d.players[m.player] ?? m.player}: ${nice(m.ability)} at ${d.maps[map].places[m.place].name}`
     });
   }
-  const total = sites.reduce((n, s) => n + s.n, 0);
+  const total = sites.reduce((n, s) => n + s.n, 0), letters = new Set(d.maps[map].places.filter((p) => p.kind === 'site').map((p) => p.name[0]));
   let site: string | null = null, x = r() * total;
   if (side === 'attack') for (const s of sites) {
     x -= s.n;
@@ -60,9 +60,16 @@ export function script(
       break;
     }
   }
+  // One player cannot be in two places at once, and most abilities come once in a round: each one is read out once.
+  // On the way to a site, a late ability at another site would send the copying side two ways.
+  const said = new Set<string>(), fits = lines.sort((a, b) => a.t - b.t).filter((l) => { const [who, where] = l.text.split(' at '), key = who;
+    if (said.has(key) || lines.some((x) => x !== l && x.player === l.player && x.t === l.t && said.has(x.text.split(' at ')[0]) && x.text.split(' at ')[1] !== where)) return false;
+    if (site && l.t > 15 && /^[A-C] /.test(where) && letters.has(where[0]) && where[0] !== site[0]) return false;
+    said.add(key);
+    return true; });
   // A person can only follow so many calls, so the least common ones are left out.
-  const kept = lines.length > MOST
-    ? lines.filter((l) => l.t > 5).concat(lines.filter((l) => l.t <= 5)).slice(0, MOST)
-    : lines;
+  const kept = fits.length > MOST
+    ? fits.filter((l) => l.t > 5).concat(fits.filter((l) => l.t <= 5)).slice(0, MOST)
+    : fits;
   return { lines: kept.sort((a, b) => a.t - b.t || a.player.localeCompare(b.player)), site };
 }

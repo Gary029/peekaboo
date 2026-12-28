@@ -17,6 +17,8 @@ const read = (k: string): Record<string, boolean[]> => {
 };
 const keep = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* only this visit */ } };
 
+const mark = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+
 /** Training for one of our players: hear your job, ask a question, and say after each try if you did it. */
 export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe }: {
   me: string;
@@ -32,11 +34,14 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
   const [all, setAll] = useState(() => read(MINE)), [told, setTold] = useState(''), [heard, setHeard] = useState(''), [near, setNear] = useState<string[]>([]),
     last = useRef('');
   const job = orders.jobs.find((j) => j.player === me),
-    key = `${orders.team}|${orders.map}|${me}`,
+    // Another job is another training, so its tries start again.
+    key = `${orders.team}|${orders.map}|${me}|${mark(job?.text ?? '')}`,
     tries = Array.isArray(all[key]) ? all[key].slice(0, TRIES) : [],
     good = tries.filter(Boolean).length,
     done = tries.length >= TRIES;
+  const box = useRef<HTMLDivElement>(null);
   const talk = (text: string, mine = false) => {
+    requestAnimationFrame(() => { const top = box.current?.getBoundingClientRect().top ?? 0; if (top < 0 || top > innerHeight - 120) box.current?.scrollIntoView({ block: 'center' }); });
     setNear([]);
     if (!mine) setHeard(''); // a tap answers itself, so the last question does not stay under it
     setTold(text);
@@ -102,7 +107,7 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
         ? ` (${nice(j.agent)})`
         : ''}</option>)}</select></label></div>
     {job && <>
-      <div className={`bubble${done && good >= ENOUGH_GOOD ? ' sure' : ''}`} aria-live="polite"><p className="job">{told
+      <div ref={box} className={`bubble${done && good >= ENOUGH_GOOD ? ' sure' : ''}`} aria-live="polite"><p className="job">{told
         || jobText(orders, me)}</p></div>
       {heard && <p className="heard"><span>You: "{heard}"</span></p>}
       {near.length > 0 && <div className="tokens" role="group" aria-label="Did you mean">{near.map((q) => <button key={q}

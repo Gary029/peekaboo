@@ -50,6 +50,15 @@ export const stays = (o: Orders, player: string, call: number): string | null =>
   const m = o.calls[call]?.detail.match(/(\S+) watches (.+?) while the others go/), j = o.jobs.find((x) => x.player === player);
   return m && j?.name === m[1] ? m[2] : null;
 };
+/** The words beside "our way in" for one player. They come from the job, so the two never tell a different thing. */
+export function wayWords(o: Orders, player: string, call: number): string {
+  const me = o.jobs.find((j) => j.player === player), lead = o.jobs.find((j) => j.first.includes(call)), first = `${lead?.name ?? 'The first one'} goes in first.`;
+  if (!me || me === lead) return 'You go in first.';
+  const parts = me.text.split('\n')[0].split(/(?=Call \d)/), at = parts.findIndex((x) => new RegExp(`\\bcall ${call + 1}\\b`, 'i').test(x)), said = /: (?:the same|follow )/.test(parts[at] ?? '') ? parts.slice(0, at + 1).join(' ') : parts[at] ?? '';
+  if (/watch our back|look back/.test(said)) return `${first} You come last and watch our back.`;
+  if (lead && said.includes(`Trade ${lead.name}.`)) return `${first} Go in right behind, and trade.`;
+  return /\bsmoke |\buse .+ before /.test(said) ? `${first} You help from behind, then follow.` : `${first} Stay close behind.`;
+}
 /** What they often put at the place that this player watches, so it is no surprise. */
 export function waitsThere(d: MapData, live: LiveData, o: Orders, at: string): string {
   const m = (live.moves[`${o.team}|${o.map}|defend`] ?? []).filter((x) => d.maps[o.map].places[x.place].name === at && abilityKind(x.ability) === 'trap' && x.n / x.rounds >= 0.4).sort((a, b) => b.n - a.n)[0];
