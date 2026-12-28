@@ -12,6 +12,7 @@
     "dev": "vite",
     "dev:plans": "npm --prefix server run dev",
     "build": "tsc --noEmit && tsc --noEmit -p pipeline && vite build && node scripts/drop-model.mjs",
+    "junie:wall": "junie --trust-project \"Do the task in docs/tasks/11-wall-and-posts.md\"",
     "test": "node --test \"scripts/*.test.mjs\" \"pipeline/*.test.ts\"",
     "check:data": "node scripts/check-no-data.mjs",
     "add:data": "node pipeline/add-data.ts",

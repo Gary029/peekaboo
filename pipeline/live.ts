@@ -165,7 +165,9 @@ export type Move = {
   t: [number, number, number];
   vs: [n: number | null, rounds: number];
   /** Only for a wall or a smoke on their defence: in how many of the `n` rounds none of them stood at that place 20 seconds in. Left out when either part is small. */
-  alone?: number
+  alone?: number;
+  /** Beside `alone`: their living players near each site at that second, added up, in the rounds with it (`up`) and in their other rounds (`down`). */
+  posts?: { up: number[]; down: number[]; rounds: [up: number, down: number] }
 };
 export const MOVE_ROUNDS = 8, MOVE_SHARE = 0.25;
 

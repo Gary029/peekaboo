@@ -62,6 +62,7 @@ export type Scene3D = {
     cell: number;
     team: 'us' | 'foe';
     age: number;
+    /** Seconds it stands. Without it, the effect plays for a moment. */ lasts?: number;
     kind: AbilityKind;
     /** what it is, for the label beside the effect */ name?: string;
     short?: string;
@@ -563,14 +564,16 @@ export function Map3D({ map, g, show, onPick, label }: {
     for (const c of show.casts ?? []) {
       // The effect plays around the player for a moment, then a small mark stays on the ground.
       const color = c.team === 'us' ? US : FOE,
-        a = c.age / (LIFE[c.kind] * Math.max(1, show.speed ?? 1)),
+        // A wall or a smoke in one of our calls stands as long as it does in the game. It rises and falls at normal speed.
+        life = LIFE[c.kind] * Math.max(1, show.speed ?? 1), rise = life * 0.4,
+        a = !c.lasts || c.lasts <= life ? c.age / life : c.age < rise ? c.age / life : c.age < c.lasts - (life - rise) ? 0.4 : 0.4 + (c.age - (c.lasts - (life - rise))) / life,
         o = a < 1 ? abilityEffect(c.kind, color, calm() ? 0.35 : a) : abilityMark(c.kind, color);
       o.position.copy(at(c.cell));
       o.scale.setScalar(small ? 1.7 : 1.3);
       o.rotation.y = w.now.turn;
       turning.push(o);
       w.live.add(o);
-      if (c.name && c.age < Math.max(2, LIFE[c.kind]) * Math.max(1, show.speed ?? 1)) note(
+      if (c.name && c.age < Math.max(2, LIFE[c.kind], c.lasts ?? 0) * Math.max(1, c.lasts ? 1 : show.speed ?? 1)) note(
         (small && c.short) || c.name,
         o.position,
         small ? 2.2 : 1.7

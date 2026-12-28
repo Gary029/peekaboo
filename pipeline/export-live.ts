@@ -8,7 +8,7 @@ import { loadPistol } from './pistol-data.ts';
 import { ownSpawn } from '../src/cards.ts';
 import { counterOf } from '../src/counters.ts';
 import { KNOWN, SAME } from '../src/site-choice.ts';
-import { countOpen, countAlone, countSetUps, countSites, countStand, loadNear, loadStanding } from './stand.ts';
+import { countOpen, countAlone, countPosts, countSetUps, countSites, countStand, loadNear, loadStanding } from './stand.ts';
 
 const input = loadPistol(), { maps, lineups, fives } = input,
   near = loadNear(input),
@@ -57,8 +57,8 @@ for (const [map, m] of Object.entries(maps)) {
         fives
       ).filter((v) => !ownSpawn(side, m.places[v.place].name));
       if (side === 'defend') for (const v of l) if (counterOf(v.ability)?.how === 'wait') {
-        const alone = countAlone(here.filter((r) => r.defend.team === team && same(r.game, team)), m, v.player, v.ability, v.place, standing);
-        if (alone !== null) v.alone = alone;
+        const theirs = here.filter((r) => r.defend.team === team && same(r.game, team)), alone = countAlone(theirs, m, v.player, v.ability, v.place, standing);
+        if (alone !== null) { v.alone = alone; const posts = countPosts(theirs, m, v.player, v.ability, v.place, held); if (posts) v.posts = posts; }
       }
       if (l.length) out.moves[`${team}|${map}|${side}`] =
         [...Map.groupBy(l, (v) => v.player).values()].flatMap((x) => x.slice(0, 4));

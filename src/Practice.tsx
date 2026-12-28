@@ -2,8 +2,9 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Ask } from './Ask';
 import { day, type MatchUp } from './Boo';
-import { Floor, HIDE, LENGTH, TICK, type Bot, type BotTeam, type League, type Typical } from './bots.ts';
+import { BLIND, FLASH_REACH, Floor, HIDE, LENGTH, SMOKE_REACH, TICK, type Bot, type BotTeam, type League, type Typical } from './bots.ts';
 import { nice, type Card } from './cards.ts';
+import { counterOf } from './counters.ts';
 import { CLOUD9_GC, type MapData, type WatchData } from './data.ts';
 import { abilityKind, KIND_WORDS } from './ability-kinds.ts';
 import { typeOf, TYPES } from './agent-types.ts';
@@ -16,9 +17,12 @@ import {
   botsFor,
   ENOUGH,
   fileNames,
+  FULL,
   MANY,
   playRound,
+  pathsOfCall,
   resultOf,
+  roundFor,
   runOfCall,
   type CallRun,
   rarePlays,
@@ -306,12 +310,13 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
   const name = (p: string) => data.players[p] ?? p, placeName = (i: number) => g.places[i].name;
 
   // One of our own calls on the map: the real five, one of them to follow, and a result at the end.
-  const [run, setRun] = useState<CallRun | null>(null), [eye, setEye] = useState<string>(''),
+  const [run, setRun] = useState<CallRun | null>(null), [ours, setOurs] = useState(true), [find, setFind] = useState(false), [eye, setEye] = useState<string>(''),
     runs = useMemo(() => (side === 'defend' && orders?.team === match.team && orders.map === match.map ? (orders.ways ?? []).flatMap((w) => runOfCall(g, floor, orders, w) ?? []) : []), [orders, side, match, g, floor]),
     drawn = (to: number[][] | ((p: number[][]) => number[][])) => { setRun(null); setEye(''); setPlan(to); },
-    tryCall = (c: CallRun) => { setWho('plan'); setRun(c); setPlan(c.stops); setEye(c.names[c.first]); setSurprise(false); setFast(1); setT(clock.current = 0); setPlaying(true); };
+    tryCall = (c: CallRun) => { setWho('plan'); setRun(c); setPlan(c.stops); setEye(c.names[c.first]); setOurs(true); setFind(true); setSurprise(false); setFast(1); setT(clock.current = 0); setPlaying(true); };
   useEffect(() => { setRun(null); setEye(''); }, [runs]);
-  const planned = useMemo(() => walkPlan(plan, home, floor), [plan, home, floor]);
+  const acted = useMemo(() => (run ? pathsOfCall(run, home, floor, g.near) : null), [run, home, floor, g]),
+    planned = useMemo(() => acted?.paths ?? walkPlan(plan, home, floor), [acted, plan, home, floor]);
   // One rare play from Boo's list, by a player who is on the map as a bot.
   const rare = useMemo(() => rarePlays(watch, match.team, match.map, side, theirs), [watch, match, side, theirs]);
   const setup = useMemo((): Setup => ({
@@ -325,8 +330,12 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
     picks,
     rare,
     focus,
-    names: run?.names
-  }), [data, g, floor, side, theirs, ourBots, who, planned, picks, rare, focus, run]);
+    names: run?.names,
+    casts: ours ? acted?.casts : undefined
+  }), [data, g, floor, side, theirs, ourBots, who, planned, picks, rare, focus, run, acted, ours]);
+  // A call that says "when C is full" is only worth practising in such a round, so we look for the next one.
+  useEffect(() => { if (find && run && acted) { setFind(false); setSeed((s) => roundFor(setup, run, acted.switchAt, s)); } }, [find, run, acted, setup]);
+  const bare = useMemo(() => (run && ours && acted?.casts.length ? playRound({ ...setup, casts: undefined }, seed, false).meets : undefined), [run, ours, acted, setup, seed]);
   const spec: Spec = {
     team: match.team,
     map: match.map,
@@ -440,6 +449,7 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
   };
   const again = () => {
     setSeed((s) => s + 1);
+    if (run) setFind(true);
     setT(clock.current = 0);
     told.current = false;
     setPlaying(true);
@@ -505,6 +515,9 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
   });
   // While you follow one player, only the ability that the call is about keeps its name.
   const called = (l: Line) => !!run && !!l.foe && !!orders?.calls[run.call]?.title.includes(nice(l.ability ?? ''));
+  const lasts = (l: Line) => { const c = counterOf(l.ability ?? ''); return run && c?.how === 'wait' ? c.seconds : undefined; },
+    up = run && log.find((l) => called(l) && lasts(l) && (l.text.endsWith(`, ${run.watcher?.at}`))),
+    fell = up ? `${up.who}'s ${nice(up.ability!)} fell after about ${Math.round(up.t + lasts(up)!)} seconds.` : undefined;
   const solid = useMemo(() => {
     if (view !== '3d') return {};
     const pawns = (
@@ -541,6 +554,7 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
           cell: l.cell,
           team: l.foe ? 'foe' as const : 'us' as const,
           age: t - l.t,
+          lasts: lasts(l),
           kind,
           name: eye && l.who !== eye && !called(l) ? undefined : kind === 'other' ? its : `${word}: ${its}`,
           short: kind === 'other' ? its : word,
@@ -594,7 +608,7 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
           g={g}
           show={solid}
           onPick={who === 'plan' ? goTo : undefined}
-          label={`${g.name} in 3D.${who === 'plan'
+          label={`${g.name} in 3D.${who === 'plan' && !run
             ? ` Click the ground to send player ${token + 1} there.`
             : ''} The list below the map tells what happens.`} /> : <svg viewBox={`0 0 ${g.cols} ${g.rows}`}
           className={who === 'plan' ? 'draw' : ''}
@@ -650,18 +664,18 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
         {wiped && <p className="wiped" role="status">{wiped.out === 'foe' ? data.teams[match.team] : 'Cloud9 GC'}: all
           out!</p>}
         {run && t >= LENGTH && <div className="result" role="status"><h3>Result of call {run.call + 1}</h3>
-          <ul>{resultOf(g, run, now, name, orders?.covers?.[run.call]).map((x) => <li key={x}>{x}</li>)}</ul></div>}
+          <ul>{resultOf(g, run, now, name, { switchAt: acted?.switchAt, casts: ours ? acted?.casts : undefined, plain: bare, fell }).map((x) => <li key={x}>{x}</li>)}</ul></div>}
         <h3 className="part">What happened</h3>
         <ol className="log" ref={list} tabIndex={0} aria-label="Calls and meetings so far">{past.map((l, i) =>
           <li key={i} className={l.boo ? 'boo' : l.foe === null ? 'met' : l.foe ? 'foe' : 'us'}>
             <b>{Math.floor(l.t)} s</b> {l.text}{l.boo && ' (rare play)'}</li>)}</ol>
         <p className="small">Pink: {data.teams[match.team]}. Blue: Cloud9 GC. {view === '3d'
           ? 'Effects and small marks show where a player stood when using an ability. They do not show where it landed or how far it reached. Point at a mark, or tap it, to see what it was.'
-          : 'Diamonds show where a player stood when using an ability.'} Walls are approximate, so real routes can take
+          : 'Diamonds show where a player stood when using an ability.'}{run && ' Ours show the place they cover.'} Walls are approximate, so real routes can take
           longer. {t >= FRESH && <b>After about {FRESH} seconds, a bot walks more like any player of its agent.</b>}</p>
         {view === '3d' && <p className="small">Players: {TYPES.map((x) => `${CREW[x]} is ${x === 'Initiator'
           ? 'an'
-          : 'a'} ${x}`).join(', ')}.{who === 'plan'
+          : 'a'} ${x}`).join(', ')}.{who === 'plan' && !run
           && ' Your five have no agent yet, so they are plain blue friends.'} Abilities: smoke puffs block the view, a
           star burst blinds, blocks rise for a wall, a dome drops for a trap, rings look for people, flames do damage,
           and beads are anything else. The name shows for a moment beside each effect.</p>}
@@ -674,6 +688,10 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
             onClick={() => tryCall(c)}>Call {c.call + 1}: {c.site}</button>)}</div>
           {run && <label>Follow<select value={eye} onChange={(e) => setEye(e.target.value)}>
             <option value="">Everyone</option>{run.names.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+          {run && !!acted?.casts.length && <div className="actions"><button type="button" aria-pressed={ours} className={ours ? 'main' : ''}
+            onClick={() => { setOurs(!ours); setT(clock.current = 0); setPlaying(true); }}>{ours ? 'Our abilities: on' : 'Our abilities: off'}</button></div>}
+          {run?.look && <p className="small">We stand at {run.look.at} first and look. The round is one in which {run.look.site} is full: {FULL} or more of them near it.</p>}
+          {run && !!acted?.casts.length && <p className="small">Our smoke and flash reach as far as we set them: about {SMOKE_REACH * 4} m and {FLASH_REACH * 4} m. A flash blinds for {BLIND} seconds.</p>}
         </div>}
         <div className="actions">
           <button type="button" className="main" onClick={again}>New round</button>

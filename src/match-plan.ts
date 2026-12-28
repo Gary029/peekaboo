@@ -201,10 +201,16 @@ const aloneOf = (d: MapData, live: LiveData | undefined, h: Pick<Habit, 'team' |
   const m = live?.moves[`${h.team}|${h.map}|${h.side}`]?.find((x) => x.player === h.player && x.agent === h.agent && x.ability === h.ability && x.place === h.place);
   return m?.alone !== undefined && m.n >= ALONE_ROUNDS && m.alone / m.n >= ALONE ? { at: d.maps[h.map].places[h.place].name, n: m.alone, rounds: m.n } : null;
 };
+/** Less than this many players of difference at every site: they stand the same way. */
+const SAME_POSTS = 0.3;
 /** The count behind "usually stands alone". */
 export function aloneProof(d: MapData, live: LiveData, h: Habit | null | undefined): string {
   const a = h && aloneOf(d, live, h);
-  return a ? `With ${nice(h.ability)} up, none of them stood at ${a.at} 20 seconds in, in ${a.n} of ${a.rounds} rounds.` : '';
+  const at = h && live.moves[`${h.team}|${h.map}|${h.side}`]?.find((x) => x.player === h.player && x.agent === h.agent && x.ability === h.ability && x.place === h.place)?.posts,
+    site = (l: number[], n: number) => l.map((x, i) => `${'ABC'[i]} ${(x / n).toFixed(1)}`).join(', ');
+  const same = at && at.up.every((x, i) => Math.abs(x / at.rounds[0] - at.down[i] / at.rounds[1]) < SAME_POSTS);
+  return a ? `With ${nice(h.ability)} up, none of them stood at ${a.at} 20 seconds in, in ${a.n} of ${a.rounds} rounds.${same ? ` But it moves nobody (on average ${site(at.up, at.rounds[0])}; without it, in ${at.rounds[1]} rounds, ${
+    site(at.down, at.rounds[1])}). So it warns about ${a.at}. It is no reason to choose a site.` : ''}` : '';
 }
 function standsAlone(d: MapData, live: LiveData | undefined, h: Habit, five: Ours[], lead: Ours | null) {
   const a = aloneOf(d, live, h), w = a && watcherOf(five, lead);
@@ -431,6 +437,9 @@ export function coverFor(d: MapData, map: string, five: Ours[], c: Card, place: 
   return find(helpers.filter((p) => p.type !== 'Controller'), ['flash'], flash) ?? find(others, ['smoke'], SMOKES) ?? find(others, ['flash'], flash)
     ?? find(others, ['wall']) ?? find([entry], ['flash'], flash) ?? find(others, ['flash']);
 }
+/** The smoke or the flash that one of our players uses on this map. */
+export const ownTool = (d: MapData, map: string, p: Ours, smoke: boolean): string | null => (smoke ? tool(d, map, p, ['smoke'], SMOKES)
+  : tool(d, map, p, ['flash'], new Set([...listed].filter((a) => abilityKind(a) === 'flash' && !WEAK.has(a)))));
 /** What one player does when all five of us go to a site. */
 function attackRole(d: MapData, map: string, p: Ours, entry: Ours, trade: Ours | undefined, site: string | null, breaks: string | null, start: string, from = '', covers: Cover[] = []): Role {
   const cover = covers.find((c) => c.player === p.player);

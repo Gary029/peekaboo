@@ -5,7 +5,7 @@ import type { Way, WaysFile } from '../pipeline/ways-types.ts';
 import { nice, type Card } from './cards.ts';
 import type { MapData, UsualPerson } from './data.ts';
 import { moveText } from './live-logic.ts';
-import { coverFor, onlyOn, OURS, splitDo, weAttack, type Cover, type Ours } from './match-plan.ts';
+import { coverFor, onlyOn, OURS, ownTool, splitDo, weAttack, type Cover, type Ours } from './match-plan.ts';
 import { holders } from './operator.ts';
 import { siteIn, siteOfPlace } from './sites.ts';
 import { lastNote, usualTitle } from './usual.ts';
@@ -69,14 +69,22 @@ function dangerAt(d: MapData, ways: WaysFile | null, people: UsualPerson[], team
   return { was, n, all, crowded: all > 0 && n >= all / 2,
     op: people.find((x) => { const i = x.kind === 'op' && x.side === 'defend' ? operatorSpot(d, team, map, x) : null; return i !== null && w.names.includes(placeCalled(d, map, i)); }) };
 }
+/** "gia smokes A Long first": what the coach wrote about our own smokes, flashes and walls, when that player has one and the place exists. */
+function saidCovers(d: MapData, map: string, c: Card, five: Ours[], w: WayIn): Cover[] {
+  const entry = coverFor(d, map, five, c, w.from)?.entry;
+  return !entry ? [] : [...splitDo(c.detail)[0].matchAll(/([^\s.,]+) (smokes|flashes|blinds) ([A-Z][\w' ]*?)(?= first\b| before\b| and\b| then\b|[.,;!]|$)/g)].flatMap(([, who, does, place]) => {
+    const p = five.find((x) => x.name.toLowerCase() === who.toLowerCase()), smoke = does === 'smokes', ability = p && ownTool(d, map, p, smoke);
+    return p && ability && d.maps[map].places.some((x) => x.name === place) ? [{ player: p.player, name: p.name, ability, smoke, place, entry, own: p.name === entry }] : [];
+  });
+}
 /** For each call: who smokes or flashes which place first. A call that names a view to hide decides the place. */
 export function coversFor(d: MapData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, at: (WayIn | null)[], calls: Card[], five: Ours[]): Cover[][] {
   return at.map((w, i) => {
     if (!w) return [];
-    const named = splitDo(calls[i].detail)[0].match(/(?:Do not cross the view at|holds the Operator at) ([^.:]+)[.:]/)?.[1],
+    const said = saidCovers(d, map, calls[i], five, w), named = splitDo(calls[i].detail)[0].match(/(?:Do not cross the view at|holds the Operator at) ([^.:]+)[.:]/)?.[1],
       // Only a place on our way in, or at the site we go to: a smoke on the other side of the map helps nobody.
       spot = d.maps[map].places.findIndex((p) => p.name === named), view = named && (w.names.includes(named) || (spot >= 0 && siteOfPlace(d, map, spot) === w.site)) ? named : undefined, { crowded, op } = dangerAt(d, ways, people, team, map, w);
-    const l: Cover[] = [];
+    const l: Cover[] = [...said];
     for (const place of new Set([view, (crowded || op) && w.from])) { const c = place && coverFor(d, map, five, calls[i], place, l.map((x) => x.player)); if (c) l.push(c); }
     return l;
   });
@@ -99,7 +107,10 @@ export function careful(d: MapData, live: LiveData, ways: WaysFile | null, peopl
     calm = waysTo(d, ways, map, w.site).filter((x) => x.place !== w.place && !x.steps.includes(w.place) && !w.steps.includes(x.place) && all >= 20 && busy(x.steps) <= n - all / 5).sort((a, b) => busy(a.steps) - busy(b.steps))[0];
   /** The agent, for a player who also plays another one here. */ const on = (m: typeof used[0]) => onlyOn(d, `${team}|${map}|defend`, m.player, m.agent),
     sure = used.filter((m) => !on(m));
-  const cover = covers.map((c) => `${c.name} uses ${c.ability} at ${c.place} before ${c.own ? 'going' : `${c.entry} goes`} in.`),
+  // Two helpers for one place get an order, so nobody reads two times "first".
+  const [one, two] = covers, cover = one && two && one.place === two.place && !one.own && !two.own
+      ? [`${one.name} uses ${one.ability} at ${one.place}, then ${two.name} uses ${two.ability} there. After that ${one.entry} goes in.`]
+      : covers.map((c) => `${c.name} uses ${c.ability} at ${c.place} before ${c.own ? 'going' : `${c.entry} goes`} in.`),
     alone = (crowded || op) && !covers.some((c) => c.place === w.from) && `None of us has a smoke or a flash for ${w.from}, so do not cross it alone.`;
   if (short) return [busiest(d, map, w, was, all, other, true), op ? `${d.players[op.player] ?? op.player} may have the Operator at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}${lastNote(op)}.` : crowded && `Often somebody at ${w.from} early.`,
     sure.length > 0 && `Expect ${sure.map((m) => moveText(d, map, m)).join(', and ')}.`,

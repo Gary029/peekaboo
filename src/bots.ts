@@ -396,14 +396,20 @@ export function play(
   };
 }
 
-export type Meet = { t: number; ours: number; theirs: number; cell: number };
+export type Meet = { t: number; ours: number; theirs: number; cell: number; /** Our flash went off a moment before, close to them. */ blind?: true };
+/** One of our own smokes or flashes: where, when and for how long. */
+export type Screen = { t: number; cell: number; smoke: boolean; seconds: number };
+/** Our own settings, not counted from matches: how far a smoke and a flash reach here, in squares of about 4 m. */
+export const SMOKE_REACH = 2, FLASH_REACH = 5, BLIND = 2;
 
-/** The first time each pair is within `close` squares by foot (about 12 m). It says "you would meet here", never who wins. */
-export function meetings(ours: number[][], theirs: number[][], floor: Floor, close = 3): Meet[] {
-  const out: Meet[] = [];
+/** When one of ours and one of theirs first come within `close` squares, on foot. Inside our smoke they only see each other from one square away. */
+export function meetings(ours: number[][], theirs: number[][], floor: Floor, close = 3, screens: Screen[] = []): Meet[] {
+  const out: Meet[] = [], on = (s: Screen, t: number) => t >= s.t && t <= s.t + s.seconds, smokes = screens.filter((s) => s.smoke), flashes = screens.filter((s) => !s.smoke);
   ours.forEach((a, i) => theirs.forEach((b, j) => {
-    const n = a.findIndex((c, k) => k > 0 && b[k] !== undefined && floor.apart(c, b[k]) <= close);
-    if (n > 0) out.push({ t: n * TICK, ours: i, theirs: j, cell: a[n] });
+    const hidden = (k: number) => smokes.some((s) => on(s, k * TICK) && (floor.apart(a[k], s.cell) <= SMOKE_REACH || floor.apart(b[k], s.cell) <= SMOKE_REACH));
+    const n = a.findIndex((c, k) => { if (k === 0 || b[k] === undefined) return false; const d = floor.apart(c, b[k]); return d <= close && (d <= 1 || !hidden(k)); });
+    if (n > 0) out.push({ t: n * TICK, ours: i, theirs: j, cell: a[n],
+      ...(flashes.some((s) => on(s, n * TICK) && floor.apart(b[Math.min(b.length - 1, Math.round(s.t / TICK))], s.cell) <= FLASH_REACH) && { blind: true as const }) });
   }));
   return out.sort((a, b) => a.t - b.t);
 }
