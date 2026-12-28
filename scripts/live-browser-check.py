@@ -38,7 +38,8 @@ with sync_playwright() as p:
     job = plan.locator('.jobs textarea').first; first = job.input_value(); job.fill('Break the Alarmbot, then wait.')
     plan.get_by_role('button', name='Save plan').click(); plan.locator('.say').get_by_text('saved').wait_for()
     page.reload(wait_until='networkidle'); versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven'); change(); unfold()
-    assert plan.locator('.jobs textarea').first.input_value() == first
+    # The plan that was saved last is open again after a reload.
+    assert plan.locator('.jobs textarea').first.input_value() == 'Break the Alarmbot, then wait.'
     plan.locator('.saved button').first.click(); assert plan.locator('.jobs textarea').first.input_value() == 'Break the Alarmbot, then wait.'
     plan.get_by_role('button', name='Use the first version').click(); assert plan.locator('.jobs textarea').first.input_value() == first
     hours = plan.get_by_label('Practice hours'); hours.select_option('1'); assert plan.locator('.hoursplan > li').count() == 1 and 'no time for a scrim' in plan.inner_text()

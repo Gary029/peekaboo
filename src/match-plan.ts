@@ -171,7 +171,9 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
     ...c, detail: joinDo(joinLead(who, we), no).slice(0, DETAIL)
   });
   // They also play another agent here: then the call is only for the matches with this one.
-  const on = !isMany(h) && onlyOn(d, `${h.team}|${h.map}|${h.side}`, h.player, h.agent), check = on && `Only when ${nameOf(d, h.player)} is on ${nice(on)}: check their agents first.`;
+  // Another player of theirs did the same on that agent: then it belongs to the agent, whoever plays it.
+  const same = [...new Set([...findHabits(d, h.team, h.map), ...(live ? seenSoFar(d, live, h.team, h.map) : [])].filter((x) => x.player !== h.player && x.agent === h.agent && x.ability === h.ability && x.side === h.side).map((x) => nameOf(d, x.player)))];
+  const on = !isMany(h) && onlyOn(d, `${h.team}|${h.map}|${h.side}`, h.player, h.agent), check = on && (same.length ? `${nameOf(d, h.player)} or ${same[0]}, whoever is on ${nice(on)}: check their agents first.` : `Only when ${nameOf(d, h.player)} is on ${nice(on)}: check their agents first.`);
   if (h.side === 'attack') return card(
     fit([inMost(h) && !isMany(h) ? `${EXPECT}, so it does not tell us the site.` : `Say it when you see it at ${where}.`,
       holding(h.ability), check, plantsMost(usual, h.team, h.map)]),
@@ -520,7 +522,9 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
       if (stay) return `if ${stay[1]} is at ${stay[2]}, keep them busy. If not, go along.`;
       if (mine) return `${mine.replace(new RegExp(`^${p.name} watches (.+) while the others go$`), 'watch $1 alone, so the others can go')}.`;
       // The leader reads the coach's first sentence as it was written.
-      return x.own && x.who === p && x.rest.trim() ? x.rest.trim().match(/^.*?[.!?](?= |$)|^.+/s)![0].replace(/([^.!?])$/, '$1.') : null;
+      const first = x.own && x.who === p && x.rest.trim() ? x.rest.trim().match(/^.*?[.!?](?= |$)|^.+/s)![0].replace(/([^.!?])$/, '$1.') : null;
+      // A sentence about a teammate is theirs to do. The leader says it.
+      return first && names.some((n) => n !== p.name && new RegExp(`\\b${n}\\b`, 'i').test(first)) ? `say it to the team: ${first}` : first;
     };
     const head = (side: string, x: (typeof list)[number]) => `${side}, ${x.who === p ? 'lead ' : ''}call ${x.i + 1}${x.who === p && x.what
       ? ` (their ${x.what})` : ''}: `;

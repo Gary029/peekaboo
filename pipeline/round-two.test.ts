@@ -83,3 +83,20 @@ test('the script holds the habit that we train against, also a start or the Oper
       const has = Array.from({ length: 60 }, (_, i) => script(d, live, usual[`${t}|${m}`]?.sites ?? [], t, m, l[4] as 'attack', i + 1, { calls, people: o.people! })).some((s) => s.lines.some((x) => x.player === l[5] && /: (?:Operator|Start here)/.test(x.text)));
       assert.ok(has, `${t} ${m}: ${h}`); } }
 });
+
+// Found in the blind scoring round that followed.
+test('an agent of theirs that dies is counted, and "as sarie" says who asks', () => {
+  const n = after('haven', 'defend', 'their jett is dead');
+  assert.deepEqual([n.us, n.them], [5, 4]);
+  assert.match(ask(sen, '', 'What do I do on call 1 as sarie?'), /^Call 1, you: /);
+  assert.match(ask(sen, '', 'Where do I stand on defence as yunie?'), /^On defence you hold /);
+});
+test('a habit that two of their players showed on one agent names both', () => {
+  const c = of(':3', 'lotus').calls.find((x) => /Haunt/.test(x.title));
+  if (c) assert.match(c.detail, /Kestrel or LunaFox, whoever is on Fade/);
+});
+test('a rewritten call about a teammate is the leader\'s to say, not to do', () => {
+  const five = ourFive(d, live, 'haven'), team = fly.team, calls = pickCalls(d, usual, live, team, 'haven', five, last).map((c, i) => (i ? c : { ...c, detail: c.detail.replace(/leads\. .*$/s, 'leads. gia smokes B first as a fake. Then go to C Site.') })),
+    lead = five.find((p) => calls[0].detail.startsWith(p.name))!, job = jobsFor(d, live, team, 'haven', calls, five, calls.map(() => null), calls.map(() => [])).find((j) => j.player === lead.player)!;
+  if (lead.name !== 'gia') assert.match(job.text, /say it to the team: gia smokes B first as a fake\./);
+});

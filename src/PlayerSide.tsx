@@ -126,6 +126,7 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
         </>}
         {tries.length > 0 && <button type="button" onClick={undo}>Undo the last one</button>}
       </div>
+      {!done && <p className="small">This counts your own job, not the call. The call failed but you did your part? Press "I did my job".</p>}
       <ol className="tries" aria-label="My tries">{Array.from(
         { length: TRIES },
         (_, i) => <li key={i}

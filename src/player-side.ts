@@ -100,7 +100,7 @@ export function aboutPlan(o: Orders, said: string, heard: string[]): boolean {
   const kind = planAsk(t);
   if (kind && kind !== 'rush_place') return true;
   // Advice for the moment that they watch.
-  if (/^ (?:so |and |ok )*(?:what|where) (?:should|do|can) we (?:do|go|expect)(?: here| there)? $|\b(?:should|do|can) we rotate\b/.test(t)) return false;
+  if (/^ (?:so |and |ok )*(?:what|where) (?:should|do|can) we (?:do|go|expect)(?: here| there)? $|\b(?:should|do|can) we rotate\b|^ (?:so |and |ok )*(?:what now|now what|what next|and now|whats? the play)(?: boo)? $/.test(t)) return false;
   // "Next" and "now" are about this round, and so is a place or a number that somebody sees: only "if" and "when" make it a question about the plan.
   if (!asks || !(ours || usual) || /\b(?:next|now|likely|this round|seconds? (?:in|left))\b/.test(t.replace(/\bnext (?:to|match|game)\b|\b(?:buy|save|force)\b.*\bthis round\b/g, '').replace(/^( call [1-3] .*| if .*)\bnow\b/, '$1'))) return false;
   const seen = heard.filter((x) => !/^(?:Asking about|They (?:attack|defend)$|I count only|I need a place|You said "no"|An Operator alone|Nothing new|I did not hear the place)/.test(x));

@@ -9,6 +9,7 @@ import { draft, findHabits, proof, type Card, type CardKind, type Habit } from '
 import { CLOUD9_GC, type MapData, type UsualData, type WatchData } from './data.ts';
 import { findUsual, usualProof, usualTitle } from './usual.ts';
 import { hasServer, list, LocalOnly, open, remove, save, type Plan, type Saved } from './plans.ts';
+import { only } from './plan-copy.ts';
 import { chatText, drillSteps, watchCsv, type Sheet } from './exports.ts';
 import { saveFile } from './save-file.ts';
 import { lostPistolSay, pistolLines, pistolWins } from './pistol-logic.ts';
@@ -90,6 +91,14 @@ function keptDrafts(): Record<string, Draft> {
     return Object.fromEntries(Object.entries(all).filter(([, x]) => Array.isArray(x?.plan?.cards) && typeof x.plan.map === 'string'));
   } catch { return {}; }
 }
+/** The saved plan that was open last for each match, so a reload shows it again and not our first idea. */
+const OPEN = 'peekaboo.open';
+function openedLast(key: string, all: Saved[]): Saved | undefined {
+  try { const id = (JSON.parse(localStorage.getItem(OPEN) ?? '{}') as Record<string, string>)[key]; return all.find((s) => s.id === id); } catch { return undefined; }
+}
+function rememberOpen(key: string, id: string | null) {
+  try { const all = JSON.parse(localStorage.getItem(OPEN) ?? '{}') as Record<string, string>; if (id) all[key] = id; else delete all[key]; localStorage.setItem(OPEN, JSON.stringify(all)); } catch { /* only this visit */ }
+}
 function keepDraft(key: string, draft: Draft | null) {
   const all = keptDrafts();
   if (!draft && !all[key]) return;
@@ -167,8 +176,9 @@ export function PlanView({
   };
   // Words that are not saved yet stay in this browser, so a reload does not lose them. An opened link comes first.
   const [kept] = useState(() => (new URLSearchParams(location.search).has('plan') ? undefined : keptDrafts()[`${match.team}|${match.map}`]));
-  const [plan, setPlan] = useState<Plan>(() => kept?.plan ?? fresh(match.team, match.map)), [saved, setSaved] = useState<Saved | null>(kept?.saved ?? null);
-  const [mine, setMine] = useState<Saved[]>(list), [say, setSay] = useState(kept ? BACK : ''), [busy, setBusy] = useState(false), [sure, setSure] = useState(
+  const [reopened] = useState(() => (kept || new URLSearchParams(location.search).has('plan') ? undefined : openedLast(`${match.team}|${match.map}`, list())));
+  const [plan, setPlan] = useState<Plan>(() => kept?.plan ?? (reopened ? { ...only(reopened), cards: slots(reopened.cards) } : fresh(match.team, match.map))), [saved, setSaved] = useState<Saved | null>(kept?.saved ?? reopened ?? null);
+  const [mine, setMine] = useState<Saved[]>(list), [say, setSay] = useState(kept ? BACK : reopened ? `Your saved plan is open: ${reopened.title}.` : ''), [busy, setBusy] = useState(false), [sure, setSure] = useState(
     false);
   const [hours, setHoursOnly] = useState(() => {
     try {
@@ -206,6 +216,7 @@ export function PlanView({
     setSure(false);
     history.replaceState(null, '', s.id.startsWith('local-') ? location.pathname + location.hash : `?plan=${s.id}`);
     const t = teams.find((x) => data.teams[x] === p.opponent);
+    if (t) rememberOpen(`${t}|${p.map}`, s.id);
     if (t && maps.includes(p.map)) onMatch({ team: t, map: p.map });
   };
   const run = async (job: () => Promise<string>) => {
@@ -233,7 +244,7 @@ export function PlanView({
 
   const move = (t: string, m: string) => {
     drafts.current.set(`${team}|${map}`, { plan, saved });
-    const next = drafts.current.get(`${t}|${m}`) ?? keptDrafts()[`${t}|${m}`] ?? { plan: fresh(t, m), saved: null };
+    const back = openedLast(`${t}|${m}`, list()), next = drafts.current.get(`${t}|${m}`) ?? keptDrafts()[`${t}|${m}`] ?? (back ? { plan: { ...only(back), cards: slots(back.cards) }, saved: back } : { plan: fresh(t, m), saved: null });
     setPlan(next.plan);
     setSaved(next.saved);
     setSay('');
@@ -283,6 +294,7 @@ export function PlanView({
     // Only this plan: words written for other opponents stay.
     drafts.current.delete(`${team}|${map}`);
     keepDraft(`${team}|${map}`, null);
+    rememberOpen(`${team}|${map}`, null);
     setAgain(false);
     setPlan(fresh(match.team, match.map));
     setSaved(null);

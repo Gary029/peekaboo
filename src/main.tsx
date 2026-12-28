@@ -162,7 +162,10 @@ function Game({
     const { team, map } = firstMatchUp(data);
     return { team, map };
   }, [chosen, data]);
-  const [screen, setScreen] = useState<Screen>(asked), [mode, setMode] = useState<LiveMode>('live'), [orders, setOrders] = useState<Orders | null>(
+  const [screen, setScreen] = useState<Screen>(asked), tabNames: Record<Screen, string> = { pe: 'Know it', plan: 'Match plan', boo: 'Surprises', live: 'Talk to Boo', pistol: 'Pistol rounds', spike: 'Where they plant', bots: 'Practice round', map: 'The map', me: 'My page', add: 'Add matches' };
+  // The tab says which screen is open.
+  useEffect(() => { document.title = `${tabNames[screen]} · Peekaboo`; }, [screen]);
+  const [mode, setMode] = useState<LiveMode>('live'), [orders, setOrders] = useState<Orders | null>(
     null), [cheer, setCheer] = useState({
     boo: 0,
     pe: 0,

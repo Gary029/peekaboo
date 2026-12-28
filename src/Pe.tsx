@@ -133,7 +133,7 @@ export function PeView({
       </div>
       <p>{ours
         ? `What an opponent would learn about Cloud9 GC on ${g.name}.`
-        : `What ${name}'s players repeat on ${g.name}, and other teams do less.`} The clearest come first in each
+        : `What ${name}${name.endsWith('s') ? "'" : "'s"} players repeat on ${g.name}, and other teams do less.`} The clearest come first in each
         group.</p>
       {loss && entry && <OurLoss file={lookBack!} entry={entry} game={loss} name={name} mapName={g.name} onPlan={onPlan} />}
       {say && !answer && <SoWhat {...say} />}

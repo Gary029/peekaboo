@@ -132,6 +132,11 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
       }
     }
     if (/\bi (?:am|just|have)? ?(?:dead|died)\b/.test(t)) less('us', 1);
+    // "Their Jett is dead", "killed the sova": an agent of theirs, by its name.
+    if (!ours && !theirs) for (const a of new Set(d.abilities.map((r) => r[4]))) {
+      const m = t.match(new RegExp(`\\b(?:their|the|enemy) ${a} (?:is |has |got )?(?:dead|down|died|killed)\\b|\\b(?:killed|got|traded) (?:their|the) ${a}\\b|\\b${a} (?:dead|down)\\b`));
+      if (m && !/\b(?:our|my)\b/.test(m[0])) { less('them', 1); t = t.replace(m[0], ' '); }
+    }
     // "We are three, they are four": both sides in one sentence, so it is not a number at a site.
     const both = t.match(/\bwe are ([1-5])\b.*\bthey are ([1-5])\b(?! (?:at|on|near|in))/), turned = t.match(/\bthey are ([1-5])\b.*\bwe are ([1-5])\b(?! (?:at|on|near|in))/);
     if (both ?? turned) {
@@ -373,6 +378,6 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     t.replace(/\b(?:we|us|they|in|and|now|left|alive|of us|so)\b/g, ' ').replace(/\s+/g, ' ')) && !/\b(?:what|who|where|how|should|do)\b/.test(t)) heard.push(
     'I did not hear the place: say for example "three at B"');
   if (!heard.length && /\b(?:nothing|quiet|slow|no info)\b/.test(t)) heard.push('Nothing new');
-  const ask = /\b(what|where|which|who|how|next|likely|expect|should)\b/.test(t);
+  const ask = /\b(what|where|which|who|how|next|likely|expect|should|now)\b/.test(t);
   return { now, heard, ask: ask || heard.length > 0, ...(guessed && group && now.stand[group] ? { guess: group } : {}) };
 }

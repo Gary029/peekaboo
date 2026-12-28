@@ -25,14 +25,17 @@ export function runOfHold(g: MapInfo, floor: Floor, o: CallOrders, call: number)
 /** Who holds a site, and who of the others can be there first. */
 function helpFor(floor: Floor, c: CallRun, round: Pick<Round, 'ourPaths'>, g: MapInfo, site: string, t: number) {
   const cell = siteCell(g, floor, g.places.findIndex((p) => p.name === site)), k = Math.round(t / TICK),
-    far = c.names.flatMap((name, i) => (c.hold!.sites[i] === site ? [] : [{ name, s: Math.round(floor.apart(round.ourPaths[i][Math.min(k, round.ourPaths[i].length - 1)], cell) / SPEED) }])).sort((a, b) => a.s - b.s);
-  return { there: c.names.filter((_, i) => c.hold!.sites[i] === site), next: far[0] as { name: string; s: number } | undefined };
+    alive = (i: number) => round.ourPaths[i].length > k,
+    far = c.names.flatMap((name, i) => (c.hold!.sites[i] === site || !alive(i) ? [] : [{ name, s: Math.round(floor.apart(round.ourPaths[i][Math.min(k, round.ourPaths[i].length - 1)], cell) / SPEED) }])).sort((a, b) => a.s - b.s);
+  return { there: c.names.filter((_, i) => c.hold!.sites[i] === site && alive(i)), next: far[0] as { name: string; s: number } | undefined };
 }
 
 /** What came out of a round of our defence call. Nobody shoots, so it names no winner. */
 export function resultOfHold(g: MapInfo, floor: Floor, c: CallRun, round: Pick<Round, 'ourPaths' | 'theirs' | 'meets'>, name: (p: string) => string): string[] {
+  // A player marked as out has a shorter path, and holds nothing.
+  const here = (i: number) => round.ourPaths[i].length >= round.theirs[0].path.length;
   const h = c.hold!, cue = h.foe ? cueOf(c, round.theirs, g.near, name) : null, full = fullAt(g, floor, round.theirs), met = round.meets[0], where = g.places[h.place]?.name;
-  return [`${[...new Set(h.sites)].sort().map((x) => `${said(c.names.filter((_, i) => h.sites[i] === x))} held ${x}`).join('. ')}.`,
+  return [`${[...new Set(h.sites)].sort().map((x) => `${said(c.names.filter((_, i) => h.sites[i] === x && here(i))) || 'Nobody'} held ${x}`).join('. ')}.`,
     ...(h.foe && h.ability ? [cue === null ? `No ${nice(h.ability)}${where ? ` from ${where}` : ''} this time.` : `${name(h.foe)}'s ${nice(h.ability)} came${where ? ` from ${where}` : ''} after ${Math.round(cue)} seconds.`] : []),
     ...(h.foe && !h.ability ? [cue === null ? `${h.foe} was not at ${where} this time.` : `${h.foe} was at ${where} after ${Math.round(cue)} seconds: one player, not the team.`] : []),
     full ? `Three of them were near ${full.site} after ${Math.round(full.t)} seconds.` : 'They were never three near one site.',

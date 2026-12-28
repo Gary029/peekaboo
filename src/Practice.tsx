@@ -779,6 +779,7 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
           <button type="button" onClick={() => (run?.hold ? setHolds100(tryHoldMany(foes, run, home)) : run ? setCalls100(tryCallMany(foes, run, home)) : setMany(tryMany(setup)))}>Try {MANY} rounds{run && ` of call ${run.call + 1}`}</button>
           <button type="button" onClick={() => onPractise(card())}>Put this round in the match plan</button>
         </div>
+        {run && someOut && <p className="small">Try {MANY} rounds plays all five of us, also the ones you marked as out.</p>}
         {run && calls100 && <div className="many" role="status">
           <h3>Call {run.call + 1} in {calls100.rounds} rounds</h3>
           {calls100.early > 0 && <p><b>In {calls100.early} rounds their Operator saw one of us before we could switch.</b> Look from another place first, or smoke that view.</p>}

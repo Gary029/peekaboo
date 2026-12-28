@@ -36,7 +36,8 @@ with sync_playwright() as w:
     page.reload()
     page.locator('.versus').wait_for()
     plan()
-    assert other not in card.locator('.way-in').inner_text()
+    # The plan that was saved last is open again after a reload.
+    assert other in card.locator('.way-in').inner_text()
     page.locator('.saved button').first.click()
     card.locator('.way-in', has_text=other).wait_for()
     page.evaluate("document.querySelectorAll('details.fold').forEach((d) => { d.open = true; })")

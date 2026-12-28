@@ -717,7 +717,8 @@ h3 {
 .bars span {
   position: absolute;
   inset: 0 auto 0 0;
-  background: #2f86c4;
+  /* Dark enough for the cream label on it: 5 to 1. */
+  background: #236a9e;
 }
 
 .bars .them span {
@@ -2246,6 +2247,20 @@ details summary {
   font-size: 14px;
   font-weight: 600;
   min-height: 32px;
+}
+
+/* A finger needs 44 px. */
+@media (pointer: coarse), (max-width: 760px) {
+  .card details summary {
+    min-height: 44px;
+  }
+
+  label:has(> input[type='checkbox']) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+  }
 }
 
 .plan > .card {

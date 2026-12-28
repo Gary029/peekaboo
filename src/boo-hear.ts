@@ -85,7 +85,7 @@ function plainly({ h, me, o }: Asked): Topic | null {
 }
 export function hearBoo(who: From, said: string): Ask {
   // "I'm sarie, what is my job": the sentence says who asks.
-  const name = said.match(/\b(?:i'?m|i am|this is|i play|i'?m on)(?: playing| on)? (\w+)/i)?.[1].toLowerCase(), named = name ? who.o.jobs.find((j) => j.name.toLowerCase() === name) ?? who.o.jobs.find((j) => j.agent === name) : null,
+  const name = said.match(/\b(?:i'?m|i am|this is|i play|i'?m on|as)(?: playing| on)? (\w+)/i)?.[1].toLowerCase(), named = name ? who.o.jobs.find((j) => j.name.toLowerCase() === name) ?? who.o.jobs.find((j) => j.agent === name) : null,
     from = named ? { ...who, me: named.player } : who;
   const button = FIXED.get(said.trim().toLowerCase()), n = said.trim().split(/\s+/).length;
   // Our own buttons and the plain result of a try need no guess.
