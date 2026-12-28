@@ -39,6 +39,8 @@ const RULES: [RegExp, (m: string[]) => string[]][] = [
   [/^Still open\.$/, () => []],
   [/^\w (?:is|was) only \d+%, so do not rotate yet\.$/, () => ["I'm not sure yet. Don't rotate."]],
   [/^No sign yet\.$/, () => ['No sign yet.']],
+  [/^\d of them near \w(?:, \d of them near \w)*\.$/, (m) => [...m[0].matchAll(/(\d) of them near (\w)/g)].map((x) => `${word(x[1])[0].toUpperCase()}${word(x[1]).slice(1)} at ${x[2]}.`)],
+  [/^We have too few rounds like this for a chance\.$/, () => ["I haven't seen enough rounds like this."]],
   [/^Too few rounds like this to say\.$/, () => ["I haven't seen enough rounds like this."]],
   [/^(?:Next, watch|Watch) for (.+)$/, (m) => ['Watch for', ...two(m[1])]],
   [/^I only have a few rounds, but look for (.+)$/, (m) => ["I've only seen a few rounds, but watch for", ...two(m[1])]],

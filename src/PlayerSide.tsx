@@ -108,7 +108,7 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
         : ''}</option>)}</select></label></div>
     {job && <>
       <div ref={box} className={`bubble${done && good >= ENOUGH_GOOD ? ' sure' : ''}`} aria-live="polite"><p className="job">{told
-        || jobText(orders, me)}</p></div>
+        || jobText(orders, me)}</p>{told && !told.includes(jobText(orders, me)) && <p className="small"><b>Your job:</b> {jobText(orders, me)}</p>}</div>
       {heard && <p className="heard"><span>You: "{heard}"</span></p>}
       {near.length > 0 && <div className="tokens" role="group" aria-label="Did you mean">{near.map((q) => <button key={q}
         type="button"

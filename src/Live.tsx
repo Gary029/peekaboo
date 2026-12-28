@@ -129,14 +129,14 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     if (!s.trim()) return;
     const h = hear(data, map, current(), s);
     // A question for the plan changes nothing in the round.
-    const plan = !!orders && !stream && aboutPlan(orders, s, h.heard);
+    const plan = !!orders && !stream && aboutPlan({ ...orders, board: { side: h.now.side, stand: h.now.stand } }, s, h.heard);
     if (!plan) {
       setHeard({ said: s, got: h.heard, guess: h.guess });
       keep(h.now);
     } else if (h.heard.some((x) => /^\d of us, \d of them$/.test(x) || (/^\d of them near/.test(x) && !/\bif\b/i.test(s)))) keep(h.now); // "marceline died, who goes first now?" asks the plan and tells the round
     // A question about the opponent, not about the round: the match plan and the counts answer it.
     if (orders && !stream && (plan || aboutPast(s, h.heard))) {
-      const a = plan ? planAnswer(data, live, orders, s, me, spike) : hearPlayer(data, live, orders, s, me, spike);
+      const o = { ...orders, board: { side: h.now.side, stand: h.now.stand } }, a = plan ? planAnswer(data, live, o, s, me, spike) : hearPlayer(data, live, o, s, me, spike);
       if (a?.kind === 'answer') {
         setHeard({ said: s, got: ['A question for the match plan'] });
         setTold({ say: a.say, facts: [], clear: false });
@@ -408,8 +408,9 @@ function Training({ me, orders, spike, data, live, usual, match: { team, map }, 
       + 1, [t, setT] = useState<number | null>(null), [shown, setShown] = useState(false), [ran, setRan] = useState(
       false);
   const s = useMemo(
-    () => script(data, live, usual[`${team}|${map}`]?.sites ?? [], team, map, side, n),
-    [data, live, usual, team, map, side, n]
+    () => script(data, live, usual[`${team}|${map}`]?.sites ?? [], team, map, side, n,
+      { calls: orders?.calls.map((c) => c.habit ?? '') ?? [], people: usual[`${team}|${map}`]?.people ?? [] }),
+    [data, live, usual, team, map, side, n, orders]
   );
   const write = (list: boolean[]) => {
     const next = { ...readTries(), [key]: list };
@@ -453,7 +454,9 @@ function Training({ me, orders, spike, data, live, usual, match: { team, map }, 
         stop();
         setRan(true);
       }
-    } else if (!done && ran && r) write([...tries, r === 'good']);
+    } else if (tries.length && /\b(undo|take (?:it|that) back)\b/.test(w)) { write(tries.slice(0, -1)); setTold('Taken back.'); aloud('Taken back.'); }
+    else if (!done && ran && r) write([...tries, r === 'good']);
+    else if (!done && r && /work/.test(w)) setTold('Start a try first, then tell me how it went.');
     else if (!done && /\b(start|go|again|next|ready)\b/.test(w)) {
       setRan(false);
       setT(-5);
@@ -488,7 +491,7 @@ function Training({ me, orders, spike, data, live, usual, match: { team, map }, 
         : `Our answer worked in ${good} of ${TRIES}. Change the answer and run it again.`}</p></div>
       : <div className="bubble"><p>{t === null ? (ran ? 'Did our answer work?' : `Try ${n} of ${TRIES}`) : t < 0
         ? `Starts in ${-t}`
-        : `0:${String(t).padStart(2, '0')}`}</p></div>}
+        : `${t} seconds in`}</p></div>}
     <div className="actions">
       {done ? <button type="button" className="main" onClick={() => write([])}>Start ten new tries</button> : t !== null
         ? <button type="button" className="main" onClick={() => {
@@ -516,7 +519,7 @@ function Training({ me, orders, spike, data, live, usual, match: { team, map }, 
     {told && <p className="small" role="status">Boo: {told}</p>}
     {shown && !done && <><p className="small">Only for the teammates who copy them.</p>
       <ul className="facts">{s.site && <li><b>Go to {s.site}</b></li>}{s.lines.map((l, i) => <li key={i}
-        className={t !== null && t >= l.t ? 'past' : ''}><b>0:{String(l.t).padStart(2, '0')}</b> {l.text}
+        className={t !== null && t >= l.t ? 'past' : ''}><b>{l.t} s in</b> {l.text}
       </li>)}{!s.lines.length && <li>Nothing special this time. Play a normal round.</li>}</ul>
     </>}
     <p className="small">These are made-up rounds from real counts, not copies of one round. Each ability comes up about

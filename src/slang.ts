@@ -6,6 +6,7 @@ const WORDS: [RegExp, string][] = [
   [/\b(long|short|main|lobby|link|garden|tower) (a|b|c)(?= *$| (?:what|do|they|i|we|is|and|every|all|again|when|where|early|now)\b)/g, '$2 $1'],
   // One spelling for both sides of the ocean, so "on defense" is "on defence".
   [/\bdefense\b/g, 'defence'], [/\b(?:offense|offence)\b/g, 'attack'], [/\bpractice\b/g, 'practise'],
+  [/\bfrist\b/g, 'first'], [/\b(?:wich|whitch)\b/g, 'which'], [/\bgettin\b/g, 'getting'], [/\b(?:til|till)\b/g, 'until'], [/\bb4\b/g, 'before'],
   [/\bgonna\b/g, 'going to'], [/\bwanna\b/g, 'want to'], [/\b(?:gotta|gotto)\b/g, 'have to'], [/\b(?:rn|atm)\b/g, 'now'], [/\b(?:def|d side|on d)\b/g, 'on defence'],
   [/\b(?:atk|att|t side)\b/g, 'attack'], [/\bkj\b/g, 'killjoy'], [/\b(?:bomb|spike)\b/g, 'spike'], [/\b(?:nt|gg|yo|bro|boo|pls|plz|please|lol|lmao|fr|tbh|btw|ok|okay|hey|uh|um|just|like|really|actually|literally)\b/g, ' '],
   [/\bu\b/g, 'you'], [/\bur\b/g, 'your'], [/\br\b/g, 'are'], [/\by\b/g, 'why'], [/\bw\b/g, 'with'], [/\bdont\b/g, 'do not'], [/\bdoesnt\b/g, 'does not'], [/\bdidnt\b/g, 'did not'], [/\bcant\b/g, 'can not'],
@@ -21,7 +22,7 @@ export function slang(t: string, name = ''): string {
   let s = t;
   for (const [r, to] of WORDS) s = s.replace(r, to);
   // People also speak of themselves by name: "who trades leelee if I push".
-  if (name) s = s.replace(new RegExp(`\\b${name.toLowerCase()}\\b`, 'g'), 'me');
+  if (name) s = s.replace(new RegExp(`\\b${name.toLowerCase()}\\b`, 'g'), 'me').replace(/\b(does|should|will|can) me (?=[a-z])/g, (_, v) => `${v === 'does' ? 'do' : v} i `);
   return ` ${s.replace(/\s+/g, ' ').trim()} `;
 }
 

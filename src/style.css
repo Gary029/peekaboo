@@ -483,7 +483,7 @@ h3 {
 
 /* On a phone the map comes first, so the filters that few people change wait behind a button. */
 @media (max-width: 640px) {
-  .filters:not(.open) .extra {
+  .filters:not(.open) .rare {
     display: none;
   }
 

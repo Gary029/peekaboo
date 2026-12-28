@@ -6,7 +6,7 @@ import { CLOUD9_GC, type UsualData } from '../src/data.ts';
 import { ownSpawn } from '../src/cards.ts';
 import { mapData } from './bot-data.ts';
 import { loadUsual } from './usual-data.ts';
-import { lastMatch, MIN_LAST } from '../src/last-match.ts';
+import { lastMatch, MIN_LAST, type LastMatch } from '../src/last-match.ts';
 import { countMixes } from '../src/agent-types.ts';
 import { gapOf, MIN_GAMES, MIN_GAP, MIN_ROUNDS, usually, type Seen, type Usual } from './usual.ts';
 
@@ -45,6 +45,11 @@ for (const team of Object.keys(mapData.teams)) for (const map of
   const plants = of('site', 'attack'),
     speed = of('pace', 'attack'),
     all = plants.mine.length ? usually(plants.mine, plants.others).map(line) : [];
+  // Who played what in the team's latest match here. On another agent now, an old habit may not come.
+  const latest = seen.filter((s) => s.kind === 'stand' && s.team === team && s.map === map && s.who).sort((a, b) => began.get(b.game)!.localeCompare(began.get(a.game)!))[0]?.game,
+    agentNow = new Map(seen.filter((s) => s.game === latest && s.team === team && s.who).map((s) => [s.who, s.agent]));
+  const withNow = (l: LastMatch | undefined, who: string, agent: string) => { const a = agentNow.get(who);
+    return l && a && a !== agent ? { ...l, now: { agent: a, date: began.get(latest!)!.slice(0, 10) } } : l; };
   const people = (kind: 'first' | 'stand' | 'op', side: 'attack' | 'defend') => {
     const { mine, others } = of(kind, side);
     return [...Map.groupBy(mine, (s) => `${s.who}|${s.agent}`).values()].flatMap((rows) => {
@@ -53,7 +58,7 @@ for (const team of Object.keys(mapData.teams)) for (const map of
       if (base.length < 50) return [];
       const u = usually(rows, base).find((x) => kind !== 'stand' || !ownSpawn(side, x.choice));
       if (!u || u.games < MIN_GAMES || gapOf(u) < MIN_GAP) return [];
-      return [{ kind, side, player: rows[0].who, agent: rows[0].agent, ...line(u), gap: round(gapOf(u)), last: newest(rows, u) }];
+      return [{ kind, side, player: rows[0].who, agent: rows[0].agent, ...line(u), gap: round(gapOf(u)), last: withNow(newest(rows, u), rows[0].who!, rows[0].agent) }];
     });
   };
   const mine = comps.filter((c) => c.team === team && c.map === map && [

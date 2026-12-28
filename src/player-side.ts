@@ -1,11 +1,12 @@
 // Training for our own players: what the match plan says, and what a player can say to Boo between two tries.
+import { slang } from './slang.ts';
 import type { FoeWays } from '../pipeline/ways-types.ts';
 import type { WayIn } from './way-in.ts';
 import type { Spot } from './spots.ts';
 import type { LiveData } from '../pipeline/live.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';
 import { ASK_NAME } from './boo-answers.ts';
-import { planAsk } from './boo-plan.ts';
+import { countAt, planAsk } from './boo-plan.ts';
 import { hearBoo } from './boo-hear.ts';
 import { abilityKind } from './ability-kinds.ts';
 import { nice, type Card } from './cards.ts';
@@ -34,7 +35,8 @@ export type Orders = {
   /** What saving and buying did for all teams after a lost pistol. */ lostPistol?: string;
   /** Their player with the best kills and deaths, in one or two sentences. */ star?: string;
   /** Our last match here, when we lost it, and which of their habits came back. */ lossSay?: string;
-  /** What they buy after a lost round, in one or two sentences. */ money?: string | null
+  /** What they buy after a lost round, in one or two sentences. */ money?: string | null;
+  /** What was told about the round that they watch now. */ board?: { side: 'attack' | 'defend'; stand: Record<string, number> }
 };
 export type Ask = { kind: 'good' | 'bad' | 'undo' | 'job' | 'score' | 'none'; near?: string[] } | { kind: 'answer'; say: string };
 /** "Who's" is "who is", also when the microphone leaves out the mark. */
@@ -90,6 +92,7 @@ export const aboutPast = (said: string, heard: string[]) => heard.every((x) => /
 
 /** A question for the match plan while watching: about us, our calls, or what they usually do. What we see now ("three at A, where next?") stays a report. */
 export function aboutPlan(o: Orders, said: string, heard: string[]): boolean {
+  if (o.board?.side === 'defend' && countAt(slang(plain(said)))) return true;
   const t = plain(said), asks = said.includes('?') || /^ (?:so |and |but |ok |hey |boo |if [a-z ]+ |i am \w+ )*(?:who|what|wat|where|why|how|which|do|does|should|can|am|is|are|tell me|explain|my (?:job|role|part|task)|call [1-3])\b|\b(?:what|who|where|how|when) (?:do|does|should|is|are|will|am|can|if)\b/.test(t),
     // "Why C Site and not A Site" and "what if C Site is full" are about our calls, also without "we".
     ours = /\b(?:i|my|me|we|our|us|call|plan|coach)\b|^ (?:so |but |and )*(?:why (?:not )?[abc]\b|what if [abc](?: site)? (?:is|gets|looks) (?:full|stacked|closed)\b|(?:how many|what|which) (?:smokes?|flash\w*|util\w*) (?:do |for |on |to )|(?:save|use|keep) (?:the )?(?:util\w*|smokes?|flash\w*)\b.* or )/.test(t) || o.jobs.some((j) => t.includes(` ${j.name.toLowerCase()} `)), usual = /\b(?:how often|how many times|usually|normally|mostly|always|most)\b/.test(t);

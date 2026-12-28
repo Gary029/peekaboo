@@ -1,7 +1,7 @@
 // Part of Eka: our last games, the calls and the jobs.
 import { useState, type ReactNode } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
-import { fewRounds, joinDo, joinLead, splitDo, splitLead, sureness, titleWords, WE, weAttack, withSide, type Job, type Last, type Ours } from './match-plan.ts';
+import { fewRounds, joinDo, joinLead, splitDo, splitLead, sureness, titleWords, signWords, WE, weAttack, withSide, type Job, type Last, type Ours } from './match-plan.ts';
 import { siteIn } from './sites.ts';
 import { moveText } from './live-logic.ts';
 import { nice, type Card } from './cards.ts';
@@ -95,8 +95,8 @@ export function Call({ n, card, seen, five, home, before, proof, more, says, pic
   </>;
   const sure = sureness(card.habit, seen);
   if (!editing) return <article className={`card stop read${sure?.weak ? ' weak' : ''}`} aria-label={`Call ${n}`}>
-    <h4 className="call-head">Call {n}{weAttack(card.title) ? to && `: ${to}` : /\(they attack\)/.test(card.title) && ': defence'}{lead && <span>{lead.name} leads</span>}</h4>
-    {map?.(to)}{sure && <p className="sure">{sure.text}</p>}<p className="sign"><span>{says}</span> <b>{titleWords(card.title)}</b>{count(proof) && <small> {count(proof)}</small>}</p>
+    <h4 className="call-head">Call {n}{weAttack(card.title) ? to && `: ${to}` : ': defence'}{lead && <span>{lead.name} leads</span>}</h4>
+    {map?.(to)}{sure && <p className="sure">{sure.text}</p>}<p className="sign"><span>{says}</span> <b>{signWords(card.title)}</b>{count(proof) && <small> {count(proof)}</small>}</p>
     {we && <ul className="do">{steps(we, careful).map((s) => <li key={s}>{s}</li>)}</ul>}
     {why && <p className="why-site"><b>Why {to} first:</b> {why}</p>}
     {way}

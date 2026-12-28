@@ -43,7 +43,8 @@ import {
   timing
 } from './match-plan.ts';
 import { Call, Jobs, LastTime } from './MatchPlan.tsx';
-import { fewRounds, jobDrift, sureness, WE } from './match-plan.ts';
+import { fewRounds, holdOf,
+  jobDrift, sureness, WE } from './match-plan.ts';
 import { SpotList, SpotPicker } from './Spots.tsx';
 import { packCards, spotCard, spotsOf, spotText } from './spots.ts';
 import { careful, coversFor, isWayCard, NO_WAY, onWay, siteOfCall, smokeIdea, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
@@ -79,6 +80,22 @@ export type Check = {
   others: number;
   spread: [before: number, next: number, habits: number][]
 };
+
+const DRAFTS = 'peekaboo.drafts', BACK = 'Your words from last time are back. They are not saved yet: press Save plan to keep them.';
+type Draft = { plan: Plan; saved: Saved | null };
+/** Plans with words that nobody saved yet, one for each opponent and map. */
+function keptDrafts(): Record<string, Draft> {
+  try {
+    const all = JSON.parse(localStorage.getItem(DRAFTS) ?? '{}') as Record<string, Draft>;
+    return Object.fromEntries(Object.entries(all).filter(([, x]) => Array.isArray(x?.plan?.cards) && typeof x.plan.map === 'string'));
+  } catch { return {}; }
+}
+function keepDraft(key: string, draft: Draft | null) {
+  const all = keptDrafts();
+  if (!draft && !all[key]) return;
+  if (draft) all[key] = draft; else delete all[key];
+  try { localStorage.setItem(DRAFTS, JSON.stringify(all)); } catch { /* only this visit */ }
+}
 
 /** Eka: the match plan, the practice plan, saved plans and pages to print. */
 export function PlanView({
@@ -148,11 +165,10 @@ export function PlanView({
       ])
     };
   };
-  const [plan, setPlan] = useState<Plan>(() => fresh(
-    match.team,
-    match.map
-  )), [saved, setSaved] = useState<Saved | null>(null);
-  const [mine, setMine] = useState<Saved[]>(list), [say, setSay] = useState(''), [busy, setBusy] = useState(false), [sure, setSure] = useState(
+  // Words that are not saved yet stay in this browser, so a reload does not lose them. An opened link comes first.
+  const [kept] = useState(() => (new URLSearchParams(location.search).has('plan') ? undefined : keptDrafts()[`${match.team}|${match.map}`]));
+  const [plan, setPlan] = useState<Plan>(() => kept?.plan ?? fresh(match.team, match.map)), [saved, setSaved] = useState<Saved | null>(kept?.saved ?? null);
+  const [mine, setMine] = useState<Saved[]>(list), [say, setSay] = useState(kept ? BACK : ''), [busy, setBusy] = useState(false), [sure, setSure] = useState(
     false);
   const [hours, setHoursOnly] = useState(() => {
     try {
@@ -202,6 +218,8 @@ export function PlanView({
   const load = (id: string) => run(async () => {
     const { plan: s, kept } = await open(id);
     show(s);
+    const draft = Object.values(keptDrafts()).find((x) => x.saved?.id === s.id && x.saved.version === s.version);
+    if (draft) { setPlan(draft.plan); return BACK; }
     if (s.unsent) return 'Plan opened, with changes that are only in this browser. Save again to send them.';
     if (kept) return `Someone changed this plan after you did. This is their version. Yours is under Saved plans as "${kept.title}".`;
     return s.key || s.id.startsWith('local-')
@@ -215,7 +233,7 @@ export function PlanView({
 
   const move = (t: string, m: string) => {
     drafts.current.set(`${team}|${map}`, { plan, saved });
-    const next = drafts.current.get(`${t}|${m}`) ?? { plan: fresh(t, m), saved: null };
+    const next = drafts.current.get(`${t}|${m}`) ?? keptDrafts()[`${t}|${m}`] ?? { plan: fresh(t, m), saved: null };
     setPlan(next.plan);
     setSaved(next.saved);
     setSay('');
@@ -264,6 +282,7 @@ export function PlanView({
   const startNew = () => {
     // Only this plan: words written for other opponents stay.
     drafts.current.delete(`${team}|${map}`);
+    keepDraft(`${team}|${map}`, null);
     setAgain(false);
     setPlan(fresh(match.team, match.map));
     setSaved(null);
@@ -304,7 +323,7 @@ export function PlanView({
   const auto = useMemo(() => jobsFor(data, live, team, map, calls, five, wayIns.map((w) => w?.from ?? null), covers), [data, live, team, map, plan.cards, five, wayIns, covers]);
   const jobs = auto.map((j) => {
     const own = plan.cards.find((c) => c.kind === 'job' && c.habit === `job|${j.player}`);
-    return { ...j, text: own ? own.detail : j.text, edited: !!own, drift: own ? jobDrift(own.detail, j.name, calls, five) : '' };
+    return { ...j, post: (own && holdOf(own.detail)) ?? j.post, text: own ? own.detail : j.text, edited: !!own, drift: own ? jobDrift(own.detail, j.name, calls, five) : '' };
   });
   const dangers = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, people, team, map, wayIns[i]!, c.detail, covers[i], wayIns.find((w, k) => w && k !== i)) : ''));
   // Boo reads the same calls and jobs to our players, with the coach's own words.
@@ -358,6 +377,7 @@ export function PlanView({
   const changed = !!saved && (plan.title !== saved.title || plan.notes !== saved.notes || packedCards(plan.cards)
     !== packedCards(slots(saved.cards)));
   const first = useMemo(() => fresh(match.team, match.map), [match]), unsaved = saved ? changed : plan.title !== first.title || plan.notes !== first.notes || packedCards(plan.cards) !== packedCards(first.cards);
+  useEffect(() => { if (match.team === team && match.map === map) keepDraft(`${team}|${map}`, unsaved ? { plan, saved } : null); }, [plan, saved, unsaved, match]);
   const filled = calls.map((c, i) => ({ ...c, label: `Call ${i + 1}` })).filter((c) => c.title.trim()),
     more = [
       { ...plan.cards[HIDE], label: 'Ours to change' },

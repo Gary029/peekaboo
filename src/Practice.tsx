@@ -15,6 +15,7 @@ import { merge } from './own-rounds.ts';
 import type { Orders } from './player-side.ts';
 import {
   aboutOf,
+  unplayed,
   forTypical,
   operatorOf,
   typicalTeam,
@@ -24,6 +25,7 @@ import {
   ENOUGH,
   fileNames,
   FULL,
+  nearSite,
   holds,
   MANY,
   playRound,
@@ -343,6 +345,8 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
     here = orders?.team === match.team && orders.map === match.map ? orders : null,
     runs = useMemo(() => (!here ? [] : side === 'defend' ? (here.ways ?? []).flatMap((w) => runOfCall(g, floor, here, w) ?? []) : here.calls.flatMap((_, i) => runOfHold(g, floor, here, i) ?? [])), [here, side, g, floor]),
     choices = useMemo(() => (here ? here.calls.flatMap((c, i) => { const way = here.ways?.find((w) => w.call === i); return way ? [{ i, text: way.site, side: 'defend' as Side }] : weAttack(c.title) || !runOfHold(g, floor, here, i) ? [] : [{ i, text: 'defence', side: 'attack' as Side }]; }) : []), [here, g, floor]),
+    // Our attack calls without a way in have no route to walk.
+    noWay = here ? here.calls.flatMap((c, i) => (c.title.trim() && weAttack(c.title) && !here.ways?.some((w) => w.call === i) ? [i + 1] : [])) : [],
     speedSet = useRef(false),
     drawn = (to: number[][] | ((p: number[][]) => number[][])) => { setRun(null); setEye(''); setPlan(to); },
     tryCall = (c: CallRun) => { setWho('plan'); setRun(c); setPlan(c.stops); setEye(me && c.names.includes(me) ? me : c.names[c.first]); setOurs(true); setFind(true); setSurprise(false); if (!speedSet.current) setFast(1); setSniper(operatorOf(orders?.calls[c.call]?.habit)?.player ?? ''); setT(clock.current = 0); setPlaying(true); toMap(); };
@@ -386,6 +390,8 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
   const left = useMemo(() => ({ ...now, ourPaths: now.ourPaths.map((p, i) => (outs[`us${i}`] === undefined ? p : p.slice(0, Math.floor(outs[`us${i}`] / TICK) + 1))),
       meets: now.meets.filter((m) => m.t <= Math.min(outs[`us${m.ours}`] ?? LENGTH, outs[`foe${m.theirs}`] ?? LENGTH)) }), [now, outs]), someOut = Object.keys(outs).length > 0,
     outNames = run ? run.names.filter((_, i) => outs[`us${i}`] !== undefined) : [], cue = run ? cueOf(run, now.theirs, g.near, name) : null;
+  // Who is out throws nothing any more.
+  const madeCasts = (acted?.casts ?? []).filter((x) => (outs[`us${x.who}`] ?? Infinity) > x.t);
   const gone = (id: string) => outs[id] !== undefined && outs[id] <= t,
     wiped = (['foe', 'us'] as const).flatMap((team) => {
       const n = team === 'foe' ? now.theirs.length : ourPaths.length,
@@ -422,6 +428,9 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
     setPlaying(false);
   }, [theirs, ourBots, who]);
   useEffect(() => { setMany(null); }, [plan]);
+  // The answer stands below the settings: bring it to the eye.
+  const manyBox = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (many) manyBox.current?.scrollIntoView({ block: 'nearest' }); }, [many]);
   useEffect(() => { setCalls100(null); setHolds100(null); }, [foes, run]);
   useEffect(() => {
     setMany(null);
@@ -654,6 +663,7 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
         <h3>Practise our call</h3>
         <div className="actions">{choices.map((c) => <button key={c.i} type="button" className={run?.call === c.i ? 'main' : ''} aria-pressed={run?.call === c.i}
           onClick={() => { const x = runs.find((r) => r.call === c.i); if (x) tryCall(x); else onWant(c.i, c.side); }}>Call {c.i + 1}: {c.text}</button>)}</div>
+        {noWay.length > 0 && <p className="small">Call {noWay.join(' and ')} {noWay.length > 1 ? 'have' : 'has'} no way in yet, so {noWay.length > 1 ? 'they are' : 'it is'} not here. Choose one under the call in the match plan.</p>}
         {run && <label>Follow<select value={eye} onChange={(e) => setEye(e.target.value)}>
           <option value="">Everyone</option>{run.names.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
         {run && <button type="button" className="link" onClick={() => { setPlaying(false); setT(clock.current = 0); drawn(side === 'defend' ? all(0) : spread()); }}>End the call and draw a plan</button>}
@@ -721,8 +731,8 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
         {wiped && <p className="wiped" role="status">{wiped.out === 'foe' ? data.teams[match.team] : 'Cloud9 GC'}: all
           out!</p>}
         {run && t >= LENGTH && <div className="result" role="status"><h3>Result of call {run.call + 1}</h3>
-          <ul>{outNames.length > 0 && <li>You marked {outNames.length === 5 ? 'all five of us' : outNames.join(', ')} as out.</li>}{(outNames.length === 5 ? [] : run.hold ? resultOfHold(g, floor, run, left, name) : resultOf(g, run, left, name, { ...acted, cue, casts: ours ? acted?.casts : undefined, plain: someOut ? undefined : bare, fell })).map((x) => <li key={x}>{x}</li>)}</ul>
-          <p><b>Next time:</b> {outNames.length === 5 ? 'Nobody of us is left, so there is nothing to compare. Press New round.' : nextStep(g, floor, run, left, { casts: ours ? acted?.casts ?? [] : [] }, name, helper)}</p></div>}
+          <ul>{outNames.length > 0 && <li>You marked {outNames.length === 5 ? 'all five of us' : outNames.join(', ')} as out.</li>}{(outNames.length === 5 ? [] : run.hold ? resultOfHold(g, floor, run, left, name) : resultOf(g, run, left, name, { ...acted, cue, casts: ours ? madeCasts : undefined, plain: someOut ? undefined : bare, fell })).map((x) => <li key={x}>{x}</li>)}</ul>
+          <p><b>Next time:</b> {outNames.length === 5 ? 'Nobody of us is left, so there is nothing to compare. Press New round.' : nextStep(g, floor, run, left, { casts: ours ? madeCasts : [], switchAt: acted?.switchAt, goAt: acted?.goAt }, name, helper)}</p></div>}
         <h3 className="part">What happened</h3>
         <ol className="log" ref={list} tabIndex={0} aria-label="Calls and meetings so far">{lines.map((l, i) =>
           <li key={i} className={l.boo ? 'boo' : l.foe === null ? 'met' : l.foe ? 'foe' : 'us'}>
@@ -742,7 +752,7 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
       <div className="side">
         {run && <div className="ourcalls">
           <h3>About this round</h3>
-          {run.hold && <p className="small">Each of us walks to the site in their job and stays there. {run.hold.ability && `The round is one in which ${name(run.hold.foe)}'s ${nice(run.hold.ability)} comes. `}We look for a round in which three of them come to one site, so you can practise the move. Three of them within about 24 m of a site is the sign to move.</p>}
+          {run.hold && <p className="small">Each of us walks to the site in their job and stays there. {!!run.hold.unsure?.length && <><b>Check the job of {run.hold.unsure.join(' and ')}:</b> it names no site on defence, so they stand at {run.hold.sites[run.names.indexOf(run.hold.unsure[0])]} here. </>}{run.hold.foe && !run.hold.ability && (cue === null ? <b>In this round {run.hold.foe} is not there. Press New round for one that fits. </b> : `The round is one in which ${run.hold.foe} is at ${placeName(run.hold.place)}. `)}{run.hold.ability && `The round is one in which ${name(run.hold.foe)}'s ${nice(run.hold.ability)} comes. `}We look for a round in which three of them come to one site, so you can practise the move. Three of them within about 24 m of a site is the sign to move.</p>}
           {run && !!acted?.casts.length && <div className="actions"><button type="button" aria-pressed={ours} className={ours ? 'main' : ''}
             onClick={() => { setOurs(!ours); setT(clock.current = 0); setPlaying(true); toMap(); }}>{ours ? 'Our abilities: on' : 'Our abilities: off'}</button></div>}
           {run && need && (theirs.find((b) => b.player === need.player)?.agent !== need.agent
@@ -751,7 +761,8 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
           {run?.peek && <p className="small">{run.peek.who.map((i) => run.names[i]).join(' and ')} look at {run.peek.at} first and the others wait. {cue === null ? <b>In this round it is not there. Press New round for one that fits.</b> : `The round is one in which ${run.peek.ability ? `${name(run.peek.foe)}'s ${nice(run.peek.ability)}` : run.peek.foe} is there.`} It is shorter than a real one: in the match you have until the time in the call.</p>}
           {run && !run.hold && need && need.ability !== 'operator' && !run.peek && !run.look && <p className="small"><b>Not played here:</b> waiting for {name(need.player)}'s {nice(need.ability)}, or shooting it. All of ours go at once, so practise that part in a custom game.</p>}
           {run && !run.hold && <p className="small">{leftOut.length > 0 && <><b>In the jobs, but not played here:</b> {leftOut.join(', ')}. </>}All of ours walk together, so this does not show who goes first and who goes last.</p>}
-          {run?.look && <p className="small">We stand at {run.look.at} first and look. The round is one in which {run.look.site} is full: {FULL} or more of them near it.</p>}
+          {run && !run.hold && unplayed(orders?.calls[run.call]?.detail ?? '', run).length > 0 && <p className="small"><b>In the call, but not played here:</b> {unplayed(orders?.calls[run.call]?.detail ?? '', run).join(', ')}. Practise that part in a custom game.</p>}
+          {run?.look && acted?.switchAt != null && nearSite(g, now.theirs, run.look.site, acted.switchAt) < FULL ? <p className="small"><b>This round does not fit the call:</b> {run.look.site} is not full when we look. Press New round for one that fits.</p> : run?.look && <p className="small">We stand at {run.look.at} first and look. The round is one in which {run.look.site} is full: {FULL} or more of them near it.</p>}
           {run && !!acted?.casts.length && <p className="small">Our smoke and flash reach as far as we set them: about {SMOKE_REACH * 4} m and {FLASH_REACH * 4} m. A flash blinds for {BLIND} seconds.</p>}
         </div>}
         {armed.length > 0 && <div className="ourcalls" role="group" aria-label="Their Operator">
@@ -778,7 +789,7 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
               {calls100.seen === calls100.seenBare && calls100.seen > 0 && <p>Nothing of ours blocks that view yet. The match plan offers a smoke when one of us has it.</p>}</>}
             {calls100.casts > 0 && <p>What our abilities did to the first enemy on the way: met later in {calls100.later}, blind in {calls100.blind}, no difference in {calls100.same}{calls100.quiet > 0 && ` (in ${calls100.quiet} of these we met nobody at all)`}.</p>}
             <p>We met somebody on the way in {calls100.met} of {calls100.rounds}.{most && ` Most first meetings: near ${most.place}, ${most.n} times, usually after about ${Math.round(most.t)} seconds.`}</p>
-            {most && <p><b>Next time:</b> {mostHelp ? `${mostHelp.name} uses ${mostHelp.ability} at ${most.place} just before ${Math.round(most.t)} seconds.` : `look at ${most.place} together before ${Math.round(most.t)} seconds.`} Then play the call again and compare.</p>}</>}
+            {most && <p><b>Next time:</b> {[run.look?.site, run.look?.at, run.peek?.at].includes(most.place) ? `that is where we only look. Look from further away, and go as soon as you know.` : mostHelp ? `${mostHelp.name} uses ${mostHelp.ability} at ${most.place} just before ${Math.round(most.t)} seconds.` : `look at ${most.place} together before ${Math.round(most.t)} seconds.`} Then play the call again and compare.</p>}</>}
           <p className="small">{run.look ? `Only rounds in which ${run.look.site} is full when we look` : run.peek ? `Only rounds in which ${run.peek.ability ? nice(run.peek.ability) : run.peek.foe} is at ${run.peek.at}` : 'Rounds one after another'}: {calls100.rounds} of {calls100.tried} tried. Bots do not shoot, so this says who sees whom, not who wins.</p>
         </div>}
         {run?.hold && holds100 && <div className="many" role="status">
@@ -934,7 +945,7 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
         {!standIn && <Ask active={active}
           spec={spec}
           own={[...theirM.on, ...(who === 'bots' ? ourM.on : [])].some((m) => m.id.startsWith('own|'))} />}
-        {many && <div className="many" role="status">
+        {many && <div className="many" role="status" ref={manyBox}>
           <h3>In {MANY} bot rounds</h3>
           <SoWhat {...botsAnswer(many, sites.map((s) => placeName(s)), placeName, side, theirs.length, (site) => {
             const t = alsoThere(data, null, match.team, match.map, site);

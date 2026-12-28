@@ -2,8 +2,8 @@
 import { Floor, SPEED, TICK, type Meet } from './bots.ts';
 import { nice } from './cards.ts';
 import type { MapInfo } from './data.ts';
-import { weAttack } from './match-plan.ts';
-import { aboutOf, cueOf, fullAt, MANY, playRound, siteCell, walkPlan, type Acted, type CallOrders, type CallRun, type Round, type Setup } from './round.ts';
+import { holdOf, weAttack } from './match-plan.ts';
+import { aboutOf, cueOf, fullAt, MANY, playRound, afterSite, siteCell, walkPlan, type Acted, type CallOrders, type CallRun, type Round, type Setup } from './round.ts';
 
 const said = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 
@@ -11,13 +11,15 @@ const said = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).joi
 export function runOfHold(g: MapInfo, floor: Floor, o: CallOrders, call: number): CallRun | null {
   const card = o.calls[call];
   if (!card?.title || weAttack(card.title)) return null;
-  const at = o.jobs.map((j) => j.text?.split('\n').find((l) => l.startsWith('On defence'))?.match(/hold ([A-C] Site)/)?.[1]), some = at.find(Boolean);
+  const at = o.jobs.map((j) => holdOf(j.text)), some = at.find(Boolean);
   if (!some) return null;
-  const spot = (n: string) => g.places.findIndex((p) => p.name === n), sites = at.map((x) => x ?? some), about = aboutOf(card.habit), from = card.title.match(/ from (.+?)(?: \(they|$)/)?.[1];
+  const spot = (n: string) => g.places.findIndex((p) => p.name === n), sites = at.map((x) => x ?? some), about = aboutOf(card.habit), from = card.title.match(/ from (.+?)(?: \(they|$)/)?.[1],
+    // "Look at B Ramp early. may2 there is one player": then the round is about that player at that place.
+    person = about ? null : card.detail.match(/Look at (.+?) early\. (\S+) there\b/);
   if (sites.some((x) => spot(x) < 0)) return null;
   return { call, site: '', place: -1, names: o.jobs.map((j) => j.name), agents: o.jobs.map((j) => j.agent ?? undefined), first: Math.max(0, o.jobs.findIndex((j) => j.first.includes(call))), watcher: null,
     stops: sites.map((x) => [siteCell(g, floor, spot(x))]), look: null, peek: null, casts: [],
-    hold: { sites, foe: about?.player ?? '', ability: about?.ability ?? null, place: from ? spot(from) : -1 } };
+    hold: { sites, foe: about?.player ?? (person && spot(person[1]) >= 0 ? person[2] : ''), ability: about?.ability ?? null, place: person ? spot(person[1]) : from ? spot(from) : -1, unsure: o.jobs.filter((_, i) => !at[i]).map((j) => j.name) } };
 }
 
 /** Who holds a site, and who of the others can be there first. */
@@ -32,20 +34,26 @@ export function resultOfHold(g: MapInfo, floor: Floor, c: CallRun, round: Pick<R
   const h = c.hold!, cue = h.foe ? cueOf(c, round.theirs, g.near, name) : null, full = fullAt(g, floor, round.theirs), met = round.meets[0], where = g.places[h.place]?.name;
   return [`${[...new Set(h.sites)].sort().map((x) => `${said(c.names.filter((_, i) => h.sites[i] === x))} held ${x}`).join('. ')}.`,
     ...(h.foe && h.ability ? [cue === null ? `No ${nice(h.ability)}${where ? ` from ${where}` : ''} this time.` : `${name(h.foe)}'s ${nice(h.ability)} came${where ? ` from ${where}` : ''} after ${Math.round(cue)} seconds.`] : []),
+    ...(h.foe && !h.ability ? [cue === null ? `${h.foe} was not at ${where} this time.` : `${h.foe} was at ${where} after ${Math.round(cue)} seconds: one player, not the team.`] : []),
     full ? `Three of them were near ${full.site} after ${Math.round(full.t)} seconds.` : 'They were never three near one site.',
     met ? `First meeting: ${c.names[met.ours]} and ${name(round.theirs[met.theirs].player)} near ${g.places[g.near[met.cell]].name}, after ${Math.round(met.t)} seconds.` : 'Nobody met them.'];
 }
 
 type Help = (place: string, busy: string[]) => { name: string; ability: string } | null;
 /** One line after a round: what to do differently next time. `help` finds who of us can hide or blind a place. */
-export function nextStep(g: MapInfo, floor: Floor, c: CallRun, round: Pick<Round, 'ourPaths' | 'theirs' | 'meets'>, a: Pick<Acted, 'casts'>, name: (p: string) => string, help: Help): string {
+export function nextStep(g: MapInfo, floor: Floor, c: CallRun, round: Pick<Round, 'ourPaths' | 'theirs' | 'meets'>, a: Pick<Acted, 'casts'> & Partial<Pick<Acted, 'switchAt' | 'goAt'>>, name: (p: string) => string, help: Help): string {
   if (c.hold) {
     const full = fullAt(g, floor, round.theirs);
     if (!full) return 'Stay on your sites. This round gave no reason to move.';
     const { there, next } = helpFor(floor, c, round, g, full.site, full.t);
     return `Say "three at ${full.site[0]}" after ${Math.round(full.t)} seconds. ${there.length ? `${said(there)} must stay alive` : 'Nobody holds that site'}${next ? `${there.length ? ' for ' : ', and it takes '}about ${next.s} seconds until ${next.name} is there` : ''}.`;
   }
-  const met = round.meets.filter((m) => m.ours !== c.watcher?.i).sort((x, y) => x.t - y.t)[0];
+  // Only the way in counts: not the place where we look first, and not what comes after we stand on the site.
+  const all = round.meets.filter((m) => m.ours !== c.watcher?.i).sort((x, y) => x.t - y.t), from = a.switchAt ?? a.goAt ?? 0, looked = c.look?.site ?? c.peek?.at,
+    onWay = all.filter((m) => m.t >= from && !afterSite(c, round, g.near, m) && ![looked, c.look?.at].includes(g.places[g.near[m.cell]].name)), here = (m: Meet) => g.places[g.near[m.cell]].name, before = all.filter((m) => !afterSite(c, round, g.near, m)),
+    met = onWay[0] ?? before.find((m) => ![looked, c.look?.at].includes(here(m))), early = before[0];
+  if (!met && early) { const p = g.places[g.near[early.cell]].name; return `${c.names[early.ours]} met ${name(round.theirs[early.theirs].player)} near ${p}, where we only wanted to look. Look from further away, and go as soon as you know.`; }
+  if (!met && all.length) return `We were at ${c.site} before we met anybody. Stay together there: ${name(round.theirs[all[0].theirs].player)} came after ${Math.round(all[0].t)} seconds.`;
   if (!met) return `Nobody met us, so this round shows no weak place. Try ${MANY} rounds to see where they usually stand.`;
   const place = g.places[g.near[met.cell]].name, foe = name(round.theirs[met.theirs].player), us = c.names[met.ours], cast = a.casts.find((x) => x.place === place), t = Math.round(met.t);
   if (met.blind) return `The flash worked: ${foe} was blind near ${place}. Go in right behind it, before it ends.`;

@@ -51,7 +51,8 @@ export type Now = {
   /** Players killed near a site. */ ours: Record<string, number>;
   theirs: Record<string, number>;
   /** Opponents standing near each site, and the second it was told. It gets old fast. */ stand: Record<string, number>;
-  stoodAt: number | null
+  stoodAt: number | null;
+  /** They told the time as on the game's clock, which counts down. */ down?: boolean
 };
 export const fresh = (side: Now['side']): Now => ({
   side,
@@ -236,7 +237,7 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
       `Counts to compare: ${all.site} in ${all.n.toLocaleString('en-GB')} of ${all.rounds.toLocaleString('en-GB')} planted rounds with these abilities at about ${clock(
         all.at)} (all teams). ${pct((all.all - all.rounds) / all.all)} of such rounds had no plant.`
     );
-    if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${clock(m.t[0])} and ${clock(m.t[2])}.`);
+    if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${Math.max(0, Math.round(m.t[0]))} and ${Math.round(m.t[2])} seconds in.`);
     return {
       say: split.length
         ? `The signs do not agree: ${split.join(' or ')}. Do not rotate yet.${extra}`
@@ -253,7 +254,7 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
     const clear = crowd.share >= CLEAR, m = next(clear ? crowd.site : null);
     facts.unshift(`${crowdText}${now.t === null ? ' Say the time for a closer answer.' : ''} ${pct((crowd.all
       - crowd.rounds) / crowd.all)} of such rounds had no plant.`);
-    if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${clock(m.t[0])} and ${clock(m.t[2])}.`);
+    if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${Math.max(0, Math.round(m.t[0]))} and ${Math.round(m.t[2])} seconds in.`);
     return {
       say: clear ? `Likely ${crowd.site}, ${pct(crowd.share)} of planted rounds like this.${m
         ? ` Next, watch for ${moveText(d, map, m)}.`
@@ -264,9 +265,9 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
   }
   if (/^0+$/.test(state) || !all) {
     const m = next(now.site) ?? next(null);
-    if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${clock(m.t[0])} and ${clock(m.t[2])}.`);
+    if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${Math.max(0, Math.round(m.t[0]))} and ${Math.round(m.t[2])} seconds in.`);
     return {
-      say: `${/^0+$/.test(state) ? 'No sign yet.' : 'Too few rounds like this to say.'}${m
+      say: `${placed ? `${letters.filter((l) => now.stand[l]).map((l) => `${now.stand[l]} of them near ${l}`).join(', ')}. ${Object.values(now.stand).some((n) => n >= 3) ? now.side === 'attack' ? 'Three or more is the sign to help there. ' : 'Three or more means that site is full. ' : ''}We have too few rounds like this for a chance.` : /^0+$/.test(state) ? 'No sign yet.' : 'Too few rounds like this to say.'}${m
         ? ` Watch for ${moveText(d, map, m)}.`
         : ''}${extra}`, facts, clear: false
     };
@@ -275,7 +276,7 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
     all.at)} (all teams).${now.t === null ? ' Say the time for a closer answer.' : ''} ${pct((all.all - all.rounds)
     / all.all)} of such rounds had no plant.`);
   const clear = all.share >= CLEAR, m = next(clear ? all.site : null);
-  if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${clock(m.t[0])} and ${clock(m.t[2])}.`);
+  if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${Math.max(0, Math.round(m.t[0]))} and ${Math.round(m.t[2])} seconds in.`);
   return {
     say: clear ? `Likely ${all.site}, ${pct(all.share)} of planted rounds like this.${m
       ? ` Next, watch for ${moveText(d, map, m)}.`

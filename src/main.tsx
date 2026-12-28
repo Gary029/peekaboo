@@ -25,6 +25,7 @@ import type { LiveData } from '../pipeline/live.ts';
 import type { PlayerFile } from './player-logic.ts';
 import type { StyleCheck, StyleFile } from './style-labels.ts';
 import { withOwn } from './own-counts.ts';
+import { ownLast } from './own-last.ts';
 import { readRounds, type Note } from './own-rounds.ts';
 import { AddMatches } from './AddMatches';
 import type { SpikeData } from '../pipeline/spike-types.ts';
@@ -66,7 +67,7 @@ function Game({
   usualCheck,
   answers,
   answersCheck,
-  lookBack,
+  lookBack: publishedLook,
   ways,
   spike,
   standing,
@@ -128,6 +129,12 @@ function Game({
       };
     }
   }, [text, published]);
+  // Another tab of this app may add a file too. Both tabs then have both files.
+  useEffect(() => {
+    const other = (e: StorageEvent) => { if (e.key === STORE) setText(e.newValue ?? ''); };
+    addEventListener('storage', other);
+    return () => removeEventListener('storage', other);
+  }, []);
   const keep = (t: string) => {
     setText(t);
     setCounted(true);
@@ -137,6 +144,8 @@ function Game({
     } catch { return false; }
   };
   const data = counted && mine.rounds ? mine.all : published, own = counted ? mine.own : [];
+  // The coach's own match can be newer than the last one in the published file.
+  const lookBack = useMemo(() => (publishedLook && own.length ? { ...publishedLook, last: ownLast(published, own, publishedLook.last) } : publishedLook), [publishedLook, published, counted, mine]);
   const [chosen, setChosen] = useState<MatchUp>(() => {
     const { team, map } = firstMatchUp(published);
     try {

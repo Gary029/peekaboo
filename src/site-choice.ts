@@ -59,7 +59,7 @@ export function siteShort(d: MapData, live: LiveData | null | undefined, map: st
       : `${pct(me.wins)} over all teams, less than ${other.site} (${pct(other.wins)})`,
     n = g && `one defender or nobody early in ${pct(g.share)} of ${g.rounds} rounds, others ${pct(g.others)}`;
   return !g ? `${start}. Too few of their rounds here to say more.` : g.lean === 'open' ? `${start}. They also leave it open more than others: ${n}.`
-    : g.lean === 'held' ? `${start}. But they guard it more than others: ${n}.` : `${start}. They guard it like others.`;
+    : g.lean === 'held' ? `${start}. But they guard it more than others: ${n}.` : `${start}. They guard it as much as other teams do.`;
 }
 /** The numbers behind a site, for the page. */
 export function siteProof(live: LiveData | null | undefined, map: string, site: string): string {

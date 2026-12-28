@@ -157,7 +157,7 @@ export type OurCast = { who: number; name: string; ability: string; place: strin
 /** One of our attack calls as five routes: everybody takes the way in of the call, except the one who watches a wall or a smoke.
  * `look`: for a call that says "when C Site is full", all five first stand on the way to that site and look. */
 export type CallRun = { call: number; site: string; place: number; names: string[]; agents: (string | undefined)[]; first: number; watcher: { i: number; at: string } | null; stops: number[][];
-  look: { site: string; at: string; cell: number } | null; /** For "Look at B Site first": who looks, from where, and what they look for. */ peek: Peek | null; casts: OurCast[]; /** Our defence call: who holds which site, and the ability it is about. */ hold?: { sites: string[]; foe: string; ability: string | null; place: number } };
+  look: { site: string; at: string; cell: number } | null; /** For "Look at B Site first": who looks, from where, and what they look for. */ peek: Peek | null; casts: OurCast[]; /** Our defence call: who holds which site, and the ability it is about. */ hold?: { sites: string[]; foe: string; ability: string | null; place: number; /** Whose job names no site. */ unsure?: string[] } };
 /** `wait`: seconds that a wall or a slow stands before we go. `ability` is null when the call is about where a player stands. */
 export type Peek = { at: string; place: number; cell: number; who: number[]; foe: string; ability: string | null; wait: number };
 /** The player, agent and ability that a call is about, out of its habit. Their bots must play that agent, or the call answers nothing. */
@@ -234,7 +234,7 @@ export function pathsOfCall(c: CallRun, home: number, floor: Floor, near: number
     // The others wait at the first place of the way in, not at the enemy's door, and leave so that all are at the last place together.
     const rest = way.slice(1, door + 1), start = floor.apart(home, way[0]) / SPEED + 0.5, takes = there([{ t: 0, cell: way[0] }, ...walk(way[0], 0, rest)]), waits = [{ t: 0, cell: way[0] }, ...walk(way[0], Math.max(start, there(looks) - (rest.length ? takes : 0)), rest)];
     goAt = half(Math.max(there(looks), rest.length ? there(waits) : start));
-    paths = c.stops.map((stops, i) => (c.watcher?.i === i ? walkPlan([stops], home, floor)[0] : follow(floor, home, [...(who.includes(i) ? looks : waits), ...walk(way[door], goAt!, inside)])));
+    paths = c.stops.map((stops, i) => (c.watcher?.i === i ? follow(floor, home, [{ t: 0, cell }, ...walk(cell, off, stops)]) : follow(floor, home, [...(who.includes(i) ? looks : waits), ...walk(way[door], goAt!, inside)])));
   } else paths = switchAt === null ? walkPlan(c.stops, home, floor)
     : c.stops.map((stops) => follow(floor, home, [{ t: 0, cell: c.look!.cell }, ...walk(c.look!.cell, switchAt, join(c.look!.cell, stops))]));
   const lead = paths[c.first], from = switchAt ?? goAt ?? 0; let last = -Infinity;
@@ -290,21 +290,35 @@ export function roundFor(s: Setup, c: CallRun, a: Acted, seed: number): number {
   for (let k = seed; k < seed + 200; k++) if (suits(s, c, a, playRound(s, k, false))) return k;
   return seed;
 }
+/** True when the one who met them already stood on the site for a second: that is no meeting on the way in. */
+export function afterSite(c: CallRun, round: Pick<Round, 'ourPaths'>, near: number[], m: Meet): boolean {
+  const k = round.ourPaths[m.ours].findIndex((x) => near[x] === c.place);
+  return k >= 0 && k * TICK < m.t - 1;
+}
+/** Words of a coach that the practice round does not play, in plain words. */
+export function unplayed(words: string, c: CallRun): string[] {
+  const now = words.split(' // ')[0];
+  return [...(!c.look && !c.peek && /\bLook first\b/.test(now) ? ['looking first, and changing the site when three are there'] : []),
+    ...(!c.watcher && !c.peek && /\b(?:stays?|holds?|watch(?:es)?)\b[^.]*\. (?:The )?(?:others|rest)\b|\b(?:stays?|holds?|watch(?:es)?)\b[^.]*\b(?:others|rest) (?:go|goes)\b/i.test(now) ? ['who stays behind'] : []),
+    ...(/\bfake\b/i.test(now) ? ['the fake'] : []), ...(!c.peek?.wait && !c.look && /\bwait (?:for )?\d+ sec/i.test(now) ? ['the waiting time'] : [])];
+}
 /** What came out of it: whether the first site was full, who reached the site and when, and the first enemy each of them would meet. Nobody shoots, so it names no winner.
  * `plain`: the same round without our smokes and flashes, to compare. */
 export function resultOf(g: MapInfo, c: CallRun, round: Pick<Round, 'ourPaths' | 'theirs' | 'meets'>, name: (p: string) => string, o: { switchAt?: number | null; lookAt?: number | null; goAt?: number | null; cue?: number | null; casts?: Pick<OurCast, 'name' | 'ability' | 'place'>[]; plain?: Meet[]; fell?: string } = {}): string[] {
   const came = c.names.flatMap((n, i) => { const k = i === c.watcher?.i ? -1 : round.ourPaths[i].findIndex((x) => g.near[x] === c.place); return k < 0 ? [] : [{ n, t: k * TICK }]; }).sort((a, b) => a.t - b.t),
     going = c.names.length - (c.watcher ? 1 : 0), firstOf = (l: Meet[]) => l.filter((m) => m.ours !== c.watcher?.i).sort((a, b) => a.t - b.t)[0], met = firstOf(round.meets), w = c.watcher && round.meets.filter((m) => m.ours === c.watcher!.i).sort((a, b) => a.t - b.t)[0];
   const tell = (m: Meet) => `${name(round.theirs[m.theirs].player)}${m.far ? ', whose Operator could see us' : ''} near ${g.places[g.near[m.cell]].name}, after ${Math.round(m.t)} seconds`, plain = o.plain && firstOf(o.plain), casts = o.casts ?? [];
+  // A player marked as out has a shorter path.
+  const out = (i: number) => (round.ourPaths[i].length < round.theirs[0].path.length ? (round.ourPaths[i].length - 1) * TICK : Infinity), reached = (i: number) => out(i) === Infinity || came.some((x) => x.n === c.names[i]);
   const seen = c.look && o.switchAt ? nearSite(g, round.theirs, c.look.site, o.switchAt) : 0;
   const p = c.peek, what = p && (p.ability ? `${name(p.foe)}'s ${nice(p.ability)}` : p.foe), two = p?.who.map((i) => c.names[i]).join(' and ');
   return [...(p && o.lookAt ? [`${two} looked at ${p.at} after ${Math.round(o.lookAt)} seconds. ${o.cue == null ? `No ${p.ability ? nice(p.ability) : p.foe} there this time: say so, and go on.`
-    : !p.ability ? `${what} was there, so ${c.names[p.who[1]]} stayed.` : p.wait ? `${what} came after ${Math.round(o.cue)} seconds and ${o.cue + p.wait <= o.lookAt ? 'was over by then' : `takes about ${p.wait}, so they waited for its end`}.` : `${what} was there: shoot it, while one of you covers.`}`] : []),
-    ...(p && o.goAt ? [`All went in together after ${Math.round(o.goAt)} seconds.`] : []),
+    : !p.ability ? `${what} was there, so ${c.names[c.watcher?.i ?? p.who[1]]} stayed.` : p.wait ? `${what} came after ${Math.round(o.cue)} seconds and ${o.cue + p.wait <= o.lookAt ? 'was over by then' : `takes about ${p.wait}, so they waited for its end`}.` : `${what} was there: shoot it, while one of you covers.`}`] : []),
+    ...(p && o.goAt ? [`${c.names.some((_, i) => out(i) <= o.goAt!) ? 'The others' : 'All'} went in together after ${Math.round(o.goAt)} seconds.`] : []),
     ...(c.look && o.switchAt ? [`After ${Math.round(o.switchAt)} seconds, ${seen} of them were near ${c.look.site}. ${seen >= FULL ? 'That is full, so we switched.' : 'That is not full: here call 1 was the better one.'}`] : []),
-    ...(casts.length ? [`${casts.map((x, i) => `${i ? 'then ' : ''}${x.name}'s ${x.ability}${casts[i - 1]?.place === x.place ? '' : ` at ${x.place}`}`).join(', ')}, then ${c.names[c.first]} went in.`] : []),
+    ...(casts.length ? [`${casts.map((x, i) => `${i ? 'then ' : ''}${x.name}'s ${x.ability}${casts[i - 1]?.place === x.place ? '' : ` at ${x.place}`}`).join(', ')}${reached(c.first) ? `, then ${c.names[c.first]} went in` : ''}.`] : []),
     `${came.length} of ${going} reached ${c.site}${came.length ? `, the first after ${Math.round(came[0].t)} seconds` : ''}.`,
-    met ? `First enemy on the way: ${tell(met)}${met.blind ? ', blind from our flash' : ''}.${casts.length || met.blind ? '' : ' Who hides or blinds that place?'}` : 'Nobody met them on the way.',
+    met && afterSite(c, round, g.near, met) ? `Nobody met them on the way. First enemy at the site: ${tell(met)}.` : met ? `First enemy on the way: ${tell(met)}${met.blind ? ', blind from our flash' : ''}.${casts.length || met.blind ? '' : ' Who hides or blinds that place?'}` : 'Nobody met them on the way.',
     ...(o.plain && casts.length ? [plain && met && !met.blind && plain.t === met.t && plain.theirs === met.theirs ? 'The same round without our abilities: that meeting is the same.' : plain ? `The same round without our abilities: ${tell(plain)}, and nothing blinds them.` : 'The same round without our abilities: nobody either.'] : []),
     ...(c.watcher ? [`${o.fell ? `${o.fell} ` : ''}${w ? `${c.names[c.watcher.i]} met ${name(round.theirs[w.theirs].player)} while watching ${c.watcher.at}.` : `${c.names[c.watcher.i]} watched ${c.watcher.at} and met nobody.`}`] : [])];
 }

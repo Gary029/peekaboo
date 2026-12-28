@@ -33,7 +33,7 @@ export function AskBoo({ data, live, orders, spike, me }: {
       <button className="go" disabled={!text.trim()}>Ask</button>
     </form>
     <div aria-live="polite">{say && <p className="boo-says"><span className="small">You: "{asked}"</span><br /><b>Boo:</b> {say}</p>}</div>
-    <div className="tokens" role="group" aria-label={near.length ? 'Did you mean' : 'Or tap a question'}>{(near.length ? [...near, NEITHER] : say ? [] : FIRST).map((q) =>
+    <div className="tokens" role="group" aria-label={near.length ? 'Did you mean' : 'Or tap a question'}>{(near.length ? [...near, NEITHER] : FIRST.filter((q) => !say || q !== asked)).map((q) =>
       <button key={q} type="button" className="wide" onClick={() => ask(q)}>{q}</button>)}</div>
   </div>;
 }

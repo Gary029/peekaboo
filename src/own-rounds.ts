@@ -76,6 +76,8 @@ export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTea
   if (lines.length > 20_000) throw new RowError('That file is too long. Use up to 20,000 lines.');
   const maps = Object.keys(d.maps).filter((m) => !m.includes('-before-'));
   const rounds = new Map<string, Line & { teamId: string; mapId: string; walk: Walk; uses: Use[]; botUses: Use[] }>();
+  const owned = new Map<string, Set<string>>(), sides = new Map<string, string>(), five = new Map<string, Set<string>>();
+  for (const r of d.abilities ?? []) owned.set(r[5], (owned.get(r[5]) ?? new Set()).add(r[4]));
   const known = new Set([...listed, ...(d.abilities ?? []).map((r) => r[5])]), plants = new Map<string, [string, number]>(),
     names = new Map<string, string>(),
     agentOf = new Map<string, string>(); // one spelling per player, one agent per match
@@ -109,8 +111,10 @@ export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTea
     const side = /^att/i.test(r.side) ? 'attack' : /^def/i.test(r.side) ? 'defend' : '';
     if (!side) throw new RowError(`${at}the side must be attack or defence.`);
     if (!/^\d{4}-\d\d-\d\d$/.test(r.date)
-      || Number.isNaN(Date.parse(r.date))) throw new RowError(`${at}write the date like 2026-12-24.`);
+      || Number.isNaN(Date.parse(r.date)) || new Date(`${r.date}T00:00Z`).toISOString().slice(0, 10) !== r.date) throw new RowError(`${at}write the date like 2026-12-24.`);
     if (!r.player || !r.agent || !r.round) throw new RowError(`${at}the round, player and agent are needed.`);
+    if (!/\d/.test(r.round)) throw new RowError(`${at}the round must have a number, like 7.`);
+    if (r.against && same(r.team, r.against)) throw new RowError(`${at}the team and the other team are the same.`);
     const g = d.maps[map], place = g.places.findIndex((p) => same(p.name, r.place));
     if (place
       < 0) throw new RowError(`${at}the place "${r.place}" is not on ${g.name}. Use one of: ${g.places.map((p) => p.name).join(
@@ -118,6 +122,7 @@ export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTea
     const second = Number(r.second);
     if (r.second === ''
       || !Number.isFinite(second)) throw new RowError(`${at}the second must be a number, like 12, or -5 for before the round.`);
+    if (second < -60 || second > 200) throw new RowError(`${at}the second must be from -60 to 200. It counts up from the start of the round.`);
     const p = g.places[place],
       cell = g.outline.reduce((a, c) => {
         const far = (x: number) => Math.hypot(
@@ -138,6 +143,8 @@ export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTea
     if (meant) throw new RowError(`${at}the agent "${r.agent}" is close to "${meant}". Check the spelling.`);
     const ability = r.ability ? id(r.ability) : '', near = ability && !known.has(ability) && [...known].find((a) => distance(a, ability) <= (a.length > 5 ? 2 : 1));
     if (near) throw new RowError(`${at}the ability "${r.ability}" is close to "${near.replaceAll('-', ' ')}". Check the spelling.`);
+    const owners = ability && owned.get(ability);
+    if (owners && AGENTS.includes(agent) && !owners.has(agent)) throw new RowError(`${at}${r.agent} has no ${r.ability}. That belongs to ${[...owners].join(' or ')}.`);
     if ((agentOf.get(game) ?? agent)
       !== agent) throw new RowError(`${at}${r.player} has two agents in one match. If these are two matches on one day, write "${r.against} 2" as the other team in the second one.`);
     agentOf.set(game, agent);
@@ -154,6 +161,11 @@ export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTea
     if (plant && before && before.join()
       !== plant.join()) throw new RowError(`${at}round ${r.round} already has another plant (${before.join(' ')}).`);
     if (plant) plants.set(roundKey, plant);
+    const teamRound = `${roundKey}|${id(r.team)}`, together = (five.get(teamRound) ?? new Set<string>()).add(player);
+    if ((sides.get(teamRound) ?? side) !== side) throw new RowError(`${at}${r.team} attacks and defends in round ${r.round}.`);
+    if (together.size > 5) throw new RowError(`${at}${r.team} has more than five players in round ${r.round}.`);
+    sides.set(teamRound, side);
+    five.set(teamRound, together);
     notes.push({
       key: roundKey,
       name: r.team,
@@ -214,11 +226,15 @@ export function readRounds(text: string, d: MapData, notes: Note[] = []): BotTea
   });
 }
 
-/** Two files as one, for a coach who adds a match every week. The same line twice counts once. The columns may stand in another order. */
+/** Two files as one, for a coach who adds a match every week. The same line twice counts once, and a player's round that is in both
+ * files is taken from the new one, so a corrected file replaces the old lines. The columns may stand in another order. */
 export function joinFiles(before: string, more: string): string {
   if (!before.trim()) return more;
   const table = (text: string) => { const l = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((x) => x.trim()), mark = [';', '\t', ','].find((m) => l[0].includes(m)) ?? ','; return { head: cellsOf(l[0], mark).map(id), rows: l.slice(1).map((x) => cellsOf(x, mark)) }; },
     a = table(before), b = table(more), head = [...new Set([...a.head, ...b.head])], quote = (v: string) => (/[",;\t]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
+  const one = (t: typeof a, r: string[]) => ['date', 'team', 'against', 'map', 'side', 'round', 'player'].map((c) => id(r[t.head.indexOf(c)] ?? '')).join('|'),
+    again = new Set(b.rows.map((r) => one(b, r)));
+  a.rows = a.rows.filter((r) => !again.has(one(a, r)));
   return [head.join(','), ...new Set([a, b].flatMap((t) => t.rows.map((r) => head.map((c) => quote(r[t.head.indexOf(c)] ?? '')).join(','))))].join('\n');
 }
 

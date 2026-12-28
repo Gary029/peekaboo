@@ -311,6 +311,9 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
         ))}
       </div>
 
+      {(team !== start.team || map !== start.map) && <p className="small">This map has its own team and map. Your match-up is {data.teams[start.team]} on {data.maps[start.map]?.name}. <button type="button" className="link"
+        onClick={() => { setTeam(start.team); setMap(start.map); }}>Show it here</button></p>}
+
       <div className={more ? 'filters open' : 'filters'}>
         <label>Team<select value={team} onChange={(e) => setTeam(e.target.value)}>
           {Object.entries(data.teams).sort((a, b) => Number(b[0] === CLOUD9_GC) - Number(a[0] === CLOUD9_GC)
@@ -325,19 +328,19 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
             ? 'Attack'
             : 'Defence'} ({data.rounds[`${team}|${map}|${s}`]?.[0] ?? 0} rounds)</option>)}
         </select></label>
-        <label className="extra">Player<select value={player} onChange={(e) => setPlayer(e.target.value)}>
+        <label className="rare">Player<select value={player} onChange={(e) => setPlayer(e.target.value)}>
           <option value="">All players</option>
           {players.map((p) => <option key={p} value={p}>{data.players[p]
             ?? p} ({counts.playerRounds[`${base}|${p}`]?.[0] ?? 0} rounds)</option>)}
         </select></label>
-        <label className="extra">Agent type<select aria-label="Agent type"
+        <label className="rare">Agent type<select aria-label="Agent type"
           value={type}
           onChange={(e) => setType(e.target.value as AgentType | '')}>
           <option value="">All types</option>
           {types.map((t) => <option key={t} value={t}>{t} ({agents.filter((a) => typeOf(a)
             === t).map(nice).join(', ')})</option>)}
         </select></label>
-        <label className="extra">Agent<select aria-label="Agent" value={agent} onChange={(e) => setAgent(e.target.value)}>
+        <label className="rare">Agent<select aria-label="Agent" value={agent} onChange={(e) => setAgent(e.target.value)}>
           {!type && <option value="">All agents</option>}
           {inType.map((a) => <option key={a} value={a}>{nice(a)} ({(player
             ? counts.playerRounds[`${base}|${player}|${a}`]
@@ -360,12 +363,12 @@ function MapScreen({ published, data, evidence, habit, start: first, active, vie
             {data.bands.map((b, i) => <option key={b} value={i}>{b}</option>)}
           </select></label>
         )}
-        <label className="extra">Patches<select aria-label="Patches" value={patch} onChange={(e) => setPatch(e.target.value)}>
+        <label className="rare">Patches<select aria-label="Patches" value={patch} onChange={(e) => setPatch(e.target.value)}>
           <option value="">All patches</option>
           {!current && patch && <option value={patch}>{patch} and later</option>}
           {choices.patches.map((p) => <option key={p} value={p}>{p} and later</option>)}
         </select></label>
-        <label className="extra">Line-up<select aria-label="Line-up" value={lineup} onChange={(e) => setLineup(e.target.value)}>
+        <label className="rare">Line-up<select aria-label="Line-up" value={lineup} onChange={(e) => setLineup(e.target.value)}>
           <option value="">All line-ups</option>
           {!current && lineup && <option value={lineup}>{lineup.split('|').map(nice).join(', ')}</option>}
           {choices.lineups.map((l) => <option key={l.key}

@@ -50,7 +50,7 @@ test('a call that goes to the place of a known player says so', () => {
   let told = 0;
   for (const [team, map] of pairs) for (const c of pickCalls(d, usual, live, team, map, ourFive(d, live, map), last)) {
     const site = weAttack(c.title) && siteIn(splitDo(c.detail)[0]);
-    for (const p of usual[`${team}|${map}`]?.people ?? []) if (site && p.kind === 'stand' && p.side === 'defend' && p.what === site) {
+    for (const p of usual[`${team}|${map}`]?.people ?? []) if (site && p.kind === 'stand' && p.side === 'defend' && p.what === site && !p.last?.now) {
       assert.ok(c.detail.includes(d.players[p.player]), `${team} ${map}: ${c.detail}`);
       told++;
     }

@@ -47,6 +47,18 @@ function told(topic: Topic, a: Asked): Ask {
 /** Questions about the plan that can be read from the words alone, so a guess can never turn them round. */
 function plainly({ h, me, o }: Asked): Topic | null {
   const is = (r: RegExp) => r.test(h.t), their = is(/\b(?:they|them|their)\b/);
+  if (h.things.length && !h.call && !is(/\b(?:i|my|we|our)\b/) && is(/\bhow long\b|\bwhen\b/) && is(/\b(?:back|again|ready|recharge\w*)\b/)) return 'what_is_it';
+  if (me && h.things.length && is(/\bmy\b/) && is(/\b(?:getting|gets?|is|being) (?:always )?(?:read|predicted|known)\b|\bthey (?:can )?(?:read|know|predict)\b/)) return 'read_me';
+  if (me && is(/^ (?:so |and )*whom? do i trade\b/)) return 'who_do_i_trade';
+  if (is(/\bplant\w*\b.*\b(?:fast\w*|quick\w*)\b/) && is(/\bthey\b/)) return 'they_speed';
+  if (is(/\bgive up on\b/) && is(/\bwhen\b/)) return 'call_failed';
+  if (h.mate && h.call && is(/\bsmok/) && !is(/\b(?:who|i|my|me)\b/)) return 'mate_job';
+  if (is(/^ [abc] or [abc](?: site)? (?:first|now)\b|^ [abc] or [abc] $/)) return 'our_site';
+  // "Not B, A": only a site is left of it.
+  if (h.site && is(/^ [abc](?: site)? $/)) return 'can_we_go';
+  if (h.things.length && !is(/\b(?:my|our|we|i)\b/) && is(/\b(?:just )?(?:came|went|is) out\b/)) return 'against_ability';
+  if (!is(/\b(?:call|option|plan) (?:two|2)\b/) && is(/\bwho\b.*\btwo\b/) && o.calls.some((c) => /Show two early/.test(c.detail))) return 'real_or_fake';
+  if (h.call && is(/\b(?:if|when)\b.*\b(?:not|never|dont|doesnt|didnt|isnt|nothing)\b.*\b(?:come|comes|coming|happens?|there|shows?|appears?)\b/) && !is(/\b(?:we|i|you)\b.*\bnot\b/)) return 'not_come';
   if (h.call && is(/\b(?:switch|change|swap|move|go over)\b/) && is(/\bto (?:the |our )?(?:call|first|second|third|[123](?:st|nd|rd))\b/)) return 'call_failed';
   if (h.call && (me || is(/\bwe\b/)) && is(/\bwhat (?:do|should|am|will) i\b|\bmy (?:job|part|role|task)\b/) && !h.things.length && !h.mate && !h.foe
     && !is(/\b(?:if|when|after|fail\w*|instead|wrong|say|tell|buy)\b/)) return 'call_n';

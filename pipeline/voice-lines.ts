@@ -51,11 +51,13 @@ export function voiceLines(): Map<string, string> {
   const mine = d.lineup[CLOUD9_GC].map(name), five = [1, 2, 3, 4, 5].map((i) => `Your player ${i}`);
   for (const who of [...mine, ...five]) say(`${who} would meet x near y`);
   for (const who of [...mine, ...five]) add(`${who}.`);
+  for (const u of Object.values(usual)) for (const p of u.people) if (p.kind !== 'first') add(spoken(`${name(p.player)}: ${p.kind === 'op' ? 'Operator' : 'Start here'} at A Site`)[0]);
   for (const u of Object.values(usual)) for (const p of u.people) if (p.kind === 'op') say(`${name(p.player)}'s Operator could see x near y`);
   // The fixed sentences.
   for (let p = 0; p <= 100; p++) add(percent(p));
   for (const l of ['A', 'B', 'C']) say(`Likely ${l}, about 70% if they plant.`);
   for (let a = 0; a <= 5; a++) for (let b = 0; b <= 5; b++) say(`${a} against ${b} was won 50% of the time.`);
+  for (let n = 1; n <= 5; n++) for (const l of ['A', 'B', 'C']) say(`${n} of them near ${l}. Three or more is the sign to help there. Three or more means that site is full.`);
   for (let m = 1; m <= 10; m++) for (let n = 0; n <= m; n++) say(`You did your job in ${n} of ${m}.`);
   for (let n = 1; n <= 10; n++) {
     say(`${n} of 10 done.`);

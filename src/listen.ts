@@ -80,6 +80,8 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     now = fresh(now.side);
     heard.push('New round');
   }
+  // "Atk. owl on B", "def now": one word for our side.
+  t = t.replace(/^ (?:atk|att|attack|attackin|attacking)(?= $| (?:now|again)\b| [a-z]+ (?:on|at|got|has|just)\b|  )/, ' we are attack ').replace(/^ (?:def|defen[cs]e|defending)(?= (?:now|again)?\s*$)/, ' we are defend ');
   const side = /\b(they|them|opponents?|enem(?:y|ies)) (are |re )?(now )?attack|\bwe (are |re )?(now )?defend|\bwe(?: are|re) on defen[cs]e/.test(
     t)
     ? 'attack'
@@ -88,6 +90,20 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
   if (side) {
     if (side !== now.side) now = fresh(side);
     heard.push(side === 'attack' ? 'They attack' : 'They defend');
+  }
+  // "4v5, wait no, 5v4": the last one counts. "3 of em", "A has 3", "spike too" and "rest no idea" are the short forms of a report.
+  t = t.replace(/\bof em\b/g, 'of them').replace(/\b[1-5] ?(?:v|vs) ?[1-5]\b.*?\b(?:no|wait|actually|sorry|i mean)\b(?=.*\b[1-5] ?(?:v|vs) ?[1-5]\b)/, ' ')
+    .replace(/^ (a|b|c) has (?:got )?([1-5])\b/, ' $2 at $1 ').replace(/\b(?:and |n )?(?:the )?(?:rest (?:is |are )?(?:no idea|unknown|dont know|not known)|(?:dont|do not|not) know (?:the )?rest|no idea (?:about )?(?:the )?rest)\b/, ' ')
+    .replace(/^ ([1-5]) (a|b|c) (?:and |n )?(?:the )?(?:spike|bomb) (?:too|as well|with them|there|seen)\b/, ' $1 at $2 ').replace(/^ ([1-5]) (a|b|c) ([1-5]) mid\b/, ' $1 at $2 ; $3 at mid ')
+    .replace(/\b(?:n|and) (?:the )?(?:spike|bomb) (?:seen|too|there)\b/, ' ').replace(/\b([1-5]) (?:secs?|seconds?) ago\b/, ' ').replace(/\b\d+ ?(?:secs?|seconds?|s) ago\b/, ' ').replace(/\s+/g, ' ');
+  // "Wait, the spike is at B": they come there, so our idea of the group moves too.
+  const carried = t.match(/^ (?:(?:wait|no|actually|sorry|ok|the) )*(?:spike|bomb) (?:is |seen )?(?:at |on |in )?(a|b|c) $/)?.[1].toUpperCase();
+  if (carried && letters.includes(carried) && now.side === 'attack') {
+    const n = Math.max(1, now.stand[carried] ?? 0, ...letters.map((l) => now.stand[l] ?? 0));
+    now.stand = {};
+    now = putAt(now, carried, n);
+    heard.push(`The spike is seen at ${carried}, so I count ${n} there`);
+    return { now, heard, ask: true };
   }
   const alive = t.match(/\b([1-5]) ?(?:v|vs|versus|on|against) ?([1-5])\b/);
   if (alive) {
@@ -130,15 +146,20 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
   const left = t.match(/\b(?:([01]):([0-5]\d)|(\d{1,3}) ?(?:seconds?|secs?|s)\b)( left| to go| remaining)?(?: in(?= *$))?/) ?? t.match(
     /\b(1) ?min(?:ute)?s?(?: (\d{1,2}))?()( left)?/);
   if (left) {
-    const v = left[1] ? 60 * +left[1] + Number(left[2] ?? 0) : +left[3], s = left[4] ? LENGTH - v : v;
+    const v = left[1] ? 60 * +left[1] + Number(left[2] ?? 0) : +left[3],
+      // "0:50" is what the game's clock shows, and it counts down. "30 seconds" is time since the start, unless they read the clock before.
+      // "15s in" is always since the start, "35 seconds on the clock" is always what is left.
+      after = t.slice(left.index! + left[0].length), saysIn = / in$/.test(left[0]) || /^ in\b/.test(after),
+      clockDown = !!left[4] || /^ on (?:the )?clock\b/.test(after) || (!saysIn && (!!left[2] || !!now.down)), s = clockDown ? LENGTH - v : v;
+    if (clockDown) now.down = true;
     if (s >= 0 && s <= LENGTH) {
       // Early in the round again: what we knew belongs to the last round.
       if (s <= 30 && now.t !== null && now.t - s > 20) {
-        now = { ...fresh(now.side), ...(alive ? { us: now.us, them: now.them } : {}) };
+        now = { ...fresh(now.side), ...(alive ? { us: now.us, them: now.them } : {}), down: now.down };
         heard.push('New round, because the clock went back');
       }
       now.t = s;
-      heard.push(`${s} seconds in`);
+      heard.push(clockDown ? `${v} seconds left, so ${s} seconds in` : `${s} seconds in`);
     }
     t = t.replace(left[0], ' ').replace(/\s+/g, ' ');
   }
@@ -293,6 +314,9 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
   if (planted) {
     const at = downAt ?? letter;
     now.plant = at ?? before.plant ?? '?';
+    // "They planted B, 1 left": what is left of them.
+    const still = !alive && t.match(/\b([1-5]) (?:left|alive)\b/);
+    if (still) { now.them = +still[1]; heard.push(`${now.us} of us, ${now.them} of them`); }
     heard.push(at ? `Spike down at ${at}` : 'Spike down');
     return { now, heard, ask: true };
   }

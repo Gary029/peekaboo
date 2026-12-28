@@ -37,7 +37,8 @@ export function AddMatches({ published, live, model, check, mine, saved, text: b
     if (!file) return;
     try {
       const text = await file.text(), teams = readRounds(text, published), all = joinFiles(before, text);
-      readRounds(all, published); // both files must also fit together
+      // Both files must also fit together. The line number would be of the two as one, so it is left out.
+      try { readRounds(all, published); } catch (e) { throw new Error(`This file does not fit with the files before: ${(e instanceof Error ? e.message : '').replace(/^Line \d+: /, '')}`); }
       const kept = onOwn(all);
       setExample(null);
       setSee(teams[0] ?? null);
@@ -98,7 +99,8 @@ export function AddMatches({ published, live, model, check, mine, saved, text: b
       <p>A player counts only in rounds where you noted them, so also note rounds without an ability. Do not add
         official matches that Peekaboo already has, or they count twice and the check is not fair. For a second match on
         the same day, write the other team as "Name 2".</p>
-      <p>You can add one file after another: the rounds are counted together, and the same line twice counts once.</p>
+      <p>You can add one file after another: the rounds are counted together, and the same line twice counts
+        once. Made a mistake? Correct the file and add it again: a player's round that is already here is replaced.</p>
       <p>The file stays in this browser, but a card you save in a plan is saved with that plan. A team that is not in
         Peekaboo yet becomes a new opponent.</p>
     </details>

@@ -6,7 +6,7 @@ import { Floor } from './bots.ts';
 import { nice } from './cards.ts';
 import type { MapData } from './data.ts';
 import { SMOKES, splitDo, weAttack } from './match-plan.ts';
-import { stays } from './player-side.ts';
+import { stays, type Orders } from './player-side.ts';
 import { siteCell } from './round.ts';
 import { siteIn } from './sites.ts';
 
@@ -14,6 +14,8 @@ export type PlanAsk = 'next' | 'first' | 'latest' | 'tool' | 'after_plant' | 'ru
 const DIED = /\b(?:die[sd]?|dead|down|out|killed|falls|gone|picked)\b/, FIRST = /\bfirst\b|\bentr(?:y|ies)\b|\bopens?\b|\bleads? (?:us )?in\b|\breplaces?\b|\btakes? over\b/;
 /** "Three on B": enough of them to call a site full. */
 const STACKED = /\b(?:three|four|five|[3-5])(?: of them| players?| people)?(?: (?:are|is|already|standing|sitting))* (?:on|at|in|near) (?:the )?([abc])\b/;
+/** "3 at C", "2 on c now": only a number and a site. While they defend it says how full the site is. */
+export const countAt = (t: string): { n: number; letter: string } | null => { const m = t.replace(/ (?:the )?(?:rest|others?) .*$/, ' ').replace(/ (?:\d+|one|a) ?(?:min\w*|sec\w*|s)(?: left)? $/, ' ').match(/^ (?:(?:there are|i see|we see|now|wait|no|ok) )*([1-5])(?: of them| players?)?(?: (?:are|is))?(?: (?:on|at|in|near))? ([abc])(?: site)?(?: now| already)? $/); return m && { n: +m[1], letter: m[2].toUpperCase() }; };
 /** What the words ask, or null. The words are plain: small letters, no marks, a space at both ends. */
 export function planAsk(t: string): PlanAsk | null {
   const is = (r: RegExp) => r.test(t), their = is(/\b(?:they|them|their|enem\w+)\b/);
@@ -38,10 +40,28 @@ function behind(d: MapData, map: string, place: number): string[] {
   return l.filter((x) => x.far <= l[0].far + 3).map((x) => x.n).sort();
 }
 
+/** Who holds a site on our defence. */
+function holders(o: Orders, site: string, mine: Orders['jobs'][number] | undefined): string {
+  const l = o.jobs.filter((j) => j.post === site).map((j) => (j === mine ? 'you' : j.name));
+  return `On defence, ${list(l) || 'nobody'} ${l.length === 1 && l[0] !== 'you' ? 'holds' : 'hold'} ${site}.${mine?.post && mine.post !== site ? ` You hold ${mine.post}.` : ''}`;
+}
+
 /** The answer out of the plan, or null when the plan has none: then Boo goes on as before. */
 export function planFirst({ d, o, me, h }: Asked): string | null {
-  const ask = planAsk(h.t), mine = o.jobs.find((j) => j.player === me);
+  const mine = o.jobs.find((j) => j.player === me), theyAttack = h.side ? h.side === 'defend' : o.board?.side === 'attack',
+    // "Who watches Garage?": the one who stays there.
+    watcher = h.spots.length === 1 && /\bwho (?:is |will |should )?(?:watch|cover|hold|look|guard|stay)\w*\b/.test(h.t) ? o.calls.flatMap((c, i) => o.jobs.flatMap((j) => { const at = stays(o, j.player, i); return at && at === d.maps[o.map].places[h.spots[0]].name && (!h.call || h.call === i + 1) ? [`Call ${i + 1}: ${j === mine ? 'you watch' : `${j.name} watches`} ${at}, while the others go.`] : []; })) : [];
+  if (watcher.length) return watcher.join(' ');
+  // "Who smokes?" and "3 at C" while they defend: short forms of the same questions.
+  const seen = o.board?.side !== 'attack' ? countAt(h.t) : null, both = !o.board && seen ? ` On defence, ${seen.n >= 3 ? 'three at one site is the sign to help there' : 'that is no sign to move yet'}.` : '', going = o.calls.flatMap((c, i) => (weAttack(c.title) && c.title.trim() ? [{ n: i + 1, site: siteIn(splitDo(c.detail)[0]) }] : [])).filter((x) => x.site);
+  if (seen && going.length) {
+    const site = `${seen.letter} Site`, to = going.find((x) => x.site !== site), here = going.find((x) => x.site === site);
+    if (seen.n >= 3 && to) return `${site} is full. Go to ${to.site}, that is call ${to.n}. Say it early, and go together.${both}`;
+    if (seen.n < 3) return `${seen.n} at ${site} is not full. ${here ? `Go there together: that is call ${here.n}.` : `Stay with call ${going[0].n}, ${going[0].site}.`} Three or more would be full.${both}`;
+  }
+  const ask = planAsk(h.t) ?? (/^ (?:so |and )?who (?:is )?smok\w*(?: for us)? $/.test(h.t) ? 'who_helps' : mine && h.call && /\b(?:where|when)\b/.test(h.t) && h.things.some((a) => abilityKind(a) === 'flash' && ownAbilities(d, mine).includes(a)) ? 'tool' : null);
   if (!ask) return null;
+  if (ask === 'who_stays' && h.site && !h.call && theyAttack) return holders(o, h.site, mine);
   const hits = o.calls.map((c, i) => ({ i, n: i + 1, we: splitDo(c.detail)[0], site: weAttack(c.title) && c.title.trim() ? siteIn(splitDo(c.detail)[0]) : null })).filter((x) => x.site),
     asked = h.call ? hits.filter((x) => x.n === h.call) : h.site ? hits.filter((x) => x.site === h.site) : [], lead = (i: number) => o.jobs.find((j) => j.first?.includes(i)),
     you = (j: { player: string; name: string }, verb: string) => (j === mine || j.player === me ? `you ${verb}` : `${j.name} ${verb}${/(?:o|ss|sh)$/.test(verb) ? 'es' : 's'}`), up = (s: string) => (s.startsWith('you') ? `Y${s.slice(1)}` : s),
@@ -58,8 +78,7 @@ export function planFirst({ d, o, me, h }: Asked): string | null {
   }
   if (ask === 'who_holds') {
     if (!h.site || (h.call && hits.some((x) => x.n === h.call))) return null;
-    const l = o.jobs.filter((j) => j.post === h.site).map((j) => (j === mine ? 'you' : j.name));
-    return `On defence, ${list(l) || 'nobody'} ${l.length === 1 && l[0] !== 'you' ? 'holds' : 'hold'} ${h.site}.${mine?.post && mine.post !== h.site ? ` You hold ${mine.post}.` : ''}`;
+    return holders(o, h.site, mine);
   }
   if (ask === 'who_back') {
     const l = (asked.length ? asked : hits).flatMap((x) => o.jobs.flatMap((j) => { const part = j.text.split('\n')[0].split(/(?=Call \d)/).find((y) => new RegExp(`\\bcall ${x.n}\\b`, 'i').test(y)) ?? '';
@@ -79,7 +98,7 @@ export function planFirst({ d, o, me, h }: Asked): string | null {
     const dead = h.mate ?? (/\b(?:i|me)\b/.test(h.t) ? mine : undefined);
     if (!dead) return null;
     const its = hits.filter((x) => lead(x.i) === dead && (!asked.length || asked.includes(x)));
-    if (!its.length) return `${up(you(dead, 'go'))} in first on none of these calls, so that stays. ${(asked.length ? asked : hits).flatMap((x) => { const l = lead(x.i); return l ? [`${up(you(l, 'go'))} in first on call ${x.n}.`] : []; }).join(' ')} Play closer together.`;
+    if (!its.length) return `${asked.length ? `Nothing changes for call ${asked[0].n}.` : `${up(you(dead, 'go'))} in first on none of these calls, so that stays.`} ${(asked.length ? asked : hits).flatMap((x) => { const l = lead(x.i); return l ? [`${up(you(l, 'go'))} in first on call ${x.n}.`] : []; }).join(' ')} Play closer together.`;
     return its.map((x) => {
       const trade = o.jobs.find((j) => j !== dead && j.text.split('\n')[0].includes(`Trade ${dead.name}.`)), free = o.jobs.filter((j) => j !== dead && !stays(o, j.player, x.i)),
         next = (trade && free.includes(trade) ? trade : null) ?? free.find((j) => o.calls.some((_, k) => lead(k) === j)) ?? free[0];

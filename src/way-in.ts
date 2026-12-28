@@ -87,8 +87,9 @@ export function coversFor(d: MapData, ways: WaysFile | null, people: UsualPerson
     const said = saidCovers(d, map, calls[i], five, w), named = splitDo(calls[i].detail)[0].match(/(?:Do not cross the view at|holds the Operator at) ([^.:]+)[.:]/)?.[1],
       // Only a place on our way in, or at the site we go to: a smoke on the other side of the map helps nobody.
       spot = d.maps[map].places.findIndex((p) => p.name === named), view = named && (w.names.includes(named) || (spot >= 0 && siteOfPlace(d, map, spot) === w.site)) ? named : undefined, { crowded, op } = dangerAt(d, ways, people, team, map, w);
-    const l: Cover[] = [...said];
-    for (const place of new Set([view, (crowded || op) && w.from])) { const c = place && coverFor(d, map, five, calls[i], place, l.map((x) => x.player)); if (c) l.push(c); }
+    // Who stays to watch another site cannot smoke or flash our way in.
+    const l: Cover[] = [...said], watcher = five.find((p) => splitDo(calls[i].detail)[0].includes(`${p.name} watches `))?.player;
+    for (const place of new Set([view, (crowded || op) && w.from])) { const c = place && coverFor(d, map, five, calls[i], place, [...l.map((x) => x.player), ...(watcher ? [watcher] : [])]); if (c) l.push(c); }
     return l;
   });
 }
@@ -104,7 +105,7 @@ function busiest(d: MapData, map: string, w: WayIn, was: (i: number) => number, 
   const sites = d.maps[map].places.flatMap((p, i) => (p.kind === 'site' ? [{ site: p.name, n: was(i) }] : [])).sort((a, b) => b.n - a.n), [top, next] = sites;
   if (all < 20 || !next || top.site !== w.site || top.n < all / 2 || top.n - next.n < 0.15 * all) return '';
   const switchTo = other && other.call > w.call && other.site !== w.site;
-  if (short) return `They are here most often early.${switchTo ? ` Full? Go to ${other.site}.` : ' Look first.'}`;
+  if (short) return `Of all sites, they stand here most often early.${switchTo ? ` Full? Go to ${other.site}.` : ' Look first.'}`;
   return `Early, they stand at ${w.site} most often: ${top.n} of ${all} rounds, ${next.site} ${next.n || `fewer than ${HIDDEN}`}. ${
     switchTo ? `If it is full, switch to call ${other.call + 1}, ${other.site}.` : 'Look before you go in.'}`;
 }

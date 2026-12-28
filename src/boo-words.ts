@@ -30,14 +30,14 @@ function find(words: string[], who: string): [number, number] | null {
   if (n.length < 3) return null;
   for (const size of [3, 2, 1]) for (let i = 0; i + size <= words.length; i++) {
     const w = name(words.slice(i, i + size).join(''));
-    if (w === n || w === `${n}s` || (n.length >= 5 && w.length >= 4 && w === n.slice(0, -1)) || (n.length >= 6 && w.length >= 6 && near(w, n)) || (size === 1 && n.length === 5 && w.length >= 4 && w[0] === n[0] && !COMMON_WORD.has(w) && near(w, n)) || (size === 1 && w.length >= 4 && w.length <= 6 && n.length >= 6 && n.startsWith(w.slice(0, 4)))) return [i, size];
+    if (w === n || w === `${n}s` || (n.length >= 5 && w.length >= 4 && w === n.slice(0, -1)) || (n.length >= 6 && w.length >= 6 && near(w, n)) || (size === 1 && n.length === 5 && w.length >= 4 && w[0] === n[0] && !COMMON_WORD.has(w) && near(w, n)) || (size === 1 && n.length === 6 && w.length === 5 && w.slice(0, 2) === n.slice(0, 2) && !COMMON_WORD.has(w) && near(w, n)) || (size === 1 && w.length >= 4 && w.length <= 6 && n.length >= 6 && n.startsWith(w.slice(0, 4)))) return [i, size];
   }
   return null;
 }
 const SHORT: [RegExp, string][] = [[/\bcam(?:era)?s?\b/, 'spycam'], [/\b(?:trips?|trip ?wires?|trap ?wires?)\b/, 'trapwire'], [/\bcages?\b/, 'cyber-cage'], [/\bprowl(?:ers?|s)?\b/, 'prowler'],
   [/(?<!shock )\bdarts?\b|\brecon\b/, 'recon-bolt'], [/\b(?:nades?|moll(?:ys?|ies)|swarms?|swarm grenades?|nanos?)\b/, 'nanoswarm'], [/\b(?:poison|clouds?|orb smoke)\b/, 'poison-cloud'], [/\bdrones?\b/, 'owl-drone'],
   [/\bshock\w*\b/, 'shock-bolt'], [/\b(?:alarm ?bots?|bots?)\b/, 'alarmbot'], [/\bturrets?\b/, 'turret'], [/\b(?:toxic|screen|viper wall)\b/, 'toxic-screen'], [/\bhaunts?\b/, 'haunt'], [/\bvines?\b/, 'razorvine'],
-  [/\bcurve ?balls?\b/, 'curveball'], [/\b(?:tp|teleports?)\b/, 'shrouded-step'], [/\b(?:slides?|sprint)\b/, 'high-gear']];
+  [/\brose\b/, 'arc-rose'], [/\bcurve ?balls?\b/, 'curveball'], [/\b(?:tp|teleports?)\b/, 'shrouded-step'], [/\b(?:slides?|sprint)\b/, 'high-gear']];
 const KIND: [RegExp, (a: string) => boolean][] = [[/\bwalls?\w*\b/, (a) => abilityKind(a) === 'wall'], [/\bsmok\w*\b/, (a) => SMOKES.has(a)], [/\bflash\w*\b|\bblinds?\b/, (a) => abilityKind(a) === 'flash'],
   [/\btraps?\b|\bset ?ups?\b/, (a) => abilityKind(a) === 'trap'], [/\bscout\w*\b|\bscans?\b/, (a) => abilityKind(a) === 'scout']];
 
@@ -57,7 +57,7 @@ function placeNames(d: MapData, map: string): { i: number; n: string }[] {
     .map(({ i, n }) => ({ i, n })).sort((a, b) => b.n.length - a.n.length);
 }
 export function listen(d: MapData, o: Orders, said: string, me: string): Heard {
-  const mine = o.jobs.find((j) => j.player === me), t = slang(plain(said), mine?.name).replace(/ (?:rather than|instead of) (?:going |to )?[abc](?: site)?(?= )/, ''), words = t.trim().split(' '), mark = [...words];
+  const mine = o.jobs.find((j) => j.player === me), t = slang(plain(said), mine?.name).replace(/ not [abc](?: site)?(?= (?:go |its |it is )?(?:[bc]\b|a(?: site)? $))/, '').replace(/ (?:rather than|instead of) (?:going |to )?[abc](?: site)?(?= )/, ''), words = t.trim().split(' '), mark = [...words];
   const take = (who: string, as: string) => { const at = find(words, who); if (!at) return false; for (let k = 0; k < at[1]; k++) mark[at[0] + k] = k ? '' : as; return true; };
   // The name of their team means "they".
   for (const x of (d.teams[o.team] ?? '').split(' ').filter((y) => y.length > 4)) { const i = words.indexOf(x.toLowerCase()); if (i >= 0) mark[i] = 'they'; }

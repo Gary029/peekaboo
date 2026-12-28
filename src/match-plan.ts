@@ -112,8 +112,9 @@ const nameOf = (d: MapData, p: string) => d.players[p] ?? p;
 /** The place where a player of `usual.json` starts, or where they were seen most with the Operator. -1 when we do not know. */
 function spotOf(d: MapData, team: string, map: string, p: UsualPerson): number {
   return p.kind === 'stand' ? d.maps[map].places.findIndex((x) => x.name === p.what) : p.kind === 'op'
-    ? holders(d, `${team}|${map}|${p.side}`, d.bands.length, 1).filter((x) => x.player === p.player)
-      .flatMap((x) => x.bands).sort((a, b) => b.at - a.at)[0]?.place ?? -1 : -1;
+    // Seen there at least three times on that agent. Two times is no place to plan around.
+    ? holders(d, `${team}|${map}|${p.side}`, d.bands.length, 1).filter((x) => x.player === p.player && x.agent === p.agent)
+      .flatMap((x) => x.bands).filter((x) => x.at >= 3).sort((a, b) => b.at - a.at)[0]?.place ?? -1 : -1;
 }
 
 /** The agent to name with an ability: only for a player who also played another one here, in a quarter of the rounds or more.
@@ -245,19 +246,27 @@ export function callForPerson(
     near = held ? five.filter((x) => held[x.player] === siteOfPlace(d, map, lookAt)) : [];
   const who = leader(near.some((x) => x.type === 'Sentinel' || x.type === 'Controller') ? near : five, p, busy), c = usualCard(d, team, map, p), name = nameOf(d, p.player), places = d.maps[map].places,
     spot = spotOf(d, team, map, p), at = spot >= 0 ? places[spot].name : '', gone = p.last && !p.last.back && `${name} did it less in their last match, so check first.`;
+  // They also play another agent here: then the call is only for the matches with this one.
+  const on = onlyOn(d, `${team}|${map}|${p.side}`, p.player, p.agent), check = on && `Only when ${name} is on ${nice(on)}: check their agents first.`;
   let we: (string | false | null | undefined)[], no = 'say so early and play our normal plan.';
   if (p.side === 'defend' && spot >= 0) {
     const g = goTo(rankSites(d, live, map), used, siteOfPlace(d, map, spot), later), also = alsoThere(d, live, team, map, g.site, { player: p.player, ability: p.kind }, usual),
       close = siteOfPlace(d, map, spot) === g.site;
     we = !g.first ? [theSwitch(g), !close ? `${name} is ${howOften(p)} at ${at}, not there.` : p.kind === 'op' ? `${name} ${howOften(p)} holds the Operator at ${at}: smoke or flash it first.`
-      : `${name} is ${howOften(p)} at ${at}, so look there before you cross.`, also, gone, SWITCH_BY]
+      : `${name} is ${howOften(p)} at ${at}, so look there before you cross.`, check, SWITCH_BY, also, gone]
       : p.kind === 'op' ? [close ? `Do not cross the view at ${at}. Smoke or flash it, then go to ${g.site} together.`
-        : `Stay out of the view at ${at}. Go to ${g.site} together.`, also, gone, 'They need money for an Operator, so do not expect it after a lost pistol.']
-        : [`Look at ${at} first. ${name} there? ${watcherOf(five, who)?.name ?? 'One of us'} watches ${at} while the others go to ${g.site} together.`, also, gone];
+        : `Stay out of the view at ${at}. Go to ${g.site} together.`, check, also, gone, 'They need money for an Operator, so do not expect it after a lost pistol.']
+        : [`Look at ${at} first. ${name} there? ${watcherOf(five, who)?.name ?? 'One of us'} watches ${at} while the others go to ${g.site} together.`, check, also, gone];
     no = `ask where ${name} is, and do not cross an open view alone.`;
-  } else we = [p.kind === 'op' && p.side === 'attack' ? `Do not look down the same long view twice. Say where ${name} is.`
+  } else if (p.side === 'defend') {
+    // We do not know the place, but a call for our attack still says where we go.
+    const g = goTo(rankSites(d, live, map), used, null, later), also = alsoThere(d, live, team, map, g.site, { player: p.player, ability: p.kind }, usual),
+      say = p.kind === 'op' ? `${name} ${howOften(p)} holds the Operator, not at one fixed place: smoke or flash before you cross a long view.` : `${name} ${howOften(p)} takes the first fight: go in two at a time.`;
+    we = [g.first ? `Go to ${g.site} together.` : theSwitch(g), say, check, !g.first && SWITCH_BY, also, gone];
+    no = 'say so early, and still go in together.';
+  } else we = [p.kind === 'op' ? `Do not look down the same long view twice. Say where ${name} is.`
     : spot >= 0 ? `Look at ${at} early. ${name} there is one player, not the team. Stay on your sites until you see three of them or the spike.` : c.detail.replace(/ Keep a second route ready.*$/, ''),
-    gone, p.side === 'attack' && plantsMost(usual, team, map)];
+    check, gone, p.side === 'attack' && plantsMost(usual, team, map)];
   return { ...c, title: usualTitle(d, p).slice(0, 80), detail: joinDo(joinLead(who, fit(we)), no).slice(0, DETAIL) };
 }
 
@@ -305,9 +314,10 @@ export function pickCalls(
   // They played another agent in the matches we had against them, so a habit on this one weighs less.
   const other = (h: Habit) => (live.moves[`${team}|${map}|${h.side}`] ?? []).some((x) => x.player === h.player && x.agent !== h.agent && x.vs[1] > 0)
     && !(live.moves[`${team}|${map}|${h.side}`] ?? []).some((x) => x.player === h.player && x.agent === h.agent && x.vs[1] > 0);
-  type Pick = { at?: string; /** Its answer works on the way to every site. */ anywhere?: boolean; player: string; side: string; worth: number; share: number; card: () => Card };
+  type Pick = { at?: string; /** Its answer works on the way to every site. */ anywhere?: boolean; agent: string; player: string; side: string; worth: number; share: number; card: () => Card };
   const proven: Pick[] = [
     ...habits.map((h) => ({
+      agent: h.agent,
       player: h.player,
       side: h.side,
       at: SMOKES.has(h.ability) ? undefined : siteOfPlace(d, map, h.place),
@@ -317,6 +327,7 @@ export function pickCalls(
       card: () => callFor(d, h, five, busy, around)
     })),
     ...(usual[`${team}|${map}`]?.people ?? []).map((p) => ({
+      agent: p.agent,
       player: p.player,
       side: p.side,
       worth: worth(p, p.last),
@@ -327,6 +338,7 @@ export function pickCalls(
   // With few matches there are no proven habits. Then show what they did so far, and say that it is only that.
   const soFar: Pick[] = seenSoFar(d, live, team, map).sort((a, b) => Number(other(a)) - Number(other(b))).filter((h) => !habits.some((x) => x.player === h.player
     && x.side === h.side && x.agent === h.agent && x.ability === h.ability && x.place === h.place)).map((h) => ({
+    agent: h.agent,
     player: h.player,
     side: h.side,
     at: SMOKES.has(h.ability) ? undefined : siteOfPlace(d, map, h.place),
@@ -335,13 +347,15 @@ export function pickCalls(
     share: h.n / h.rounds,
     card: () => callFor(d, h, five, busy, around)
   }));
-  const chosen: Pick[] = [], has = (x: Pick) => chosen.filter((y) => y.player === x.player).length;
+  const chosen: Pick[] = [], has = (x: Pick) => chosen.filter((y) => y.player === x.player).length,
+    // One player has one agent in a match and an agent has one player, so two such calls could never both come.
+    clash = (x: Pick) => chosen.some((y) => (y.player === x.player) !== (y.agent === x.agent));
   for (const [list, max] of [[proven, 2], [proven, CALLS], [soFar, 1], [soFar, 2]] as const) for (const x of list) {
-    if (chosen.length < CALLS && !chosen.includes(x) && has(x) < max && chosen.filter((y) => y.side === x.side).length < (x.side === 'defend' ? 2 : 1)) chosen.push(x);
+    if (chosen.length < CALLS && !chosen.includes(x) && !clash(x) && has(x) < max && chosen.filter((y) => y.side === x.side).length < (x.side === 'defend' ? 2 : 1)) chosen.push(x);
   }
   // Still room on a side without a call: what most players of their agents do here. The page says that it is not about this team.
   for (const h of manyDo(d, team, map)) if (h.side === 'attack' && h.n / h.rounds >= MANY && !chosen.some((x) => x.side === h.side)) chosen.push({
-    player: h.player, side: h.side, worth: 0, share: 0, card: () => callFor(d, h, five, busy, around)
+    agent: h.agent, player: h.player, side: h.side, worth: 0, share: 0, card: () => callFor(d, h, five, busy, around)
   });
   // Our attack comes first: where we start, then the switch. The better order is the one where the switch meets the habit of its own site.
   const ranked = rankSites(d, live, map).map((x) => x.site), hold = chosen.filter((x) => x.side === 'attack'),
@@ -402,6 +416,8 @@ export const jobFor = (text: string, side: (typeof SIDES)[number]) => text.split
 export const weAttack = (title: string) => !/\(they attack\)|on attack$/.test(title);
 /** The words of a title without the side. The side is chosen apart from the words, so a coach can write any words. */
 export const titleWords = (title: string) => title.replace(/ ?\(they (?:defend|attack)\)$/, '');
+/** On our page "attack" is ours, so a habit of theirs says who attacks. */
+export const signWords = (title: string) => titleWords(title).replace(/ on (attack|defence)$/, (_, s) => ` when they ${s === 'attack' ? 'attack' : 'defend'}`);
 export const withSide = (words: string, attack: boolean): string => {
   const w = titleWords(words).slice(0, 80);
   return !w.trim() || new RegExp(`on ${attack ? 'defence' : 'attack'}$`).test(w) ? w : `${w} (they ${attack ? 'defend' : 'attack'})`;
@@ -451,7 +467,7 @@ export const ONCE = 'Toxic screen';
 function attackRole(d: MapData, map: string, p: Ours, entry: Ours, trade: Ours | undefined, site: string | null, breaks: string | null, start: string, from = '', covers: Cover[] = [], /** It is used up by the call before. */ gone = false): Role {
   const cover = covers.find((c) => c.player === p.player);
   if (cover && !cover.own) return {
-    kind: cover.smoke ? `smoke ${cover.place}` : 'cover', at: cover.smoke ? undefined : cover.place, trade: p === trade ? ` Trade ${entry.name}.` : '',
+    kind: cover.smoke ? `smoke ${cover.place}` : 'cover', at: cover.smoke ? undefined : cover.place, trade: p === trade ? ` Trade ${entry.name}.${start.startsWith('show early') ? ' Show early with them.' : ''}` : '',
     text: cover.smoke ? `smoke ${cover.place}${site ? `, then ${site},` : ''} with ${cover.ability}.` : `use ${cover.ability} at ${cover.place} before ${entry.name} goes in.`
   };
   if (cover?.own && p === entry) start += `use ${cover.ability} at ${cover.place}, then `;
@@ -460,7 +476,8 @@ function attackRole(d: MapData, map: string, p: Ours, entry: Ours, trade: Ours |
     kind: 'first', trade: trade ? ` ${trade.name} trades you.` : '',
     text: breaks ? `break the ${breaks}${at}, then go in${from}.` : `${start}go in first${at || ' when we choose a site'}${from}.`
   };
-  const back = p === trade ? ` Trade ${entry.name}.` : '', scout = p.type === 'Initiator' ? our('scout', 'flash') : null,
+  // Two show themselves: the first one in and the one who trades them.
+  const back = p === trade ? ` Trade ${entry.name}.${start.startsWith('show early') ? ' Show early with them.' : ''}` : '', scout = p.type === 'Initiator' ? our('scout', 'flash') : null,
     first = p.type === 'Controller' ? our('smoke', 'wall') : null, smoke = gone && first === ONCE ? tool(d, map, p, ['smoke'], new Set(['poison-cloud'])) : first, trap = p.type === 'Sentinel' ? tool(d, map, p, ['trap', 'scout'], WATCHES) : null;
   return {
     trade: back, kind: scout ? 'scout' : smoke ? 'smoke' : trap ? 'trap' : 'in',
@@ -500,7 +517,7 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
       // "gia smokes A Long first" is a part of the job: the site still gets its smoke, and the job tells both.
       if (mine && x.attack && covers[x.i]?.some((c) => c.player === p.player) && /^\S+ (?:smokes?|flash(?:es)?|blinds?) /.test(mine)) return null;
       const stay = x.rest.match(new RegExp(`first\\. (\\S+) there\\? ${p.name} watches (.+?) while the others go`));
-      if (stay) return `if ${stay[1]} is at ${stay[2]}, stay there and keep them busy.`;
+      if (stay) return `if ${stay[1]} is at ${stay[2]}, keep them busy. If not, go along.`;
       if (mine) return `${mine.replace(new RegExp(`^${p.name} watches (.+) while the others go$`), 'watch $1 alone, so the others can go')}.`;
       // The leader reads the coach's first sentence as it was written.
       return x.own && x.who === p && x.rest.trim() ? x.rest.trim().match(/^.*?[.!?](?= |$)|^.+/s)![0].replace(/([^.!?])$/, '$1.') : null;
@@ -541,6 +558,14 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
     };
   });
 }
+
+/** The player and the agent that a call is about. */
+export function habitParts(habit = ''): { player: string; agent: string } | null {
+  const l = habit.replace(/^(?:seen|many)\|/, '').split('|');
+  return l.length !== 7 ? null : l[0] === 'usual' ? { player: l[5], agent: l[6] } : { player: l[3], agent: l[4] };
+}
+/** The site a job names for our defence, also in a coach's own words: "play B Site", "anchor B Site". */
+export const holdOf = (text: string | undefined): string | null => text?.split('\n').find((l) => l.startsWith('On defence'))?.match(/\b(?:hold|play|anchor|guard|watch|stay (?:at|on)|be at|go to) ([A-C] Site)/)?.[1] ?? null;
 
 /** What a coach's own words for a job say that the calls no longer say: another site, or somebody else who leads. Empty when they agree. */
 export function jobDrift(text: string, name: string, calls: Card[], five: Ours[]): string {

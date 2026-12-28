@@ -77,7 +77,7 @@ with sync_playwright() as p:
 
     # Training: the script is hidden, one try runs by the clock, and ten results give a decision.
     live.get_by_role('button', name='Training').click(); assert live.locator('.facts:visible').count() == 0
-    live.get_by_role('button', name='Start try 1').click(); page.clock.run_for(6000); live.locator('.bubble:visible', has_text='0:0').wait_for()
+    live.get_by_role('button', name='Start try 1').click(); page.clock.run_for(6000); live.locator('.bubble:visible', has_text='seconds in').wait_for()
     assert any(s.startswith('Try 1') for s in page.evaluate('spoken')) and any(s.startswith('Go') for s in page.evaluate('spoken'))
     page.clock.run_for(100_000); live.get_by_role('button', name='It worked').click()
     for i in range(2, 11):

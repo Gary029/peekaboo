@@ -271,7 +271,7 @@ test('a question about one call is about that call', () => {
 });
 
 test('our hit is an attack, and defence by its name is defence', () => {
-  assert.match(ask('gia', 'where do i smoke for a C hit'), /^For call 1: Dark cover at C Site/);
+  assert.match(ask('gia', 'where do i smoke for a C hit'), /^Call 1: smoke C Site with Dark cover/);
   assert.match(ask('gia', 'they hit C where do i smoke'), /^Dark cover on C Long, because most of them come in there/);
   assert.match(ask('gia', 'where do i smoke for a b hit'), /^The plan does not go to B Site/);
   assert.match(ask('marceline', 'where do i go on defense'), /^On defence you hold A Site with leelee/);

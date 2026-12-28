@@ -16,6 +16,8 @@ import { Toy } from './Toy.tsx';
 import { usualProof, usualTitle } from './usual.ts';
 
 /** For one of our players: four short answers, and nothing about who is better. */
+/** On your own page your job is about you. */
+const forMe = (x: string, name = ' ') => x.replaceAll(`${name} uses `, 'You use ').replaceAll(`before ${name} goes in`, 'before you go in');
 export function MyPageView({ data, usual, orders, standing, live, spike, me, onMe, onShow, onTrain }: {
   data: MapData;
   usual: UsualData;
@@ -63,8 +65,8 @@ export function MyPageView({ data, usual, orders, standing, live, spike, me, onM
         {orders.ways?.some((w) => w.call >= 0) && <div className="my-cards one"><article><h3>Our way in</h3>
           {orders.ways.map((w) => <div key={w.call} className="my-way"><div className="mini"><MiniMap g={data.maps[orders.map]} to={w.site} way={w.line} /></div>
             <h4>Call {w.call + 1}: {w.site}</h4><p>{w.names.join(', then ')}.</p>
-            <p>{stays(orders, me, w.call) ? `Not you: you watch ${stays(orders, me, w.call)} while the others go this way. ${waitsThere(data, live, orders, stays(orders, me, w.call)!)}` : wayWords(orders, me, w.call)}</p>
-            {orders.careful?.[w.call] ? <p className="danger"><b>Careful:</b> {orders.careful[w.call]}</p> : orders.onWays?.[w.call] && <p className="small">{orders.onWays[w.call]}</p>}</div>)}</article></div>}
+            <p>{stays(orders, me, w.call) ? `${orders.calls[w.call]?.detail.match(/first\. (\S+) there\?/)?.[1] ? `Is ${orders.calls[w.call].detail.match(/first\. (\S+) there\?/)![1]} at ${stays(orders, me, w.call)}? Then stay and watch, while the others go this way. If not, go with them.` : `Not you: you watch ${stays(orders, me, w.call)} while the others go this way.`} ${waitsThere(data, live, orders, stays(orders, me, w.call)!)}` : wayWords(orders, me, w.call)}</p>
+            {orders.careful?.[w.call] ? <p className="danger"><b>Careful:</b> {forMe(orders.careful[w.call], orders.jobs.find((j) => j.player === me)?.name)}</p> : orders.onWays?.[w.call] && <p className="small">{orders.onWays[w.call]}</p>}</div>)}</article></div>}
         <AskBoo data={data} live={live} orders={orders} spike={spike} me={me} />
         <div className="my-cards one">
           <article><h3>Who I watch</h3>

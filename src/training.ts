@@ -2,7 +2,8 @@
 // so the habit is mixed with rounds without it.
 import type { LiveData, Move } from '../pipeline/live.ts';
 import { nice } from './cards.ts';
-import type { MapData, UsualLine } from './data.ts';
+import type { MapData, UsualLine, UsualPerson } from './data.ts';
+import { operatorSpot } from './way-in.ts';
 
 export const TRIES = 10, ENOUGH_GOOD = 7, MOST = 8;
 export type Line = { t: number; player: string; text: string };
@@ -33,13 +34,17 @@ export function script(
   team: string,
   map: string,
   side: 'attack' | 'defend',
-  seed: number
+  seed: number,
+  /** Our calls and their habits: the script must hold what we train against. */ focus: { calls: string[]; people: UsualPerson[] } = { calls: [], people: [] }
 ): Script {
   const r = random(seed),
     all = live.moves[`${team}|${map}|${side}`] ?? [],
     cast = castOf(all),
-    mine = all.filter((m) => cast.get(m.player) === m.agent),
-    lines: Line[] = [];
+    lines: Line[] = [], must = new Set<Line>();
+  // The agent that a call is about counts more than the usual one.
+  const about = focus.calls.map((c) => c.replace(/^(?:seen|many)\|/, '').split('|')).filter((l) => l.length === 7);
+  for (const l of about) if (l[0] === 'usual' ? l[4] === side : l[2] === side) cast.set(l[0] === 'usual' ? l[5] : l[3], l[0] === 'usual' ? l[6] : l[4]);
+  const mine = all.filter((m) => cast.get(m.player) === m.agent);
   for (let i = 0; i < 3; i++) r();
   for (const m of mine) {
     const yes = r() < m.n / m.rounds,
@@ -50,6 +55,14 @@ export function script(
       player: m.player,
       text: `${d.players[m.player] ?? m.player}: ${nice(m.ability)} at ${d.maps[map].places[m.place].name}`
     });
+  }
+  // A start or an Operator is a habit too, and no ability shows it.
+  for (const l of about) if (l[0] === 'usual' && l[4] === side && (l[3] === 'op' || l[3] === 'stand')) {
+    const p = focus.people.find((x) => x.player === l[5] && x.kind === l[3] && x.side === side && x.agent === l[6]);
+    if (!p || r() >= p.n / p.rounds) continue;
+    const at = l[3] === 'op' ? operatorSpot(d, team, map, p) : null, place = l[3] === 'stand' ? p.what : at === null ? '' : d.maps[map].places[at].name,
+      line = { t: 0, player: p.player, text: `${d.players[p.player] ?? p.player}: ${l[3] === 'op' ? 'Operator' : 'Start here'}${place ? ` at ${place}` : ''}` };
+    lines.unshift(line); must.add(line);
   }
   const total = sites.reduce((n, s) => n + s.n, 0), letters = new Set(d.maps[map].places.filter((p) => p.kind === 'site').map((p) => p.name[0]));
   let site: string | null = null, x = r() * total;
@@ -69,7 +82,7 @@ export function script(
     return true; });
   // A person can only follow so many calls, so the least common ones are left out.
   const kept = fits.length > MOST
-    ? fits.filter((l) => l.t > 5).concat(fits.filter((l) => l.t <= 5)).slice(0, MOST)
+    ? [...fits.filter((l) => must.has(l)), ...fits.filter((l) => l.t > 5)].concat(fits.filter((l) => l.t <= 5 && !must.has(l))).slice(0, MOST)
     : fits;
   return { lines: kept.sort((a, b) => a.t - b.t || a.player.localeCompare(b.player)), site };
 }
