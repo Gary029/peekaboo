@@ -209,8 +209,8 @@ export function aloneProof(d: MapData, live: LiveData, h: Habit | null | undefin
   const at = h && live.moves[`${h.team}|${h.map}|${h.side}`]?.find((x) => x.player === h.player && x.agent === h.agent && x.ability === h.ability && x.place === h.place)?.posts,
     site = (l: number[], n: number) => l.map((x, i) => `${'ABC'[i]} ${(x / n).toFixed(1)}`).join(', ');
   const same = at && at.up.every((x, i) => Math.abs(x / at.rounds[0] - at.down[i] / at.rounds[1]) < SAME_POSTS);
-  return a ? `With ${nice(h.ability)} up, none of them stood at ${a.at} 20 seconds in, in ${a.n} of ${a.rounds} rounds.${same ? ` But it moves nobody (on average ${site(at.up, at.rounds[0])}; without it, in ${at.rounds[1]} rounds, ${
-    site(at.down, at.rounds[1])}). So it warns about ${a.at}. It is no reason to choose a site.` : ''}` : '';
+  return a ? `With ${nice(h.ability)} up, none of them stood at ${a.at} 20 seconds in, in ${a.n} of ${a.rounds} rounds.${same ? ` But at that second they stood about the same with it (average ${site(at.up, at.rounds[0])}) and without it (${
+    site(at.down, at.rounds[1])}, ${at.rounds[1]} rounds). So it warns about ${a.at}. It does not show which site is better.` : ''}` : '';
 }
 function standsAlone(d: MapData, live: LiveData | undefined, h: Habit, five: Ours[], lead: Ours | null) {
   const a = aloneOf(d, live, h), w = a && watcherOf(five, lead);

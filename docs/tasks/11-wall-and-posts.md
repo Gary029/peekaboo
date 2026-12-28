@@ -25,3 +25,10 @@ A, B, C at 20 seconds, added up over the rounds with the ability at that place (
 - Never print or save single rounds, player tracks or match ids. Totals only.
 - Run `node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/posts-recount.ts` and `npx --no-install tsc --noEmit -p pipeline`.
 - Say clearly what you did not check.
+
+## What changed after Junie's report
+Junie ran on 29 December 2026, started with the run button *junie: recount the wall* in WebStorm. See
+[the report](../reviews/08-junie-recounts-the-wall.md). Line numbers and counts in it describe the code before these changes (Claude Code):
+- The sentence no longer says "moves nobody". It says they stood about the same at that second, and that this does not show which site is better.
+- The comparison is shown only when every use came before second 20. That left 9 of 17 rows. FlyQuest Red's wall on Haven did not change (69 and 19 rounds).
+- The one row that differed uses the app's rule for this part, three of today's five players. Our task text said four. With three, Junie's count is equal.

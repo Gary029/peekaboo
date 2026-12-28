@@ -68,10 +68,10 @@ test('a smoke hides and a flash blinds, only near them and only while they last'
   assert.equal(first([{ t: 1, cell: 6, smoke: false, seconds: 2 }]).blind, true);
   assert.equal(first([{ t: 0, cell: 6, smoke: false, seconds: 1 }]).blind, undefined);
 });
-test('the wall moves nobody, and small counts stay hidden', () => {
+test('with the wall they stand about the same, and small counts stay hidden', () => {
   const wall = findHabits(d, team, map).find((h) => h.ability === 'toxic-screen' && h.side === 'defend')!, m = live.moves[`${team}|${map}|defend`].find((x) => x.ability === 'toxic-screen' && x.alone !== undefined)!;
   assert.deepEqual(m.posts!.rounds, [69, 19]);
-  assert.match(aloneProof(d, live, wall), /it warns about Garage\. It is no reason to choose a site\.$/);
+  assert.match(aloneProof(d, live, wall), /it warns about Garage\. It does not show which site is better\.$/);
   for (const l of Object.values(live.moves)) for (const x of l) if (x.posts) assert.ok(Math.min(...x.posts.rounds) >= 10);
   assert.equal(countPosts([], { places: [], near: [] } as never, 'x', 'y', 0, () => []), null);
 });

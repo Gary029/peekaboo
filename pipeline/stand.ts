@@ -81,11 +81,12 @@ export function countAlone(rounds: Round[], m: PistolMap, player: string, abilit
   return n < 5 || with_.length - n < 5 ? null : n;
 }
 
-/** Where they stood at second 20 with this ability at this place, and in their other rounds: living defenders near each site, added up. Null under ten rounds on either side. */
+/** Where they stood at second 20 with this ability at this place, and in their other rounds: living defenders near each site, added up.
+ *  Null under ten rounds on either side, and when they sometimes use it only after that second: then "with it" would mean nothing (found by Junie). */
 export function countPosts(rounds: Round[], m: PistolMap, player: string, ability: string, place: number, defenders: Near): { up: number[]; down: number[]; rounds: [number, number] } | null {
-  const has = (r: Round) => r.casts.some((c) => { const k = c.player === player && c.ability === ability && (r.end === null || c.t <= r.end) ? cellOf(turn(c), m) : null; return k !== null && m.near[k] === place; }),
-    up = rounds.filter(has), down = rounds.filter((r) => !has(r)), add = (l: Round[]) => l.reduce((n, r) => defenders(r, BEHIND).map((x, i) => x + n[i]), lettersOf(m).map(() => 0));
-  return up.length < 10 || down.length < 10 ? null : { up: add(up), down: add(down), rounds: [up.length, down.length] };
+  const first = (r: Round) => Math.min(...r.casts.filter((c) => { const k = c.player === player && c.ability === ability && (r.end === null || c.t <= r.end) ? cellOf(turn(c), m) : null; return k !== null && m.near[k] === place; }).map((c) => c.t)),
+    up = rounds.filter((r) => first(r) < Infinity), down = rounds.filter((r) => first(r) === Infinity), add = (l: Round[]) => l.reduce((n, r) => defenders(r, BEHIND).map((x, i) => x + n[i]), lettersOf(m).map(() => 0));
+  return up.length < 10 || down.length < 10 || up.some((r) => first(r) > BEHIND) ? null : { up: add(up), down: add(down), rounds: [up.length, down.length] };
 }
 
 /** How attackers did at each site when three or more went there, split by how many defenders were there before. */

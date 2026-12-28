@@ -62,7 +62,7 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 
 | Criterion | Where to look |
 | --- | --- |
-| Technological Implementation | A pipeline that reads 857 matches, two small models trained by our own code, tests on later matches, and about 300 automatic tests. How we used JetBrains tools is below, with [seven mistakes we caught](AI_SHOWCASE.md) |
+| Technological Implementation | A pipeline that reads 857 matches, two small models trained by our own code, tests on later matches, and about 300 automatic tests. How we used JetBrains tools is below, with [eight mistakes we caught](AI_SHOWCASE.md) |
 | Design | One choice of opponent and map drives every screen. All 3D art is ours, made in code |
 | Potential Impact | Habits are tested on later matches, below. Among Game Changers teams they came back in 58% of rounds, against 31% for other teams |
 | Quality of the Idea | One habit goes from a number, to a call, to a drill where teammates copy it and sometimes leave it out |
@@ -72,7 +72,7 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 
 | Tool | What it did | Proof |
 | --- | --- | --- |
-| **Junie** | Eight coding tasks, such as the code for the maps Split and Pearl, and a separate recount of how teams guard each site. Also seven reviews, mostly of code by Claude Code. The last one found a fault in our own test | [Task files](docs/tasks), [reviews](docs/reviews) |
+| **Junie** | Nine coding tasks, such as the code for the maps Split and Pearl, and separate recounts of how teams guard each site. Also eight reviews, mostly of code by Claude Code. The last two found a fault in our own test and a sentence that claimed too much | [Task files](docs/tasks), [reviews](docs/reviews) |
 | **JetBrains Air** | A Claude agent in Air built the first map view and the look-back test | [Task 1](docs/tasks/01-map-view.md), [task 9](docs/tasks/09-look-back.md) |
 | **WebStorm** | Run buttons, the list of agent sessions, and the formatter that laid out all the code | [.run](.run), [.idea](.idea) |
 

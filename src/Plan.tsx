@@ -585,7 +585,7 @@ export function PlanView({
           {filled.map((c) => {
             const [we, no] = splitDo(c.detail), sure = sureness(c.habit, seenIn(c)), why = siteReason(calls.findIndex((x) => x.title === c.title && x.detail === c.detail), siteShort);
             return <section key={c.label}><h2>{c.label}: {c.title}</h2>{sure && <p><b>{sure.text}.</b></p>}<p>{we} {wayLine(c)}</p>{why && <p>Why this site first: {why}</p>}{spotLine(c) && <p>{spotLine(c)}</p>}{no && <p><b>If not:</b> {no}
-            </p>}{evidence(c) && <p className="proofline">{evidence(c)} {/* With spots or a danger line the page is full: the other numbers stay in the app. */ !spots.length && !wayLine(c).includes('Careful: ') && extra(c).replace(/ But it moves nobody .*? choose a site\./, '')}</p>}</section>;
+            </p>}{evidence(c) && <p className="proofline">{evidence(c)} {/* With spots or a danger line the page is full: the other numbers stay in the app. */ !spots.length && !wayLine(c).includes('Careful: ') && extra(c).replace(/ But at that second .*? site is better\./, '')}</p>}</section>;
           })}
           {hide.title.trim() && <section><h2>Ours to change: {hide.title}</h2><p>{hide.detail}</p></section>}
           {pistolNotes.length > 0 && <><h2>Pistol rounds</h2>

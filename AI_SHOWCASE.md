@@ -25,7 +25,7 @@ Our answer: **one agent builds, another one checks, and a sample of the numbers 
 
 **5. Junie reviews Claude too.** A read-only [Junie agent](.junie/agents/data-reviewer.md) read code that Claude Code wrote and could not change it. The findings and our answers are in [docs/reviews](docs/reviews).
 
-## Seven mistakes we caught
+## Eight mistakes we caught
 
 - **A player compared with themselves.** After a change of team, a player's old rounds counted as "others". Junie found this in the new playstyle numbers, and also that our first test could see later matches. After both fixes, two kinds of label no longer held up, so we removed them.
 - **A comparison that left out zeros.** Claude Code's spike screen compared a player over all sites with other teams on only some of them. A normal play could look like a habit. Junie's review found it. Zeros are now stored and a test covers it.
@@ -34,11 +34,12 @@ Our answer: **one agent builds, another one checks, and a sample of the numbers 
 - **A button that opened the wrong map.** "Open the map" always showed the same team. Junie fixed it, and the review then found two cases it had missed.
 - **A pause that looked like a surprise.** Boo said a player used a smoke "194 seconds before the round". The match was paused. Boo no longer lists uses from before the round starts, and the next task file warned Junie to look for values that cannot be real play.
 - **A test that could learn from its own match.** Claude Code tested whether teams leave the same site open again. Junie's [review](docs/reviews/07-junie-recounts-open-sites.md) found that an earlier round of the same match could count as the past. We fixed it, a test now holds the rule (`pipeline/earlier.test.ts`), and the result stayed the same. Junie also counted all 15 rows again, and they matched.
+- **A sentence that claimed too much.** Claude Code compared where a team stands with and without its wall, and wrote "it moves nobody". Junie [counted it again](docs/reviews/08-junie-recounts-the-wall.md), started from a run button in WebStorm. The counts were equal, but equal averages do not prove that nobody moved, and late uses were counted wrongly. We changed the sentence and removed 8 of 17 comparisons.
 
 It worked the other way too. One of our tests makes commits with the hooks turned off, in a throwaway folder, and our rules forbid that. Junie noticed, ran the other tests and said so. In its last task a helper agent did run that test, and Junie reported that as well.
 
 ## Did AI make it faster?
-We can say what it cost: Junie's first five tasks came to $8.03 in WebStorm's session list. The spike counts cost $1.81, own rounds and the data command $0.63, and the first four of its seven reviews $0.59, from Junie's own session files. The first five added two maps, two kinds of surprise, team spending, past answers and two filters. The two new maps took the opponent and map choices with a clear habit from 6 of 18 to 13 of 36. We did not time the same work without AI, so we make no claim about hours saved.
+We can say what it cost: Junie's first five tasks came to $8.03 in WebStorm's session list. The spike counts cost $1.81, own rounds and the data command $0.63, and the first four of its eight reviews $0.59, from Junie's own session files. The first five added two maps, two kinds of surprise, team spending, past answers and two filters. The two new maps took the opponent and map choices with a clear habit from 6 of 18 to 13 of 36. We did not time the same work without AI, so we make no claim about hours saved.
 
 ## What we would tell another team
 Write down what "done" means before the agent starts. Let a second agent look for what the first one missed. When a number matters, count it again with code that has never seen the first answer.
