@@ -3161,6 +3161,16 @@ details summary {
   border: 3px solid var(--blue);
 }
 
+.idea {
+  margin: 6px 0;
+}
+
+@media print {
+  .idea {
+    display: none;
+  }
+}
+
 .danger b {
   color: var(--pink, #ff8fb1);
 }

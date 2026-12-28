@@ -48,6 +48,8 @@ export function voiceLines(): Map<string, string> {
   }
   const mine = d.lineup[CLOUD9_GC].map(name), five = [1, 2, 3, 4, 5].map((i) => `Your player ${i}`);
   for (const who of [...mine, ...five]) say(`${who} would meet x near y`);
+  for (const who of [...mine, ...five]) add(`${who}.`);
+  for (const u of Object.values(usual)) for (const p of u.people) if (p.kind === 'op') say(`${name(p.player)}'s Operator could see x near y`);
   // The fixed sentences.
   for (let p = 0; p <= 100; p++) add(percent(p));
   for (const l of ['A', 'B', 'C']) say(`Likely ${l}, about 70% if they plant.`);

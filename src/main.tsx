@@ -405,6 +405,7 @@ function Game({
         onView={look}
         onCard={put} /></div>}
       <div hidden={screen !== 'bots'}><BotsView orders={orders}
+        people={usual[`${match.team}|${match.map}`]?.people}
         published={published}
         own={own}
         onAdd={() => jump('add')}

@@ -221,6 +221,7 @@ export function makeBots(
 export class Floor {
   readonly open: Set<number>;
   private readonly far = new Map<number, Map<number, number>>();
+  get cols() { return this.map.cols; }
   private readonly map: Pick<MapInfo, 'cols' | 'rows' | 'outline' | 'near'>;
 
   constructor(map: Pick<MapInfo, 'cols' | 'rows' | 'outline' | 'near'>) {
@@ -396,19 +397,31 @@ export function play(
   };
 }
 
-export type Meet = { t: number; ours: number; theirs: number; cell: number; /** Our flash went off a moment before, close to them. */ blind?: true };
+export type Meet = { t: number; ours: number; theirs: number; cell: number; /** Our flash went off a moment before, close to them. */ blind?: true; /** Seen from far with the Operator, not met on foot. */ far?: true };
 /** One of our own smokes or flashes: where, when and for how long. */
 export type Screen = { t: number; cell: number; smoke: boolean; seconds: number };
 /** Our own settings, not counted from matches: how far a smoke and a flash reach here, in squares of about 4 m. */
 export const SMOKE_REACH = 2, FLASH_REACH = 5, BLIND = 2;
+/** How far their Operator sees over open ground, in squares. Our own setting too. */
+export const SCOPE = 8;
+/** The squares between two squares, or null when something that is not floor lies between them. */
+export function sight(floor: Floor, a: number, b: number, far = SCOPE): number[] | null {
+  const [ax, ay, bx, by] = [a % floor.cols, Math.floor(a / floor.cols), b % floor.cols, Math.floor(b / floor.cols)], long = Math.hypot(bx - ax, by - ay);
+  if (long > far) return null;
+  const n = Math.max(1, Math.ceil(long * 2)), l = Array.from({ length: n + 1 }, (_, i) => Math.round(ay + ((by - ay) * i) / n) * floor.cols + Math.round(ax + ((bx - ax) * i) / n));
+  return l.every((c) => floor.open.has(c)) ? l : null;
+}
 
-/** When one of ours and one of theirs first come within `close` squares, on foot. Inside our smoke they only see each other from one square away. */
-export function meetings(ours: number[][], theirs: number[][], floor: Floor, close = 3, screens: Screen[] = []): Meet[] {
+/** When one of ours and one of theirs first come within `close` squares, on foot. Inside our smoke they only see each other from one square away.
+ * `scope`: which of theirs holds the Operator. That one also sees us from far, over open ground and not through a smoke. */
+export function meetings(ours: number[][], theirs: number[][], floor: Floor, close = 3, screens: Screen[] = [], scope?: number): Meet[] {
   const out: Meet[] = [], on = (s: Screen, t: number) => t >= s.t && t <= s.t + s.seconds, smokes = screens.filter((s) => s.smoke), flashes = screens.filter((s) => !s.smoke);
   ours.forEach((a, i) => theirs.forEach((b, j) => {
     const hidden = (k: number) => smokes.some((s) => on(s, k * TICK) && (floor.apart(a[k], s.cell) <= SMOKE_REACH || floor.apart(b[k], s.cell) <= SMOKE_REACH));
-    const n = a.findIndex((c, k) => { if (k === 0 || b[k] === undefined) return false; const d = floor.apart(c, b[k]); return d <= close && (d <= 1 || !hidden(k)); });
-    if (n > 0) out.push({ t: n * TICK, ours: i, theirs: j, cell: a[n],
+    const near = (k: number) => { const d = floor.apart(a[k], b[k]); return d <= close && (d <= 1 || !hidden(k)); },
+      seen = (k: number) => j === scope && !!sight(floor, a[k], b[k])?.every((c) => !smokes.some((s) => on(s, k * TICK) && floor.apart(c, s.cell) <= SMOKE_REACH));
+    const n = a.findIndex((_, k) => k > 0 && b[k] !== undefined && (near(k) || seen(k)));
+    if (n > 0) out.push({ t: n * TICK, ours: i, theirs: j, cell: a[n], ...(!near(n) && { far: true as const }),
       ...(flashes.some((s) => on(s, n * TICK) && floor.apart(b[Math.min(b.length - 1, Math.round(s.t / TICK))], s.cell) <= FLASH_REACH) && { blind: true as const }) });
   }));
   return out.sort((a, b) => a.t - b.t);

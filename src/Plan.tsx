@@ -43,10 +43,10 @@ import {
   timing
 } from './match-plan.ts';
 import { Call, Jobs, LastTime } from './MatchPlan.tsx';
-import { fewRounds, sureness } from './match-plan.ts';
+import { fewRounds, sureness, WE } from './match-plan.ts';
 import { SpotList, SpotPicker } from './Spots.tsx';
 import { packCards, spotCard, spotsOf, spotText } from './spots.ts';
-import { careful, coversFor, isWayCard, NO_WAY, onWay, siteOfCall, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
+import { careful, coversFor, isWayCard, NO_WAY, onWay, siteOfCall, smokeIdea, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
 import type { WaysFile } from '../pipeline/ways-types.ts';
 import { PracticePlanView } from './PracticePlan.tsx';
 import { MiniKey, MiniMap } from './MiniMap.tsx';
@@ -296,6 +296,7 @@ export function PlanView({
   const wayIns = useMemo(() => calls.map((_, i) => wayOf(data, ways, map, calls, plan.cards, i)), [data, ways, map, plan.cards]);
   const covers = useMemo(() => coversFor(data, ways, people, team, map, wayIns, calls, five), [data, ways, people, team, map, wayIns, plan.cards, five]);
   const short = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, people, team, map, wayIns[i]!, c.detail, covers[i], wayIns.find((w, k) => w && k !== i), true) : ''));
+  const ideas = calls.map((c, i) => (wayIns[i] ? smokeIdea(data, ways, people, team, map, wayIns[i]!, c, five, covers[i]) : null));
   const auto = useMemo(() => jobsFor(data, live, team, map, calls, five, wayIns.map((w) => w?.from ?? null), covers), [data, live, team, map, plan.cards, five, wayIns, covers]);
   const jobs = auto.map((j) => {
     const own = plan.cards.find((c) => c.kind === 'job' && c.habit === `job|${j.player}`);
@@ -413,7 +414,8 @@ export function PlanView({
             if (!editing && !c.title.trim()) return null;
             return <Call key={i} n={i + 1} editing={editing}
               map={h || w ? (to) => <div className="mini"><MiniMap g={data.maps[map]} place={h?.place} to={h?.side === 'attack' ? null : to} way={w?.line} /><MiniKey to={h?.side === 'attack' ? null : to} way={!!w} spot={!!h} /></div> : undefined}
-              way={<>{editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {w.names.join(', ')}.</p>}{dangers[i] && <p className="danger"><b>Careful:</b> {editing ? dangers[i] : short[i]}</p>}</>} why={siteReason(i, siteShort)} whyMore={siteReason(i)} careful={short[i]} wayMore={w ? `${wayProof(w)} ${dangers[i] ? dangers[i] : onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
+              way={<>{editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {w.names.join(', ')}.</p>}{dangers[i] && <p className="danger"><b>Careful:</b> {editing ? dangers[i] : short[i]}</p>}{ideas[i] && splitDo(c.detail)[0].length + ideas[i]!.length < WE && <p className="idea"><b>For the Operator:</b> {ideas[i]} <button type="button" className="link"
+                onClick={() => { const [we, no] = splitDo(c.detail); edit(i, { detail: joinDo(`${we} ${ideas[i]}`.trim(), no) }); }}>Add it to call {i + 1}</button></p>}</>} why={siteReason(i, siteShort)} whyMore={siteReason(i)} careful={short[i]} wayMore={w ? `${wayProof(w)} ${dangers[i] ? dangers[i] : onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
               before={i === 1 && weAttack(c.title) && weAttack(calls[0].title) && c.title.trim() ? siteIn(splitDo(calls[0].detail)[0]) : null} five={five} card={c} seen={seenIn(c)} proof={evidence(c)} more={extra(c)}
               says={c.habit.startsWith(PLAIN) ? 'Our plan' : weAttack(c.title) ? 'Watch for' : h && inMost(h) ? 'We expect' : 'If we see'} onChange={(x) => edit(i, x)}
               spots={editing ? c.title.trim() && <SpotPicker data={data} map={map} card={c} five={five} spots={spotsAt(i)} site={weAttack(c.title) ? siteIn(splitDo(c.detail)[0]) : null}

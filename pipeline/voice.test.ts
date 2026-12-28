@@ -68,6 +68,7 @@ test('Boo has a recording for every answer in a live match and in training', () 
   for (const a of data.abilities) for (const boo of [false, true]) for (const s of callouts(
     [line(`${data.players[a[3]] ?? a[3]}: ${nice(a[5])}, B Site`, boo)], 0, 9)) check(s.text);
   for (const us of ['Your player 2', 'sarie']) for (const s of callouts([line(`${us} would meet melya near Garage`)], 0, 9)) check(s.text);
+  for (const s of callouts([line("edith's Operator could see sarie near A Lobby"), line("battison's Operator could see Your player 2 near A Main")], 0, 9)) check(s.text);
   for (const s of callouts([{ ...line('x'), t: 0 }], -1, 0)) check(s.text);
   assert.ok(n > 3000);
   assert.deepEqual([...silent].slice(0, 20), []);

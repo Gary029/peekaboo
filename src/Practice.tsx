@@ -2,10 +2,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Ask } from './Ask';
 import { day, type MatchUp } from './Boo';
-import { BLIND, FLASH_REACH, Floor, HIDE, LENGTH, SMOKE_REACH, TICK, type Bot, type BotTeam, type League, type Typical } from './bots.ts';
+import { BLIND, FLASH_REACH, Floor, HIDE, LENGTH, SCOPE, SMOKE_REACH, TICK, type Bot, type BotTeam, type League, type Typical } from './bots.ts';
 import { nice, type Card } from './cards.ts';
 import { counterOf } from './counters.ts';
-import { CLOUD9_GC, type MapData, type WatchData } from './data.ts';
+import { CLOUD9_GC, type MapData, type UsualPerson, type WatchData } from './data.ts';
 import { abilityKind, KIND_WORDS } from './ability-kinds.ts';
 import { typeOf, TYPES } from './agent-types.ts';
 import { CREW } from './toys.ts';
@@ -18,6 +18,7 @@ import {
   ENOUGH,
   fileNames,
   FULL,
+  holds,
   MANY,
   playRound,
   pathsOfCall,
@@ -41,6 +42,8 @@ import {
   type Spec,
   type Style
 } from './round.ts';
+import { lastNote } from './usual.ts';
+import { operatorSeen } from './way-in.ts';
 import { SoWhat } from './SoWhat.tsx';
 import { alsoThere } from './match-plan.ts';
 import { botsAnswer } from './so-what.ts';
@@ -68,8 +71,9 @@ function load<T>(name: string): Promise<T | null> {
 type Loaded = Files & { key: string };
 
 /** Eka's practice round: the opponent's bots on the map, against a plan you draw or against Cloud9 GC's own bots. */
-export function BotsView({ orders, published, own, onAdd, data, watch, match, active, view, onView, onPractise, onBoo }: {
+export function BotsView({ orders, people, published, own, onAdd, data, watch, match, active, view, onView, onPractise, onBoo }: {
   orders: Orders | null;
+  /** What their players do more than others. */ people?: UsualPerson[];
   published: MapData;
   own: BotTeam[];
   onAdd: () => void;
@@ -129,6 +133,7 @@ export function BotsView({ orders, published, own, onAdd, data, watch, match, ac
       {got?.key === key ? <Arena key={`${key}|${own.map((t) => t.matches.map((m) => `${m.id}:${m.rounds}`).join()).join(
           ';')}`}
           orders={orders}
+          people={people}
           data={data}
           watch={watch}
           match={match}
@@ -264,8 +269,9 @@ const castSays = (l: Line) => {
   return `${nice(l.ability ?? '')} by ${l.who}, ${Math.floor(l.t)} s. ${word}: ${what}.`;
 };
 
-function Arena({ orders, data, watch, match, got, own, active, view, onView, onPractise, onBoo }: {
+function Arena({ orders, people, data, watch, match, got, own, active, view, onView, onPractise, onBoo }: {
   orders: Orders | null;
+  people?: UsualPerson[];
   view: View;
   onView: (v: View) => void;
   data: MapData;
@@ -319,6 +325,11 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
     planned = useMemo(() => acted?.paths ?? walkPlan(plan, home, floor), [acted, plan, home, floor]);
   // One rare play from Boo's list, by a player who is on the map as a bot.
   const rare = useMemo(() => rarePlays(watch, match.team, match.map, side, theirs), [watch, match, side, theirs]);
+  // Their player who holds the Operator more than others do, with our toy sniper at the place where we saw it most.
+  const armed = useMemo(() => (people ?? []).flatMap((x) => (x.kind === 'op' && x.side === side && theirs.some((b) => b.player === x.player && b.agent === x.agent)
+      ? [{ x, seen: operatorSeen(data, match.team, match.map, x) }] : [])), [people, side, theirs, data, match]),
+    [sniper, setSniper] = useState(''), held = armed.find((a) => a.x.player === sniper),
+    op = useMemo(() => (held ? { player: held.x.player, place: held.seen?.place ?? null } : undefined), [held]);
   const setup = useMemo((): Setup => ({
     d: data,
     g,
@@ -330,9 +341,10 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
     picks,
     rare,
     focus,
+    op: holds(g, floor, op),
     names: run?.names,
     casts: ours ? acted?.casts : undefined
-  }), [data, g, floor, side, theirs, ourBots, who, planned, picks, rare, focus, run, acted, ours]);
+  }), [data, g, floor, side, theirs, ourBots, who, planned, picks, rare, focus, op, run, acted, ours]);
   // A call that says "when C is full" is only worth practising in such a round, so we look for the next one.
   useEffect(() => { if (find && run && acted) { setFind(false); setSeed((s) => roundFor(setup, run, acted.switchAt, s)); } }, [find, run, acted, setup]);
   const bare = useMemo(() => (run && ours && acted?.casts.length ? playRound({ ...setup, casts: undefined }, seed, false).meets : undefined), [run, ours, acted, setup, seed]);
@@ -343,6 +355,7 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
     seed,
     surprise,
     focus,
+    op,
     matches: theirM.on.map((m) => m.id),
     picks, ...(who === 'plan' ? { plan } : { ourMatches: ourM.on.map((m) => m.id) })
   };
@@ -534,7 +547,8 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
         x,
         y, ...(gone(id) && { out: t - outs[id] + (t !== outs[id] ? 0 : id === last ? after : 9) }),
         team,
-        name: eye && full(i) !== eye && !(team === 'us' && i === run?.watcher?.i) ? '' : type ? `${full(i)} · ${nice(type)}` : full(i),
+        sniper: team === 'foe' && now.theirs[i].player === op?.player,
+        name: team === 'foe' && now.theirs[i].player === op?.player ? `${full(i)} · Operator` : eye && full(i) !== eye && !(team === 'us' && i === run?.watcher?.i) ? '' : type ? `${full(i)} · ${nice(type)}` : full(i),
         type: type ? typeOf(type) : null,
         to: [b[0] - a[0], b[1] - a[1]] as [number, number]
       };
@@ -566,7 +580,7 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
         : [], shout: rare1 && t >= rare1.t && t - rare1.t < 5 ? { cell: rare1.cell, text: 'Boo!' } : null,
       wipe: wiped ? { out: wiped.out, age: t - wiped.at + after } : null, speed: playing ? fast : 1,
     };
-  }, [view, t, now, ourPaths, plan, token, who, g, outs, last, after, fast, playing, run, eye]);
+  }, [view, t, now, ourPaths, plan, token, who, g, outs, last, after, fast, playing, run, eye, op]);
   const dots = (paths: number[][], cls: 'us' | 'foe', tag: (i: number) => string) => paths.map((p, i) => {
     const [x, y] = crowd(paths, cls)[i], id = `${cls}${i}`;
     const trail = [6, 5, 4, 3, 2, 1, 0].map((n) => spot(p, Math.max(0, until(id) - n * TICK)).join(',')).join(' ');
@@ -636,7 +650,7 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
               <title>{castSays(l)}</title></g>;
           })}
           {dots(ourPaths, 'us', (i) => (who === 'plan' ? run?.names[i].slice(0, 2) ?? String(i + 1) : name(now.ours[i].player).slice(0, 2)))}
-          {dots(now.theirs.map((r) => r.path), 'foe', (i) => name(now.theirs[i].player).slice(0, 2))}
+          {dots(now.theirs.map((r) => r.path), 'foe', (i) => (now.theirs[i].player === op?.player ? 'OP' : name(now.theirs[i].player).slice(0, 2)))}
           {past.filter((l) => l.foe === null && t - l.t < 2.5).map((l, i) => {
             const [x, y] = xy(l.cell);
             return <circle key={i} cx={x} cy={y} r={1.5} className="meet" />;
@@ -692,6 +706,15 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
             onClick={() => { setOurs(!ours); setT(clock.current = 0); setPlaying(true); }}>{ours ? 'Our abilities: on' : 'Our abilities: off'}</button></div>}
           {run?.look && <p className="small">We stand at {run.look.at} first and look. The round is one in which {run.look.site} is full: {FULL} or more of them near it.</p>}
           {run && !!acted?.casts.length && <p className="small">Our smoke and flash reach as far as we set them: about {SMOKE_REACH * 4} m and {FLASH_REACH * 4} m. A flash blinds for {BLIND} seconds.</p>}
+        </div>}
+        {armed.length > 0 && <div className="ourcalls" role="group" aria-label="Their Operator">
+          <h3>What if they have the Operator?</h3>
+          <div className="actions">{armed.map(({ x }) => <button key={x.player} type="button" aria-pressed={sniper === x.player} className={sniper === x.player ? 'main' : ''}
+            onClick={() => { setSniper(sniper === x.player ? '' : x.player); setMany(null); if (run) setFind(true); setT(clock.current = 0); setPlaying(!!run); }}>{name(x.player)}: {sniper === x.player ? 'on' : 'off'}</button>)}</div>
+          {armed.map(({ x, seen }) => <p key={x.player} className="small">{name(x.player)} held it in {x.n} of {x.rounds} rounds here{lastNote(x)}. {seen
+            ? `Seen most at ${placeName(seen.place)}: ${seen.at} of ${seen.n} rounds with it (${seen.when}).` : 'No place stands out, so they walk as usual.'}</p>)}
+          {held && <p className="small"><b>A "what if" to be ready for, not a forecast.</b> Here {name(held.x.player)} {held.seen && `waits at ${placeName(held.seen.place)} all round and `}sees up to about {SCOPE * 4} m
+            over open ground, but not through a smoke. Both are our settings, and walls are approximate.</p>}
         </div>}
         <div className="actions">
           <button type="button" className="main" onClick={again}>New round</button>
@@ -767,7 +790,7 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
             }} /></label>
         </div>
         <p className="small">The same round number with the same choices always gives the same round, so everyone can
-          practise it again.{(focus !== undefined || team !== 'normal') && <b> You changed how they play, so this is a
+          practise it again.{(focus !== undefined || team !== 'normal' || held) && <b> You changed how they play, so this is a
             "what if", not their data.</b>}</p>
 
         <div className="modes">

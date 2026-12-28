@@ -21,7 +21,7 @@ import {
   spikeEffect,
   WIPE
 } from './map-effects.ts';
-import { animal } from './map-figures.ts';
+import { animal, sniper } from './map-figures.ts';
 import { placeLabels } from './MapView';
 
 export type View = '2d' | '3d';
@@ -52,7 +52,8 @@ export type Pawn = {
   name: string;
   to?: [number, number];
   type?: AgentType | null;
-  /** seconds since this player went out */ out?: number
+  /** seconds since this player went out */ out?: number;
+  /** holds the Operator: our own toy sniper */ sniper?: boolean
 };
 export type Scene3D = {
   bars?: { cell: number; v: number; color: string; dim: boolean; tip?: string }[];
@@ -596,6 +597,7 @@ export function Map3D({ map, g, show, onPick, label }: {
       a: calm() ? 0.35 : show.wipe.age / (WIPE * Math.max(1, show.speed ?? 1))
     } : null;
     let cheering = 0;
+    const guns: THREE.Vector3[] = [];
     for (const p of show.pawns ?? []) {
       // The animal of the agent's type on a ring in the team's colour, or a plain round friend when there is no agent. It looks where it walks.
       const o = new THREE.Group(),
@@ -640,11 +642,13 @@ export function Map3D({ map, g, show, onPick, label }: {
           add(new THREE.SphereGeometry(0.085, 10, 8), mat(INK), s * 0.2, 0.62, 0.5, 1.3);
         }
       }
+      if (p.sniper && !down) o.add(sniper());
       o.position.copy(stand(p.x, p.y));
       o.position.y += hop;
       o.rotation.y = moving ? Math.atan2(dx, dy) : w.now.turn;
       if (!moving) turning.push(o);
       w.live.add(o);
+      if (p.sniper && !down) guns.push(o.position.clone().setY(o.position.y + 1.1));
       if (happy) {
         const e = cheerUp(p.team === 'us' ? US : FOE, wiped!.a);
         e.position.copy(o.position);
@@ -726,6 +730,11 @@ export function Map3D({ map, g, show, onPick, label }: {
         s.visible = n !== null || way === 1;
         s.center.y -= (n ?? 0) * LINE;
         if (s.visible) taken.push(boxOf(s, LINE));
+      }
+      // No place name on top of the Operator.
+      for (const v of guns) {
+        const c = v.clone().project(w.camera), r = 1.9 * w.camera.projectionMatrix.elements[5] / -v.clone().applyMatrix4(w.camera.matrixWorldInverse).z;
+        taken.push({ left: c.x - r / w.camera.aspect, right: c.x + r / w.camera.aspect, top: c.y - r, bottom: c.y + r });
       }
       const boxes = labels.map((s) => boxOf(s)), home = show.spike != null ? at(show.spike) : null;
       visibleLabels(boxes).forEach((visible, i) => {

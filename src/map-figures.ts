@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import './three-global';
 import './mochi.js';
 import type { AgentType } from './agent-types.ts';
-import { CREW } from './toys.ts';
+import { CREW, GUNS } from './toys.ts';
 
 /** The biggest step that divides `n` and still leaves at least `least` parts. */
 const stepOf = (n: number, least: number) => {
@@ -127,6 +127,25 @@ const shared = (geo: THREE.BufferGeometry, m: THREE.Material) => {
   o.castShadow = true;
   return o;
 };
+
+let gun: THREE.BufferGeometry | undefined;
+/** Our toy sniper, bigger than life so that it reads from above, held across the body and pointing up a little, so it is seen from every side. */
+export function sniper(): THREE.Mesh {
+  if (!gun) {
+    const g = new THREE.Group();
+    GUNS.sniper(g);
+    gun = freeze(g);
+    gun.scale(0.72, 0.72, 0.72);
+    g.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) m.geometry.dispose();
+    });
+  }
+  const o = shared(gun, skin);
+  o.position.set(0.1, 0.48, 0.9);
+  o.rotation.set(0, -0.35, 0.3);
+  return o;
+}
 
 /** The animal of an agent type, about as wide as a square of the map, looking along +z. */
 export function animal(type: AgentType): THREE.Mesh {

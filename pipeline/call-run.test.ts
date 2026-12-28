@@ -6,9 +6,9 @@ import test from 'node:test';
 import type { MapData, UsualData, WatchData } from '../src/data.ts';
 import { findHabits } from '../src/cards.ts';
 import { aloneProof, joinDo, jobsFor, ourFive, pickCalls, splitDo } from '../src/match-plan.ts';
-import { Floor, meetings } from '../src/bots.ts';
-import { fileNames, FULL, nearSite, pathsOfCall, playRound, resultOf, roundFor, runOfCall, setUp, spawn } from '../src/round.ts';
-import { careful, coversFor, wayOf } from '../src/way-in.ts';
+import { Floor, meetings, sight } from '../src/bots.ts';
+import { fileNames, FULL, holds, nearSite, pathsOfCall, playRound, resultOf, roundFor, runOfCall, setUp, spawn } from '../src/round.ts';
+import { careful, coversFor, operatorSeen, smokeIdea, wayOf } from '../src/way-in.ts';
 import type { LookBackFile } from '../src/look-back-logic.ts';
 import { countAlone, countPosts } from './stand.ts';
 import type { LiveData } from './live.ts';
@@ -74,4 +74,30 @@ test('with the wall they stand about the same, and small counts stay hidden', ()
   assert.match(aloneProof(d, live, wall), /it warns about Garage\. It does not show which site is better\.$/);
   for (const l of Object.values(live.moves)) for (const x of l) if (x.posts) assert.ok(Math.min(...x.posts.rounds) >= 10);
   assert.equal(countPosts([], { places: [], near: [] } as never, 'x', 'y', 0, () => []), null);
+});
+test('with their Operator at A Long, a smoke there keeps us out of its view', () => {
+  const x = people.find((p) => p.kind === 'op' && p.side === 'defend')!, seen = operatorSeen(d, team, map, x)!, [we] = [splitDo(calls[1].detail)[0]];
+  assert.deepEqual([who(x.player), x.n, x.rounds, d.maps[map].places[seen.place].name, seen.at, seen.n], ['edith', 31, 88, 'A Long', 17, 31]);
+  const op = holds(s.g, s.floor, { player: x.player, place: seen.place }), covers = coversFor(d, ways, people, team, map, at, calls, five);
+  // The offer is for the coach. Once it is in the call, it is gone.
+  assert.equal(smokeIdea(d, ways, people, team, map, at[1]!, calls[1], five, covers[1]), 'gia smokes A Long first.');
+  assert.equal(smokeIdea(d, ways, people, team, map, at[0]!, calls[0], five, covers[0]), null);
+  assert.ok(!we.includes('gia smokes'));
+  const smoked = play('gia smokes A Long first.'), plain = play();
+  assert.equal(smokeIdea(d, ways, people, team, map, at[1]!, calls[1], five, smoked.covers[1]), null);
+  const far = (p: ReturnType<typeof play>) => { let n = 0; for (let k = 1; k <= 100; k++) { const r = playRound({ ...p.setup, op }, k, true), i = r.theirs.findIndex((y) => y.player === x.player);
+    assert.equal(s.g.places[s.g.near[r.theirs[i].path[40]]].name, 'A Long'); assert.ok(!r.log.some((l) => l.boo && l.who === 'edith'));
+    if (r.meets.some((m) => m.far)) n++; assert.ok(r.meets.every((m) => !m.far || m.theirs === i)); } return n; };
+  const [a, b] = [far(plain), far(smoked)];
+  assert.ok(b < a);
+  // Off is the round as it was.
+  assert.deepEqual(playRound({ ...plain.setup, op: null }, 759, false), playRound(plain.setup, 759, false));
+});
+test('the Operator sees over open ground only, not around a corner and not through a smoke', () => {
+  const g = { cols: 12, rows: 2, outline: [...Array.from({ length: 12 }, (_, i) => i), 12], near: Array(24).fill(0) }, f = new Floor(g), us = [[0, 1, 2, 3, 4, 5]], foe = [[10, 10, 10, 10, 10, 10]];
+  assert.equal(sight(f, 0, 9), null); // too far
+  assert.equal(sight(f, 12, 3), null); // no floor between
+  assert.deepEqual([meetings(us, foe, f, 3, [], 0)[0].cell, meetings(us, foe, f, 3, [], 0)[0].far], [2, true]);
+  assert.equal(meetings(us, foe, f, 3)[0], undefined);
+  assert.equal(meetings(us, foe, f, 3, [{ t: 0, cell: 8, smoke: true, seconds: 15 }], 0)[0], undefined);
 });

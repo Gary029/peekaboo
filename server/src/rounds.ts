@@ -109,7 +109,11 @@ export function openRounds(dir: string) {
     const focus = s.focus;
     if (focus !== undefined && (typeof focus !== 'number' || d.maps[map].places[focus]?.kind
       !== 'site')) throw new BadInput('The bots can only lean towards a bomb site');
+    const op = s.op as { player?: unknown; place?: unknown } | null | undefined;
+    if (op !== undefined && (typeof op !== 'object' || op === null || !Object.hasOwn(d.players, text(op.player))
+      || (op.place !== null && !(Number.isInteger(op.place) && d.maps[map].places[op.place as number])))) throw new BadInput('That Operator is not valid');
     return {
+      ...(op && { op: { player: op.player as string, place: op.place as number | null } }),
       team: teamId(text(s.team)),
       map,
       side, ...(focus !== undefined && { focus: focus as number }),
@@ -209,6 +213,7 @@ export function openRounds(dir: string) {
           ? { plan: 'a plan drawn by the coach' }
           : { bots: s.ours.map(bot) })
       },
+      ...(spec.op && { whatIf: `${d.players[spec.op.player]} has the Operator in this round${spec.op.place === null ? '' : ` and waits at ${s.g.places[spec.op.place].name}`}. The coach chose this, it is not a forecast. How far it sees is our own setting.` }),
       whatHappened: r.log.map((l) => `${Math.floor(l.t)} s ${l.foe === null ? 'meeting' : l.foe
         ? 'opponent'
         : 'Cloud9 GC'}: ${l.text}${l.boo ? ' (RARE PLAY from Boo\'s list)' : ''}`),

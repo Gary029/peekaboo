@@ -59,9 +59,12 @@ export function onWay(d: MapData, live: LiveData, ways: WaysFile | null, team: s
 /** The data leaves out places seen in fewer rounds than this (pipeline/ways.ts), so a missing count is not a zero. */
 const HIDDEN = 5;
 /** Where one of their players was seen most with the Operator on this side. */
-export function operatorSpot(d: MapData, team: string, map: string, x: UsualPerson): number | null {
-  const [b] = holders(d, `${team}|${map}|${x.side}`, d.bands.length, 1).filter((y) => y.player === x.player).flatMap((y) => y.bands).sort((p, r) => r.at - p.at);
-  return b && b.at >= 3 ? b.place : null;
+export const operatorSpot = (d: MapData, team: string, map: string, x: UsualPerson): number | null => operatorSeen(d, team, map, x)?.place ?? null;
+/** The same place with its counts: seen there in `at` of the `n` rounds with an Operator in that part of the round, on the agent they play. */
+export function operatorSeen(d: MapData, team: string, map: string, x: UsualPerson): { place: number; at: number; n: number; when: string } | null {
+  const [b] = holders(d, `${team}|${map}|${x.side}`, d.bands.length, 1).filter((y) => y.player === x.player && y.agent === x.agent)
+    .flatMap((y) => y.bands.map((z, i) => ({ ...z, when: d.bands[i] }))).sort((p, r) => r.at - p.at);
+  return b && b.at >= 3 ? b : null;
 }
 /** Somebody there early in half of the rounds, or the Operator: then one of us hides or blinds the place first. */
 function dangerAt(d: MapData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, w: WayIn) {
@@ -88,6 +91,13 @@ export function coversFor(d: MapData, ways: WaysFile | null, people: UsualPerson
     for (const place of new Set([view, (crowded || op) && w.from])) { const c = place && coverFor(d, map, five, calls[i], place, l.map((x) => x.player)); if (c) l.push(c); }
     return l;
   });
+}
+/** A smoke for the Operator on our way in, when one of us has one and nobody smokes there yet. The coach decides: it is an offer, not a part of the call. */
+export function smokeIdea(d: MapData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, w: WayIn, c: Card, five: Ours[], covers: Cover[]): string | null {
+  const { op } = dangerAt(d, ways, people, team, map, w), entry = coverFor(d, map, five, c, w.from)?.entry, i = op ? operatorSpot(d, team, map, op) : null;
+  if (!op || !entry || i === null || covers.some((x) => x.smoke)) return null;
+  const place = d.maps[map].places[i].name, p = five.find((x) => x.name !== entry && !covers.some((y) => y.player === x.player) && ownTool(d, map, x, true));
+  return p ? `${p.name} smokes ${place} first.` : null;
 }
 /** Their busiest site early by a clear gap (15 points), when we go there: the count, the next site, and what to do when it is full. */
 function busiest(d: MapData, map: string, w: WayIn, was: (i: number) => number, all: number, other: WayIn | null | undefined, short: boolean): string {

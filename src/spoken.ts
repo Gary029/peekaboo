@@ -50,6 +50,7 @@ const RULES: [RegExp, (m: string[]) => string[]][] = [
     'Teams win that', percent(Number(m[3]))]],
   [/^(?:At .+?, expect|Expect) (.+)$/, (m) => ['Watch for', ...two(m[1])]],
   [/^(.+) would meet (.+) near (.+)\.?$/, (m) => [`${m[1]} would meet`, `${m[2]}.`, `${m[3].replace(/\.$/, '')}.`]],
+  [/^(.+)'s Operator could see (.+) near (.+?)\.?$/, (m) => [`${m[1]}'s Operator could see`, `${m[2]}.`, `${m[3]}.`]],
   [/^You did your job in (\d+) of (\d+)\.$/, (m) => [`${word(m[1])} out of ${word(m[2])}.`]],
   [/^(\d+) of 10 done\.$/, (m) => [`${word(m[1])} done.`]],
   [/^([^ ]+), ((?:On attack|On defence|We have no clear).+)$/, (m) => [`${m[1]}.`, ...spoken(m[2])]],
