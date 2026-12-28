@@ -94,13 +94,14 @@ test('the exported guard input excludes games with fewer than four of today’s 
     './bot-data.ts': { mapData: { teams: {} } },
     './pistol-data.ts': { loadPistol: () => input },
     '../src/cards.ts': { ownSpawn: () => false },
+    '../src/counters.ts': { counterOf: () => null },
     '../src/site-choice.ts': { KNOWN, SAME },
     './live.ts': {
       ...live, countAlive: () => ({ before: {}, after: {} }), countLooks: () => ({ 25: { 20: {} } }),
       countSigns: () => ({}), meetings: () => [], movesOf: () => []
     },
     './stand.ts': {
-      countOpen, countSetUps: () => {}, countSites: () => ({}), countStand: () => ({}),
+      countOpen, countSetUps: () => {}, countSites: () => ({}), countStand: () => ({}), countAlone: () => null, loadStanding: () => () => [],
       loadNear: () => (r: Round) => [r.round < 5 ? 1 : 2, 2]
     }
   };

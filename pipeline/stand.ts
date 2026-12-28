@@ -36,13 +36,17 @@ export function nearSites(
   return n;
 }
 
-export function loadNear(input: PistolInput, side: 'attack' | 'defend' = 'attack'): Near {
+function loadTracks(input: PistolInput): Map<string, Tracks['tracks']> {
   const dir = join(DERIVED_DIR, 'routes');
   if (!existsSync(dir)) throw new Error('Run npm run extract:routes first.');
   const want = new Set(input.current.filter((r) => r.map in input.maps).map(keyOf)),
     all = new Map<string, Tracks['tracks']>();
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) for (const r of
     JSON.parse(readFileSync(join(dir, f), 'utf8')) as Tracks[]) if (want.has(keyOf(r))) all.set(keyOf(r), r.tracks);
+  return all;
+}
+export function loadNear(input: PistolInput, side: 'attack' | 'defend' = 'attack'): Near {
+  const all = loadTracks(input);
   return (r, t) => nearSites(
     all.get(keyOf(r)) ?? {},
     [...(input.fives.get(`${r.game}|${r[side].team}`)?.keys() ?? [])],
@@ -50,6 +54,31 @@ export function loadNear(input: PistolInput, side: 'attack' | 'defend' = 'attack
     input.maps[r.map],
     t
   );
+}
+
+/** The second at which we look whether somebody stands behind a wall or a smoke. */
+export const BEHIND = 20;
+/** The name of the place where each living player of one side stands. */
+export type Standing = (r: Round, t: number) => string[];
+export function loadStanding(input: PistolInput, side: 'attack' | 'defend'): Standing {
+  const all = loadTracks(input);
+  return (r, t) => {
+    const m = input.maps[r.map], tracks = all.get(keyOf(r)) ?? {};
+    return [...(input.fives.get(`${r.game}|${r[side].team}`)?.keys() ?? [])].flatMap((p) => {
+      const a = tracks[p];
+      if (!a || r.kills.some((k) => k.victim === p && k.t >= 0 && k.t <= t)) return [];
+      let i = -1;
+      for (let k = 0; k < a.length && a[k] <= t; k += 3) i = k;
+      const cell = i < 0 ? null : cellOf(turn({ x: a[i + 1], y: a[i + 2] } as never), m);
+      return cell === null || m.near[cell] < 0 ? [] : [m.places[m.near[cell]].name];
+    });
+  };
+}
+/** Of the rounds with this ability at this place: how many had none of them there at second 20. Null when a part is under five, so no single round shows. */
+export function countAlone(rounds: Round[], m: PistolMap, player: string, ability: string, place: number, standing: Standing): number | null {
+  const with_ = rounds.filter((r) => r.casts.some((c) => { const k = c.player === player && c.ability === ability && (r.end === null || c.t <= r.end) ? cellOf(turn(c), m) : null;
+    return k !== null && m.near[k] === place; })), n = with_.filter((r) => !standing(r, BEHIND).includes(m.places[place].name)).length;
+  return n < 5 || with_.length - n < 5 ? null : n;
 }
 
 /** How attackers did at each site when three or more went there, split by how many defenders were there before. */

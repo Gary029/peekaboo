@@ -124,7 +124,7 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
   // "My part in the second call", "what do I do in the second attack": about that call.
   if (h.call && ['one_thing', 'plan_short', 'job_all', 'job_attack'].includes(topic)) return answerTopic('call_n', q);
   // "Do we wait for the wall on call 2?": the sentence of that call that says it.
-  const waits = is(/\bwait/) && thing ? (h.call ? calls.filter((x) => x.n === h.call) : calls.filter((x) => x.attack)).flatMap((x) => x.c.detail.match(/(?:Do not wait for|Wait out) [^.]+\./g)?.filter((s) => s.includes(nice(thing))) ?? [])[0] : undefined;
+  const waits = is(/\bwait/) && thing ? (h.call ? calls.filter((x) => x.n === h.call) : calls.filter((x) => x.attack)).flatMap((x) => x.c.detail.match(/(?:Do not wait for|Wait out) [^.]+\.|[A-Z][^.]* usually stands alone\. [^.]+\./g)?.filter((s) => s.includes(nice(thing))) ?? [])[0] : undefined;
   if (waits) return say(waits);
   if (topic === 'who_trades_me' && is(/\b(?:am|do|should|will) i trad\w*|\bi am trading\b/)) return answerTopic('who_do_i_trade', q);
   if (topic === 'who_do_i_trade' && is(/\bwho (?:will |should |can |is going to )?(?:trad|cover)\w* me\b/)) return answerTopic('who_trades_me', q);

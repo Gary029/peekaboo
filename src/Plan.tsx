@@ -28,6 +28,7 @@ import {
   jobsFor,
   lastTime,
   ourFive,
+  aloneProof,
   pickCalls,
   seenProof,
   siteText,
@@ -290,7 +291,7 @@ export function PlanView({
   const extra = (c: Card) => {
     const h = c.kind === 'stop' && habitOf(c);
     const facts = c.kind === 'stop' && c.title.trim() ? siteText(live, map, c) : '';
-    return h ? [facts, timing(live, h), SMOKES.has(h.ability) && 'The place is where they stood, not where the smoke landed.', !h.id.startsWith('many|') && againstUs(live, h)].filter(Boolean).join(' ') : facts;
+    return h ? [aloneProof(data, live, h), facts, timing(live, h), SMOKES.has(h.ability) && 'The place is where they stood, not where the smoke landed.', !h.id.startsWith('many|') && againstUs(live, h)].filter(Boolean).join(' ') : facts;
   };
   const wayIns = useMemo(() => calls.map((_, i) => wayOf(data, ways, map, calls, plan.cards, i)), [data, ways, map, plan.cards]);
   const covers = useMemo(() => coversFor(data, ways, people, team, map, wayIns, calls, five), [data, ways, people, team, map, wayIns, plan.cards, five]);

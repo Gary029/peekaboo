@@ -11,12 +11,16 @@ import { CREW } from './toys.ts';
 import { Map3D, ViewSwitch, type View } from './Map3D';
 import { placeLabels } from './MapView';
 import { merge } from './own-rounds.ts';
+import type { Orders } from './player-side.ts';
 import {
   botsFor,
   ENOUGH,
   fileNames,
   MANY,
   playRound,
+  resultOf,
+  runOfCall,
+  type CallRun,
   rarePlays,
   sideName,
   siteCell,
@@ -60,7 +64,8 @@ function load<T>(name: string): Promise<T | null> {
 type Loaded = Files & { key: string };
 
 /** Eka's practice round: the opponent's bots on the map, against a plan you draw or against Cloud9 GC's own bots. */
-export function BotsView({ published, own, onAdd, data, watch, match, active, view, onView, onPractise, onBoo }: {
+export function BotsView({ orders, published, own, onAdd, data, watch, match, active, view, onView, onPractise, onBoo }: {
+  orders: Orders | null;
   published: MapData;
   own: BotTeam[];
   onAdd: () => void;
@@ -119,6 +124,7 @@ export function BotsView({ published, own, onAdd, data, watch, match, active, vi
       </div>
       {got?.key === key ? <Arena key={`${key}|${own.map((t) => t.matches.map((m) => `${m.id}:${m.rounds}`).join()).join(
           ';')}`}
+          orders={orders}
           data={data}
           watch={watch}
           match={match}
@@ -254,7 +260,8 @@ const castSays = (l: Line) => {
   return `${nice(l.ability ?? '')} by ${l.who}, ${Math.floor(l.t)} s. ${word}: ${what}.`;
 };
 
-function Arena({ data, watch, match, got, own, active, view, onView, onPractise, onBoo }: {
+function Arena({ orders, data, watch, match, got, own, active, view, onView, onPractise, onBoo }: {
+  orders: Orders | null;
   view: View;
   onView: (v: View) => void;
   data: MapData;
@@ -298,6 +305,12 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
     false);
   const name = (p: string) => data.players[p] ?? p, placeName = (i: number) => g.places[i].name;
 
+  // One of our own calls on the map: the real five, one of them to follow, and a result at the end.
+  const [run, setRun] = useState<CallRun | null>(null), [eye, setEye] = useState<string>(''),
+    runs = useMemo(() => (side === 'defend' && orders?.team === match.team && orders.map === match.map ? (orders.ways ?? []).flatMap((w) => runOfCall(g, floor, orders, w) ?? []) : []), [orders, side, match, g, floor]),
+    drawn = (to: number[][] | ((p: number[][]) => number[][])) => { setRun(null); setEye(''); setPlan(to); },
+    tryCall = (c: CallRun) => { setWho('plan'); setRun(c); setPlan(c.stops); setEye(c.names[c.first]); setSurprise(false); setFast(1); setT(clock.current = 0); setPlaying(true); };
+  useEffect(() => { setRun(null); setEye(''); }, [runs]);
   const planned = useMemo(() => walkPlan(plan, home, floor), [plan, home, floor]);
   // One rare play from Boo's list, by a player who is on the map as a bot.
   const rare = useMemo(() => rarePlays(watch, match.team, match.map, side, theirs), [watch, match, side, theirs]);
@@ -311,8 +324,9 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
     plan: who === 'plan' ? planned : null,
     picks,
     rare,
-    focus
-  }), [data, g, floor, side, theirs, ourBots, who, planned, picks, rare, focus]);
+    focus,
+    names: run?.names
+  }), [data, g, floor, side, theirs, ourBots, who, planned, picks, rare, focus, run]);
   const spec: Spec = {
     team: match.team,
     map: match.map,
@@ -437,7 +451,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
     const c = floor.snap(cell);
     setPlaying(false);
     setT(0);
-    setPlan((p) => p.map((s, i) => (i !== token ? s : s.length >= 4 ? [c] : [...s, c])));
+    drawn((p) => p.map((s, i) => (i !== token ? s : s.length >= 4 ? [c] : [...s, c])));
   };
   const click = (e: MouseEvent<SVGSVGElement>) => {
     if (who !== 'plan') return;
@@ -489,6 +503,8 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
       }).length, [ox, oy] = [[0, 0], [1.25, 0], [0.6, 1.1], [-0.65, 1.1], [-1.25, 0]][before];
     return [Math.min(g.cols - 0.7, Math.max(0.7, px + ox)), Math.min(g.rows - 0.7, py + oy)];
   });
+  // While you follow one player, only the ability that the call is about keeps its name.
+  const called = (l: Line) => !!run && !!l.foe && !!orders?.calls[run.call]?.title.includes(nice(l.ability ?? ''));
   const solid = useMemo(() => {
     if (view !== '3d') return {};
     const pawns = (
@@ -505,7 +521,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         x,
         y, ...(gone(id) && { out: t - outs[id] + (t !== outs[id] ? 0 : id === last ? after : 9) }),
         team,
-        name: type ? `${full(i)} · ${nice(type)}` : full(i),
+        name: eye && full(i) !== eye ? '' : type ? `${full(i)} · ${nice(type)}` : full(i),
         type: type ? typeOf(type) : null,
         to: [b[0] - a[0], b[1] - a[1]] as [number, number]
       };
@@ -515,8 +531,8 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         ...pawns(
           ourPaths,
           'us',
-          (i) => (who === 'plan' ? String(i + 1) : name(now.ours[i].player)),
-          (i) => (who === 'plan' ? undefined : ourBots[i]?.agent)
+          (i) => (who === 'plan' ? run?.names[i] ?? String(i + 1) : name(now.ours[i].player)),
+          (i) => (who === 'plan' ? run?.agents[i] : ourBots[i]?.agent)
         ), ...pawns(now.theirs.map((r) => r.path), 'foe', (i) => name(now.theirs[i].player), (i) => theirs[i]?.agent)
       ],
       casts: past.filter((l) => l.foe !== null).map((l) => {
@@ -526,7 +542,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
           team: l.foe ? 'foe' as const : 'us' as const,
           age: t - l.t,
           kind,
-          name: kind === 'other' ? its : `${word}: ${its}`,
+          name: eye && l.who !== eye && !called(l) ? undefined : kind === 'other' ? its : `${word}: ${its}`,
           short: kind === 'other' ? its : word,
           tip: castSays(l)
         };
@@ -536,7 +552,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         : [], shout: rare1 && t >= rare1.t && t - rare1.t < 5 ? { cell: rare1.cell, text: 'Boo!' } : null,
       wipe: wiped ? { out: wiped.out, age: t - wiped.at + after } : null, speed: playing ? fast : 1,
     };
-  }, [view, t, now, ourPaths, plan, token, who, g, outs, last, after, fast, playing]);
+  }, [view, t, now, ourPaths, plan, token, who, g, outs, last, after, fast, playing, run, eye]);
   const dots = (paths: number[][], cls: 'us' | 'foe', tag: (i: number) => string) => paths.map((p, i) => {
     const [x, y] = crowd(paths, cls)[i], id = `${cls}${i}`;
     const trail = [6, 5, 4, 3, 2, 1, 0].map((n) => spot(p, Math.max(0, until(id) - n * TICK)).join(',')).join(' ');
@@ -605,7 +621,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
               <rect x={x - 0.36} y={y - 0.36} width={0.72} height={0.72} transform={`rotate(45 ${x} ${y})`} />
               <title>{castSays(l)}</title></g>;
           })}
-          {dots(ourPaths, 'us', (i) => (who === 'plan' ? String(i + 1) : name(now.ours[i].player).slice(0, 2)))}
+          {dots(ourPaths, 'us', (i) => (who === 'plan' ? run?.names[i].slice(0, 2) ?? String(i + 1) : name(now.ours[i].player).slice(0, 2)))}
           {dots(now.theirs.map((r) => r.path), 'foe', (i) => name(now.theirs[i].player).slice(0, 2))}
           {past.filter((l) => l.foe === null && t - l.t < 2.5).map((l, i) => {
             const [x, y] = xy(l.cell);
@@ -633,6 +649,8 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
         </div>
         {wiped && <p className="wiped" role="status">{wiped.out === 'foe' ? data.teams[match.team] : 'Cloud9 GC'}: all
           out!</p>}
+        {run && t >= LENGTH && <div className="result" role="status"><h3>Result of call {run.call + 1}</h3>
+          <ul>{resultOf(g, run, now, name, orders?.covers?.[run.call]).map((x) => <li key={x}>{x}</li>)}</ul></div>}
         <h3 className="part">What happened</h3>
         <ol className="log" ref={list} tabIndex={0} aria-label="Calls and meetings so far">{past.map((l, i) =>
           <li key={i} className={l.boo ? 'boo' : l.foe === null ? 'met' : l.foe ? 'foe' : 'us'}>
@@ -650,6 +668,13 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
       </div>
 
       <div className="side">
+        {runs.length > 0 && <div className="ourcalls" role="group" aria-label="Practise one of our calls">
+          <h3>Practise our call</h3>
+          <div className="actions">{runs.map((c) => <button key={c.call} type="button" className={run?.call === c.call ? 'main' : ''} aria-pressed={run?.call === c.call}
+            onClick={() => tryCall(c)}>Call {c.call + 1}: {c.site}</button>)}</div>
+          {run && <label>Follow<select value={eye} onChange={(e) => setEye(e.target.value)}>
+            <option value="">Everyone</option>{run.names.map((n) => <option key={n} value={n}>{n}</option>)}</select></label>}
+        </div>}
         <div className="actions">
           <button type="button" className="main" onClick={again}>New round</button>
           <button type="button" onClick={() => setMany(tryMany(setup))}>Try {MANY} rounds</button>
@@ -661,7 +686,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
             there, and all five out ends it.</p>
           {([
             ['foe', data.teams[match.team], now.theirs.map((r) => name(r.player))],
-            ['us', 'Cloud9 GC', ourPaths.map((_, i) => (who === 'plan' ? `Player ${i + 1}` : name(now.ours[i].player)))]
+            ['us', 'Cloud9 GC', ourPaths.map((_, i) => (who === 'plan' ? run?.names[i] ?? `Player ${i + 1}` : name(now.ours[i].player)))]
           ] as const).map(([team, title, names]) => <div key={team}
             className={`tokens ${team}`}
             role="group"
@@ -764,7 +789,7 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
             }}>{i + 1}</button>)}
             <button type="button" className="wide" onClick={() => {
               setT(0);
-              setPlan((p) => p.map((s, i) => (i === token ? [] : s)));
+              drawn((p) => p.map((s, i) => (i === token ? [] : s)));
             }}>Clear {token + 1}</button>
           </div>
           <div className="tokens" role="group" aria-label="Ready plans">{sites.map((s, i) => <button key={s}
@@ -772,11 +797,11 @@ function Arena({ data, watch, match, got, own, active, view, onView, onPractise,
             className="wide"
             onClick={() => {
               setT(0);
-              setPlan(all(i));
+              drawn(all(i));
             }}>All {placeName(s)[0]}</button>)}
             <button type="button" className="wide" onClick={() => {
               setT(0);
-              setPlan(spread());
+              drawn(spread());
             }}>Spread
             </button>
           </div>

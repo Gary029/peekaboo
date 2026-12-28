@@ -136,6 +136,26 @@ export function walkPlan(plan: number[][], home: number, floor: Floor): number[]
   });
 }
 
+/** One of our attack calls as five routes: everybody takes the way in of the call, except the one who watches a wall or a smoke. */
+export type CallRun = { call: number; site: string; place: number; names: string[]; agents: (string | undefined)[]; first: number; watcher: { i: number; at: string } | null; stops: number[][] };
+export function runOfCall(g: MapInfo, floor: Floor, o: { calls: { detail: string }[]; jobs: { name: string; agent: string | null; first: number[] }[] }, w: { call: number; site: string; line: [number, number][] }): CallRun | null {
+  const place = g.places.findIndex((p) => p.name === w.site), first = o.jobs.findIndex((j) => j.first.includes(w.call));
+  if (place < 0 || first < 0) return null;
+  const said = o.calls[w.call]?.detail.match(/(\S+) watches (.+?) while the others go/), i = said ? o.jobs.findIndex((j) => j.name === said[1]) : -1,
+    at = said ? g.places.findIndex((p) => p.name === said[2]) : -1, way = [...w.line.map(([c, r]) => floor.snap(Math.floor(r) * g.cols + Math.floor(c))), siteCell(g, floor, place)];
+  return { call: w.call, site: w.site, place, names: o.jobs.map((j) => j.name), agents: o.jobs.map((j) => j.agent ?? undefined), first, watcher: i >= 0 && at >= 0 ? { i, at: said![2] } : null,
+    stops: o.jobs.map((_, k) => (k === i && at >= 0 ? [siteCell(g, floor, at)] : way)) };
+}
+/** What came out of it: who reached the site and when, and the first enemy each of them would meet. Nobody shoots, so it names no winner. */
+export function resultOf(g: MapInfo, c: CallRun, round: Pick<Round, 'ourPaths' | 'theirs' | 'meets'>, name: (p: string) => string, covers: { name: string; ability: string; place: string }[] = []): string[] {
+  const came = c.names.flatMap((n, i) => { const k = i === c.watcher?.i ? -1 : round.ourPaths[i].findIndex((x) => g.near[x] === c.place); return k < 0 ? [] : [{ n, t: k * TICK }]; }).sort((a, b) => a.t - b.t),
+    going = c.names.length - (c.watcher ? 1 : 0), [met] = round.meets.filter((m) => m.ours !== c.watcher?.i).sort((a, b) => a.t - b.t), w = c.watcher && round.meets.filter((m) => m.ours === c.watcher!.i).sort((a, b) => a.t - b.t)[0];
+  const where = met && g.places[g.near[met.cell]].name, cover = covers.find((x) => x.place === where);
+  return [`${came.length} of ${going} reached ${c.site}${came.length ? `, the first after ${Math.round(came[0].t)} seconds` : ''}.`,
+    met ? `First enemy on the way: ${name(round.theirs[met.theirs].player)} near ${where}, after ${Math.round(met.t)} seconds. ${cover ? `The plan has ${cover.name}'s ${cover.ability} for that place: use it first.` : 'Who hides or blinds that place?'}` : 'Nobody on the way in.',
+    ...(c.watcher ? [w ? `${c.names[c.watcher.i]} met ${name(round.theirs[w.theirs].player)} while watching ${c.watcher.at}.` : `${c.names[c.watcher.i]} watched ${c.watcher.at} and met nobody.`] : [])];
+}
+
 export type Setup = {
   d: MapData;
   g: MapInfo;
@@ -146,7 +166,8 @@ export type Setup = {
   plan: number[][] | null;
   picks: Picks;
   rare: Rare[];
-  focus?: Focus
+  focus?: Focus;
+  /** Who walks the drawn routes, when it is one of our calls. */ names?: string[]
 };
 export type Line = {
   t: number;
@@ -168,7 +189,7 @@ export function playRound(s: Setup, seed: number, boo: boolean): Round {
     ours = s.plan ? [] : squad(s.ours, s.picks, g, floor, other(s.side), roll),
     ourPaths = s.plan ?? ours.map((r) => r.path);
   const meets = meetings(ourPaths, theirs.map((r) => r.path), floor),
-    our = (i: number) => (s.plan ? `Your player ${i + 1}` : name(ours[i].player));
+    our = (i: number) => (s.plan ? s.names?.[i] ?? `Your player ${i + 1}` : name(ours[i].player));
   const calls = (runs: Run[], foe: boolean): Line[] => runs.flatMap((r, i) => r.calls.map((c) => ({
     t: c.t,
     foe,

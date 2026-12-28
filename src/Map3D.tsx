@@ -662,6 +662,7 @@ export function Map3D({ map, g, show, onPick, label }: {
           w.live.add(e);
         }
       }
+      if (!p.name) continue; // somebody follows another player
       const s = text(
         `${small}|${p.team}|${p.name}`,
         () => sign(p.name, small ? 1.5 : 1.05, p.team === 'us' ? '#bfe6ff' : '#ffc2d2')

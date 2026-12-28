@@ -17,7 +17,7 @@ const dir = join(import.meta.dirname, '../public/voice');
 test('the voice uses short words, gives the number on the page, and keeps what was said', () => {
   assert.deepEqual(
     spoken("Likely B, about 67% if they plant. Next, watch for melya's Toxic screen at Garage."),
-    ["I think it's B!", '67 percent.', 'Watch for', 'melya, Toxic screen.', 'Garage.']
+    ["I think it's B!", '67 percent.', 'If they plant.', 'Watch for', 'melya, Toxic screen.', 'Garage.']
   );
   assert.deepEqual(spoken('Still open. A is only 41%, so do not rotate yet.'), ["I'm not sure yet. Don't rotate."]);
   assert.deepEqual(spoken('4 against 5 was won 31% of the time.'), ['four against five.', 'Teams win that', '31 percent.']);

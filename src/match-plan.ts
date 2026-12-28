@@ -176,7 +176,9 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
   const g = goTo(rankSites(d, live, h.map), used, smoke ? null : home, later), also = alsoThere(d, live, h.team, h.map, g.site, h, usual),
     flash = five.some((p) => tool(d, h.map, p, ['flash'])) ? 'flash before you go in' : 'go in pairs';
   // Their other place for it is left out: "look at C Site too" sends us away from the site we go to.
-  if (!g.first) return card(fit([theSwitch(g), onTheWay(h.ability, what, home === g.site ? null : home), also, SWITCH_BY]),
+  const alone = standsAlone(d, live, h, five, who);
+  // The time to switch always fits: with one more job in the call it comes before what else is there.
+  if (!g.first) return card(fit([theSwitch(g), onTheWay(h.ability, what, home === g.site ? null : home, alone), ...(alone ? [SWITCH_BY, also] : [also, SWITCH_BY])]),
     `say "no ${what}". They can still use it, so ${flash}.`);
   return card(
     fit([...opening(h.ability, what, where, g.site), also, 'Go with 50 seconds left at the latest.']),
@@ -188,6 +190,27 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
 /** With little data, the screen and the printed page say so first. */
 export const fewRounds = (rounds: number) => (rounds ? `We only have ${rounds} of their rounds here. Treat everything below as a first idea.`
   : 'We have none of their rounds here. So the calls below come from all teams, not from this one.');
+/** From this share on, a wall or a smoke does the work of a player: one of us is enough there. Other teams leave such a place empty often too, so it is a reason to send four, not a weakness of theirs. */
+const ALONE = 0.75, ALONE_ROUNDS = 20;
+/** Whoever stays behind to watch: a Sentinel, else the last one to go in. Never the leader or the first one in. */
+function watcherOf(five: Ours[], lead: Ours | null): Ours | undefined {
+  const { entry, order } = entryOf(five, lead), free = order.filter((p) => p !== entry && p !== lead);
+  return free.find((p) => p.type === 'Sentinel') ?? free.at(-1);
+}
+const aloneOf = (d: MapData, live: LiveData | undefined, h: Pick<Habit, 'team' | 'map' | 'side' | 'player' | 'agent' | 'ability' | 'place'>) => {
+  const m = live?.moves[`${h.team}|${h.map}|${h.side}`]?.find((x) => x.player === h.player && x.agent === h.agent && x.ability === h.ability && x.place === h.place);
+  return m?.alone !== undefined && m.n >= ALONE_ROUNDS && m.alone / m.n >= ALONE ? { at: d.maps[h.map].places[h.place].name, n: m.alone, rounds: m.n } : null;
+};
+/** The count behind "usually stands alone". */
+export function aloneProof(d: MapData, live: LiveData, h: Habit | null | undefined): string {
+  const a = h && aloneOf(d, live, h);
+  return a ? `With ${nice(h.ability)} up, none of them stood at ${a.at} 20 seconds in, in ${a.n} of ${a.rounds} rounds.` : '';
+}
+function standsAlone(d: MapData, live: LiveData | undefined, h: Habit, five: Ours[], lead: Ours | null) {
+  const a = aloneOf(d, live, h), w = a && watcherOf(five, lead);
+  return a && w ? { at: a.at, watcher: w.name } : undefined;
+}
+
 /** How much we know behind a call, in a few words for its card. `seen`: a habit in less than half of their rounds is real, but "clear" is too strong. */
 export const sureness = (habit: string, seen?: Pick<Habit, 'n' | 'rounds'> | null): { weak: boolean; text: string } | null => (!habit || /^(?:round|time|gun)\|/.test(habit) ? null
   : habit.startsWith(PLAIN) ? { weak: true, text: 'First idea, from all teams' } : habit.startsWith('seen|') ? { weak: true, text: 'Seen so far, not proven' }
@@ -457,7 +480,7 @@ export function jobsFor(d: MapData, live: LiveData, team: string, map: string, c
     const tell = tells.find((h) => h.player === p.player), attack = list.filter((x) => x.attack), defend = list.filter((x) => !x.attack);
     const own = (x: (typeof list)[number]) => {
       const mine = named(x.rest, p.name, names);
-      if (mine) return `${mine}.`;
+      if (mine) return `${mine.replace(new RegExp(`^${p.name} watches (.+) while the others go$`), 'watch $1 alone, so the others can go')}.`;
       // The leader reads the coach's first sentence as it was written.
       return x.own && x.who === p && x.rest.trim() ? x.rest.trim().match(/^.*?[.!?](?= |$)|^.+/s)![0].replace(/([^.!?])$/, '$1.') : null;
     };

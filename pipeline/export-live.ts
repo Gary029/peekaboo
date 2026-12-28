@@ -6,12 +6,14 @@ import { mapData } from './bot-data.ts';
 import { countAlive, countLooks, countSigns, lettersOf, liveRound, meetings, movesOf, type LiveData } from './live.ts';
 import { loadPistol } from './pistol-data.ts';
 import { ownSpawn } from '../src/cards.ts';
+import { counterOf } from '../src/counters.ts';
 import { KNOWN, SAME } from '../src/site-choice.ts';
-import { countOpen, countSetUps, countSites, countStand, loadNear } from './stand.ts';
+import { countOpen, countAlone, countSetUps, countSites, countStand, loadNear, loadStanding } from './stand.ts';
 
 const input = loadPistol(), { maps, lineups, fives } = input,
   near = loadNear(input),
   held = loadNear(input, 'defend'),
+  standing = loadStanding(input, 'defend'),
   sites: NonNullable<LiveData['sites']> = {},
   stand: NonNullable<LiveData['stand']> = {},
   look: NonNullable<LiveData['look']> = { none: [0, 0], set: [0, 0] },
@@ -54,6 +56,10 @@ for (const [map, m] of Object.entries(maps)) {
         CLOUD9_GC,
         fives
       ).filter((v) => !ownSpawn(side, m.places[v.place].name));
+      if (side === 'defend') for (const v of l) if (counterOf(v.ability)?.how === 'wait') {
+        const alone = countAlone(here.filter((r) => r.defend.team === team && same(r.game, team)), m, v.player, v.ability, v.place, standing);
+        if (alone !== null) v.alone = alone;
+      }
       if (l.length) out.moves[`${team}|${map}|${side}`] =
         [...Map.groupBy(l, (v) => v.player).values()].flatMap((x) => x.slice(0, 4));
     }

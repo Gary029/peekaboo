@@ -34,7 +34,7 @@ A map view, in 2D or 3D with measured ground height, shows where abilities and t
 
 **To take away:** a coach page, player jobs, a practice sheet, text for Discord, and a list of rounds to watch as CSV. VALORANT cannot load any of these as bots or settings, so people follow them by hand.
 
-**Practice round:** bots built from the opponent's real players walk the map against a plan you draw, or against Cloud9 GC's own bots.
+**Practice round:** bots built from the opponent's real players walk the map against a plan you draw, or against Cloud9 GC's own bots. *Practise our call* plays a call from the plan with the real five: follow one player, then read who reached the site and which enemy came first.
 Choose the matches they learn from, change a bot's agent or play style, choose a site they lean to, repeat the same round by its number, and turn on a voice that reads the calls. The voice plays recordings made with Kokoro, an open voice model. It rounds chances to 5%; the page shows the exact number. A call in a coach's own words uses the voice of the device.
 Bots do not shoot and nobody wins. Numbers under 5 in a match are hidden to protect the match data, so a bot from one match alone is mostly like any player of that agent.
 

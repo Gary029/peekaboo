@@ -404,7 +404,8 @@ function Game({
         view={view}
         onView={look}
         onCard={put} /></div>}
-      <div hidden={screen !== 'bots'}><BotsView published={published}
+      <div hidden={screen !== 'bots'}><BotsView orders={orders}
+        published={published}
         own={own}
         onAdd={() => jump('add')}
         data={data}

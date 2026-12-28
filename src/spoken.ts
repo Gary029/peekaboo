@@ -33,7 +33,7 @@ const two = (s: string) => s.split(/, and | and (?=[^ ]+(?: [^ ]+)?'s )/).flatMa
 /** "melya: Haunt from Garage (they attack)" */
 const title = (s: string) => s.replace(': ', ', ').replace(/ \(they (attack|defend)\)/, ', when they $1');
 const RULES: [RegExp, (m: string[]) => string[]][] = [
-  [/^Likely (\w), (?:about )?(\d+)%.*$/, (m) => [`I think it's ${m[1]}!`, percent(Number(m[2]))]],
+  [/^Likely (\w), (?:about )?(\d+)%.*$/, (m) => [`I think it's ${m[1]}!`, percent(Number(m[2])), 'If they plant.']],
   [/^Maybe (\w): \d+% to \d+%\.$/, (m) => [`Maybe ${m[1]}.`]],
   [/^The signs do not agree: .+\.$/, () => ["The signs don't agree."]],
   [/^Still open\.$/, () => []],
