@@ -175,15 +175,19 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
   );
   const g = goTo(rankSites(d, live, h.map), used, smoke ? null : home, later), also = alsoThere(d, live, h.team, h.map, g.site, h, usual),
     flash = five.some((p) => tool(d, h.map, p, ['flash'])) ? 'flash before you go in' : 'go in pairs';
+  // Their other place for it is left out: "look at C Site too" sends us away from the site we go to.
   if (!g.first) return card(fit([theSwitch(g), onTheWay(h.ability, what, home === g.site ? null : home), also, SWITCH_BY]),
-    `say "no ${what}". ${next ? `It may be at ${next.place}, so look there too.` : `They can still use it, so ${flash}.`}`);
+    `say "no ${what}". They can still use it, so ${flash}.`);
   return card(
     fit([...opening(h.ability, what, where, g.site), also, 'Go with 50 seconds left at the latest.']),
     smoke || counterOf(h.ability)?.how === 'hide' ? `say "no ${what}". They still have it, so ${flash} at ${g.site}.`
-      : `say "no ${what}". One defender or nobody at ${home}? Go in there together.${next ? ` It may be at ${next.place}, so look there too.` : ''}`
+      : `say "no ${what}". One defender or nobody at ${home}? Go in there together.`
   );
 }
 
+/** With little data, the screen and the printed page say so first. */
+export const fewRounds = (rounds: number) => (rounds ? `We only have ${rounds} of their rounds here. Treat everything below as a first idea.`
+  : 'We have none of their rounds here. So the calls below come from all teams, not from this one.');
 /** How much we know behind a call, in a few words for its card. */
 export const sureness = (habit: string): { weak: boolean; text: string } | null => (!habit || /^(?:round|time|gun)\|/.test(habit) ? null
   : habit.startsWith(PLAIN) ? { weak: true, text: 'First idea, from all teams' } : habit.startsWith('seen|') ? { weak: true, text: 'Seen so far, not proven' }

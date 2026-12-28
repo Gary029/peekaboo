@@ -51,6 +51,11 @@ with sync_playwright() as p:
             page.locator('.brief').evaluate("(e) => e.style.width = ''")
             page.set_viewport_size({'width': width, 'height': 900})
             page.emulate_media(media='screen')
+        # Little data: the printed page says so too, with how sure each call is.
+        versus.get_by_label('Opponent').select_option(label='HIMMERS')
+        versus.get_by_label('Map').select_option('haven')
+        paper = page.locator('.brief').text_content()
+        assert 'We have none of their rounds here' in paper and 'First idea, from all teams' in paper and 'Why this site first' in paper, paper[:400]
         choice = next(x for x in candidates if x['better'])
         versus.get_by_label('Opponent').select_option(value=choice['team'])
         versus.get_by_label('Map').select_option(value=choice['map'])

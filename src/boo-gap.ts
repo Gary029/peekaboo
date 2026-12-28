@@ -18,6 +18,21 @@ const GAPS: Gap[] = [
   { say: 'We do not count how fast they move to another site.', when: (t, h, s) => (HABIT.has(t) || t === 'rotate' || t === 'they_speed') && /\bthey (?:\w+ )?rotat\w*|\btheir rotat\w*/.test(h.t) && !/how fast they move/.test(s) },
   { say: 'We do not count which side of the site they plant on.', when: (t, h) => t === 'they_plant' && /\b(?:which (?:side|spot|corner|place)|where exactly|default|open|safe|exact)\b/.test(h.t) }
 ];
+/** Things that nobody counted. Boo says so, and does not answer the nearest other question. */
+const UNKNOWN: [RegExp, string][] = [
+  [/\b(?:their|they|them|xfoe)\b.*\b(?:record|win ?rate)\b|\b(?:record|win ?rate)\b.*\b(?:they|them|their|xfoe)\b/, 'We do not count their wins and losses against other teams. I know only our own matches against them.'],
+  [/\b(?:their|they|them)\b.*\b(?:igl|caller|shot ?caller)\b|\b(?:igl|caller|shot ?caller)\b.*\b(?:their|they|them)\b/, 'We do not know who makes the calls for them.'],
+  [/\b(?:their|they|them)\b.*\banti ?(?:eco|bonus)s?\b/, 'We do not count how they do against a team with weak guns.']
+];
+/** "Our record against them" is something that we do count. */
+export const notCounted = (h: Heard): string => (/\b(?:our|we|us|my|site|pistols?|side|def\w*|attack)\b/.test(h.t) ? '' : UNKNOWN.find(([r]) => r.test(` ${h.marked} `) || r.test(h.t))?.[1] ?? '');
+/** What the question is about, and what an answer about it has to name. */
+const SUBJECT: [RegExp, RegExp, string][] = [[/\b(?:op|ops|operator|awp)\b/, /operator/i, 'the Operator'], [/\bpistols?\b/, /pistol/i, 'the pistol round']];
+/** What they usually do, in an answer that never names the subject of the question, is an answer to another question. Then Boo says that it does not know. */
+export function offSubject(topic: string, h: Heard, says: string): string {
+  const x = HABIT.has(topic) && SUBJECT.find(([q, a]) => q.test(h.t) && !a.test(says));
+  return x ? `I have no answer about ${x[2]} for that question. Say it in another way, or ask your coach.` : '';
+}
 /** A place letter that this map does not have: say that first, whatever the topic. */
 const noSite = (d: MapData, o: Orders, h: Heard, says: string) => (h.letter && !h.site && !says.includes('There is no ') ? `There is no ${h.letter} on ${d.maps[o.map].name}.` : '');
 export function gapFirst(d: MapData, o: Orders, topic: Topic, h: Heard, says: string): string {

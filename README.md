@@ -62,7 +62,7 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 
 | Criterion | Where to look |
 | --- | --- |
-| Technological Implementation | A pipeline that reads 857 matches, two small models trained by our own code, tests on later matches, and about 300 automatic tests. How we used JetBrains tools is below, with [six mistakes we caught](AI_SHOWCASE.md) |
+| Technological Implementation | A pipeline that reads 857 matches, two small models trained by our own code, tests on later matches, and about 300 automatic tests. How we used JetBrains tools is below, with [seven mistakes we caught](AI_SHOWCASE.md) |
 | Design | One choice of opponent and map drives every screen. All 3D art is ours, made in code |
 | Potential Impact | Habits are tested on later matches, below. Among Game Changers teams they came back in 58% of rounds, against 31% for other teams |
 | Quality of the Idea | One habit goes from a number, to a call, to a drill where teammates copy it and sometimes leave it out |

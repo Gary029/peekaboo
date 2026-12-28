@@ -19,13 +19,15 @@ export function agentSaid({ d, h }: Pick<Asked, 'd' | 'h'>): string | null {
 export function aboutOurs(a: Asked): string | null {
   const { d, o, h, me } = a, mine = o.jobs.find((j) => j.player === me), side = h.side === 'attack' ? 0 : h.side === 'defend' ? 1 : null,
     text = (j: Job) => (side === null ? j.text.replace('\n', ' ') : jobFor(j.text, SIDES[side])), named = (j: Job) => `${j === mine ? `You${j.agent ? ` (${nice(j.agent)})` : ''}` : `${j.name}${j.agent ? ` (${nice(j.agent)})` : ''}`}`;
-  if (!o.jobs.length || THEIRS.test(h.t)) return null;
+  // "Who plays sentinel for us and where do they hold": they are ours.
+  const forUs = /\b(?:for us|of us|of ours|on our (?:team|side))\b/.test(h.t) && !/\b(?:their|enemy|enemies|opponents?)\b/.test(h.t);
+  if (!o.jobs.length || (THEIRS.test(h.t) && !forUs)) return null;
   const agent = agentSaid(a);
   if (agent && !o.jobs.some((j) => j.agent === agent)) return `Nobody of ours plays ${nice(agent)} in this plan.${mine?.agent ? ` The plan has you on ${nice(mine.agent)}, and your job is for that agent. If you change, tell your coach, so the job changes too.` : ''}`;
   const plays = agent && mine && !h.call ? o.jobs.find((j) => j.agent === agent && j !== mine) : null;
   if (plays && mine?.agent !== agent) return `${named(plays)}: ${text(plays)}${mine?.agent ? ` In this plan you are on ${nice(mine.agent)}.` : ''}`;
   if (/\b(?:comp|composition|line ?up|agents)\b/.test(h.t) && /\b(?:our|we|us)\b/.test(h.t) && /\b(?:what|which|who|show)\b/.test(h.t) && !/\b(?:change|switch|better|best|good|counter|should)\b/.test(h.t)) return `Our five in this plan: ${people(o.jobs.map((j) => `${j.name}${j.agent ? ` on ${nice(j.agent)}` : ''}`))}.`;
-  if (h.type && JOB.test(h.t) && !NOT_JOB.test(h.t) && !h.mate && !h.foe && !h.agent && !h.call && !/\b(?:i|my|me)\b/.test(h.t)) {
+  if (h.type && (JOB.test(h.t) || forUs) && !NOT_JOB.test(h.t) && !h.mate && !h.foe && !h.agent && !h.call && !/\b(?:i|my|me)\b/.test(h.t)) {
     const l = o.jobs.filter((j) => j.agent && typeOf(j.agent)?.toLowerCase() === h.type);
     if (!l.length) return `Nobody of ours plays a ${h.type} in this plan.`;
     const smoke = /\bsmok/.test(h.t) && !l.some((j) => ownAbilities(d, j).some((x) => SMOKES.has(x) && j.text.includes(nice(x))));

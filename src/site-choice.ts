@@ -55,9 +55,10 @@ export function siteWhy(d: MapData, live: LiveData | null | undefined, map: stri
 export function siteShort(d: MapData, live: LiveData | null | undefined, map: string, site: string, home: string | null, team: string): string {
   const l = rankSites(d, live, map).filter((x) => !x.rare), me = l.find((x) => x.site === site), other = l.find((x) => x.site !== site), g = guard(live, team, map, site);
   if (!me?.wins || !other) return '';
-  const start = me.wins >= other.wins ? `best over all teams (${pct(me.wins)}, ${other.site} ${pct(other.wins)})` : home === other.site ? `their habit is at ${home}` : `nearly as good as ${other.site} over all teams`,
+  const start = me.wins >= other.wins ? `best over all teams (${pct(me.wins)}, ${other.site} ${pct(other.wins)})` : home === other.site ? `their habit is at ${home}` : other.wins - me.wins < 0.03 ? `nearly as good as ${other.site} over all teams`
+      : `${pct(me.wins)} over all teams, less than ${other.site} (${pct(other.wins)})`,
     n = g && `one defender or nobody early in ${pct(g.share)} of ${g.rounds} rounds, others ${pct(g.others)}`;
-  return !g ? `${start}. Too few of their rounds here to say more.` : g.lean === 'open' ? `they leave it open more than others: ${n}.`
+  return !g ? `${start}. Too few of their rounds here to say more.` : g.lean === 'open' ? `${start}. They also leave it open more than others: ${n}.`
     : g.lean === 'held' ? `${start}. But they guard it more than others: ${n}.` : `${start}. They guard it like others.`;
 }
 /** The numbers behind a site, for the page. */

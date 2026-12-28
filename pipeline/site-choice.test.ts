@@ -5,11 +5,11 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import { DETAIL, PLAIN, ourFive, pickCalls, weAttack } from '../src/match-plan.ts';
-import { rankSites, share, siteProof } from '../src/site-choice.ts';
+import { rankSites, share, siteProof, siteShort } from '../src/site-choice.ts';
 import type { LiveData } from './live.ts';
 
 const read = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, `../public/results/${n}.json`), 'utf8'));
-const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike = read('spike');
+const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike = read('spike'), last = read('look-back').last;
 const maps = Object.keys(d.maps).filter((m) => !m.includes('-before-')), teams = Object.keys(d.teams).filter((t) => t !== CLOUD9_GC);
 
 test('the counts behind each site add up', () => {
@@ -38,5 +38,18 @@ test('every opponent gets one main site, a sign to switch, and no count in the t
     assert.equal(calls.filter((c) => !weAttack(c.title)).length, 1, 'always a call for our defence');
     assert.doesNotMatch(text, /\b\d+ of \d+\b/);
     for (const c of calls) assert.ok(c.detail.length <= DETAIL);
+  }
+});
+
+test('the reason for a site is the real one, and no call sends us to another site', () => {
+  for (const key of Object.keys(live.open ?? {})) {
+    const [team, map] = key.split('|');
+    for (const site of rankSites(d, live, map).filter((x) => !x.rare).map((x) => x.site)) {
+      const say = siteShort(d, live, map, site, null, team);
+      assert.doesNotMatch(say, /^they leave it open/, 'how they guard it does not choose the site');
+      const both = say.match(/^(\d+)% over all teams, less than . Site \((\d+)%\)/);
+      if (both) assert.ok(Number(both[2]) - Number(both[1]) >= 2, say);
+    }
+    for (const c of pickCalls(d, usual, live, team, map, ourFive(d, live, map), last).filter((x) => weAttack(x.title))) assert.doesNotMatch(c.detail, /look there too/, key);
   }
 });

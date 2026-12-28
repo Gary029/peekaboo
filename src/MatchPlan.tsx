@@ -1,7 +1,7 @@
 // Part of Eka: our last games, the calls and the jobs.
 import type { ReactNode } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
-import { joinDo, joinLead, splitDo, splitLead, sureness, WE, weAttack, type Job, type Last, type Ours } from './match-plan.ts';
+import { fewRounds, joinDo, joinLead, splitDo, splitLead, sureness, WE, weAttack, type Job, type Last, type Ours } from './match-plan.ts';
 import { siteIn } from './sites.ts';
 import { moveText } from './live-logic.ts';
 import { nice, type Card } from './cards.ts';
@@ -37,9 +37,7 @@ export function LastTime({ data, last, map, name, rounds }: {
       : <p>We have not played {name} on {m.name} in this data.</p>}
     {last.other.length > 0 && <p className="small">Other maps: {last.other.map((x) => `${data.maps[x.map]?.name
     ?? x.map[0].toUpperCase() + x.map.slice(1)} ${x.us}-${x.them}`).join(', ')}.</p>}
-    {rounds < 60 && <p className="unsure">{rounds
-      ? `We only have ${rounds} of their rounds here. Treat everything below as a first idea.`
-      : `We have none of their rounds here. So the calls below come from all teams, not from this one.`}</p>}
+    {rounds < 60 && <p className="unsure">{fewRounds(rounds)}</p>}
   </div>;
 }
 

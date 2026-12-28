@@ -163,9 +163,9 @@ test('a question about past rounds is not taken for a report of this round', () 
 test('while watching, a question about our plan goes to the plan and a report stays a report', () => {
   const heard = (s: string) => hear(d, 'haven', fresh('attack'), s).heard;
   for (const s of ['should I buy an op this round', 'why are we going C and not A', 'who trades me on call 2', 'what is my job on defence?', 'call 1 got stopped, what now', 'what do we do if they rush A',
-    'How often does Jazzyk1ns put Alarmbot at B?', 'where do I stand after the plant']) assert.ok(aboutPlan(o, s, heard(s)), s);
+    'How often does Jazzyk1ns put Alarmbot at B?', 'where do I stand after the plant', 'why C site and not A site?', 'what if C site is full?', 'how many smokes for c execute']) assert.ok(aboutPlan(o, s, heard(s)), s);
   for (const s of ['four at A, 20 seconds in', 'three at A, what should we do', 'they rush B what now', 'we lost one at A', 'I hear two at A', 'where next', 'should we rotate to B', 'they planted B, three against four',
-    'what do they have at B?', 'we are on attack']) assert.ok(!aboutPlan(o, s, heard(s)), s);
+    'what do they have at B?', 'we are on attack', 'C is full', 'they stack C, what now']) assert.ok(!aboutPlan(o, s, heard(s)), s);
   const say = (s: string, who = '') => { const a = planAnswer(d, live, o, s, o.jobs.find((j) => j.name === who)?.player ?? '', spike); return a?.kind === 'answer' ? a.say : a?.kind; };
   assert.match(say('what is my job?', 'yunie')!, /^On attack, lead call 1/);
   assert.match(say('I am leelee, what is my job?')!, /Prowler/);
@@ -324,4 +324,16 @@ test('why C and not A gets a reason, and where they stand names the sites too', 
   for (const s of ['why are we going C and not A', 'why C over A', 'why not A']) assert.match(ask('yunie', s), /^We start at C Site: .*\d+% there, \d+% at A Site \(all teams\)\. .*A Site is call 2/, s);
   assert.match(ask('yunie', 'why not B'), /^B Site is not in the plan/);
   assert.match(ask('yunie', 'where do they stand most on defence'), /most often at C Site \(\d+ of \d+ rounds\), A Long/);
+});
+
+test('Boo keeps us and them apart, and says what nobody counted', () => {
+  assert.match(ask('yunie', 'who has the operator and where do they hold it?'), /^edith sometimes holds the Operator/);
+  assert.match(ask('', 'who opps on their team'), /^edith sometimes holds the Operator/);
+  assert.match(ask('yunie', 'when should we save the op'), /^The plan gives nobody of us an Operator/);
+  assert.match(ask('yunie', 'who plays sentinel for us and where do they hold'), /^sarie \(Cypher\)/);
+  assert.match(ask('', 'whats their record on haven'), /^We do not count their wins and losses/);
+  assert.match(ask('yunie', 'what is our record against them'), /we lost 9 to 13/);
+  assert.match(ask('', 'whos their igl'), /^We do not know who makes the calls for them/);
+  assert.match(ask('gia', 'What is the plan on defence?'), /^Call 3\./);
+  assert.match(ask('gia', 'what do i do on defence'), /^On defence, call 3: hold B Site/);
 });

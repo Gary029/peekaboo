@@ -41,6 +41,7 @@ import {
   timing
 } from './match-plan.ts';
 import { Call, Jobs, LastTime } from './MatchPlan.tsx';
+import { fewRounds, sureness } from './match-plan.ts';
 import { SpotList, SpotPicker } from './Spots.tsx';
 import { spotCard, spotsOf, spotText } from './spots.ts';
 import { careful, coversFor, isWayCard, NO_WAY, onWay, siteOfCall, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
@@ -573,11 +574,12 @@ export function PlanView({
           <ol>{drillSteps(where).map((s) => <li key={s}>{s}</li>)}</ol>
         </>}
         {sheet === 'coach' && <>
+          {known < 60 && <p><b>{fewRounds(known)}</b></p>}
           {last.here[0] && <p><b>Last time on {where}: {last.here[0].us}-{last.here[0].them}.</b> {last.did.length > 0
             && `Against us: ${last.did.map((x) => `${moveText(data, map, x)} ${x.vs[0]}/${x.vs[1]}`).join('; ')}.`}</p>}
           {filled.map((c) => {
-            const [we, no] = splitDo(c.detail);
-            return <section key={c.label}><h2>{c.label}: {c.title}</h2><p>{we} {wayLine(c)}</p>{spotLine(c) && <p>{spotLine(c)}</p>}{no && <p><b>If not:</b> {no}
+            const [we, no] = splitDo(c.detail), sure = sureness(c.habit), why = siteReason(calls.findIndex((x) => x.title === c.title && x.detail === c.detail), siteShort);
+            return <section key={c.label}><h2>{c.label}: {c.title}</h2>{sure && <p><b>{sure.text}.</b></p>}<p>{we} {wayLine(c)}</p>{why && <p>Why this site first: {why}</p>}{spotLine(c) && <p>{spotLine(c)}</p>}{no && <p><b>If not:</b> {no}
             </p>}{evidence(c) && <p className="proofline">{evidence(c)} {/* With spots or a danger line the page is full: the other numbers stay in the app. */ !spots.length && !wayLine(c).includes('Careful: ') && extra(c)}</p>}</section>;
           })}
           {hide.title.trim() && <section><h2>Ours to change: {hide.title}</h2><p>{hide.detail}</p></section>}

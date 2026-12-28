@@ -31,7 +31,7 @@ export const ASK_NAME = 'Which player are you? Choose your name on My page, then
 
 /** "Who is their best player", and "should I buy an Operator". */
 export const BEST = /\b(?:best|top|strongest|scariest|dangerous|star)\b.{0,12}\b(?:players?|one|guy|fragger|duelist|person)\b|\bwho (?:is|are) (?:the |their )?(?:most )?(?:carry\w*|star|mvp|best|strongest|dangerous|scariest)\b|\bwho (?:do|should|must) (?:i|we) (?:have to |need to )?(?:watch out for|look out for|worry about|fear)\b/,
-  BUY_OP = /\b(?:should|can|could|may|do|shall) (?:i|we|me) (?:buy |get |use |take |play |have |go |pick up )?(?:an? |the )?op\b/;
+  BUY_OP = /\b(?:should|can|could|may|do|shall) (?:i|we|me) (?:buy |get |use |take |play |have |go |pick up |save )?(?:an? |the |our )?op\b/;
 
 export function answerTopic(topic: Topic, q: Asked): Ask {
   const { d, live, o, spike, me, h } = q, say = (s: string): Ask => ({ kind: 'answer', say: s.replace(/\s+/g, ' ').trim() }), mine = o.jobs.find((j) => j.player === me),

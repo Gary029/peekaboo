@@ -64,6 +64,9 @@ export function voiceLines(): Map<string, string> {
     I have no clear habit for x after a plant. Go. Voice on. Boo! A rare play! No tries yet. Good. Okay, next one. Taken back.
     You are ready for a scrim. Talk to your coach: change the job, or run it again.
     The plan has no call for it, so ask your coach. When they attack. When they defend.
+    We do not count their wins and losses against other teams. I know only our own matches against them. We do not know who makes the calls for them.
+    We do not count how they do against a team with weak guns. I have no answer about the Operator for that question.
+    I have no answer about the pistol round for that question. Say it in another way, or ask your coach.
     I did not catch that. Please say it another way. Nobody leads a call yet. The plan has no calls yet.
     Nothing about you is clear here. We have too few of their plants here. The plan names nobody for you. Stay close to your team.
     Which player are you? Choose your name on My page, then ask again. The plan has no call about that. Play your normal game, and say it early.

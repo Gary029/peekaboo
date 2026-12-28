@@ -2,7 +2,7 @@
 import { answerTopic, BEST, BUY_OP, type Asked } from './boo-answers.ts';
 import { NO_BUTTON, TOPICS, type Topic } from './boo-topics.ts';
 import { aboutOurs, jobOnly } from './boo-ours.ts';
-import { gapFirst } from './boo-gap.ts';
+import { gapFirst, notCounted, offSubject } from './boo-gap.ts';
 import { factsOf, fits } from './boo-facts.ts';
 import { listen, ownAbilities, type Heard } from './boo-words.ts';
 import { ULTS } from './ability-use.ts';
@@ -41,7 +41,7 @@ const aboutUs = (a: Asked) => /\bx[a-z]{4,}\b/.test(a.h.marked) || a.h.t.trim().
 /** The answer, after what it cannot say. */
 function told(topic: Topic, a: Asked): Ask {
   const x = answerTopic(topic, a);
-  return x.kind === 'answer' ? { ...x, say: gapFirst(a.d, a.o, topic, a.h, x.say) } : x;
+  return x.kind === 'answer' ? { ...x, say: offSubject(topic, a.h, x.say) || gapFirst(a.d, a.o, topic, a.h, x.say) } : x;
 }
 /** Questions about the plan that can be read from the words alone, so a guess can never turn them round. */
 function plainly({ h, me, o }: Asked): Topic | null {
@@ -58,6 +58,10 @@ function plainly({ h, me, o }: Asked): Topic | null {
   if (h.site && is(/\bwhy\b.*\b(?:not|never|arent)\b/) && is(/\bwe\b/) && is(/\b(?:go|going|hit|hitting|attack|attacking)\b/) && !their) return 'can_we_go';
   if (is(/\b(?:we|i) (?:have|got) (?:the )?spike\b/) && !is(/\bplant|\bretak/) && is(/\bsmok/) && me) return 'my_smoke';
   if (is(/\b(?:bans?|banning)\b/)) return 'not_counted';
+  // "Who has the Operator and where do they hold it", "who opps on their team".
+  if (is(/\b(?:op|ops|opps|opping|awper|awps)\b/) && is(/\bwho\b|\bwhere\b/) && !is(/\b(?:i|we|us|our|my|deals?|handles?|beats?|stops?|kills?)\b/) && !h.things.length) return 'they_op';
+  // "What is the plan on defence?" asks for the call, not for one player's job.
+  if (h.side && is(/\b(?:plan|call)\b/) && is(/\bwhat\b/) && !h.call && !h.mate && !h.foe && !h.things.length && !is(/\b(?:i|my|me|if|when|after)\b/) && !their) return 'call_n';
   if (is(BUY_OP) && !their && !is(/\d/)) return 'against_op';
   if (o.star && is(BEST) && (!is(/\b(?:our|my|i|me)\b/) || is(/\bwatch out for\b|\blook out for\b|\bworry about\b/))) return 'not_counted';
   if (is(/\b(?:we|i)\b/) && !their && is(/\b(?:play|go|hit|attack|take|start)\b[a-z ]{0,10}\b[abc](?: site)? or [abc]\b/)) return 'our_site';
@@ -79,6 +83,8 @@ export function hearBoo(who: From, said: string): Ask {
   if (/\b(?:bets?|betting|bucks|gambl\w*|wager)\b/i.test(said)) return answerTopic('predict', whole.a);
   const ours = aboutOurs(whole.a);
   if (ours) return { kind: 'answer', say: ours };
+  const none = notCounted(whole.a.h);
+  if (none) return { kind: 'answer', say: none };
   // "I'm Breach": nobody of ours plays it in this plan, so no job fits.
   const agent = whole.a.h.agent, us = who.o.jobs.find((j) => j.player === who.me);
   if (name && agent && !named && name === nice(agent).toLowerCase()) return { kind: 'answer', say: us
