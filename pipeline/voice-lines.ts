@@ -10,7 +10,7 @@ import { jobsFor, ourFive, pickCalls } from '../src/match-plan.ts';
 import { lostPistolSay, pistolWins } from '../src/pistol-logic.ts';
 import { callText, hearPlayer } from '../src/player-side.ts';
 import { NO_BUTTON, TOPICS, type Topic } from '../src/boo-topics.ts';
-import { about, clipId, saidMove, spoken } from '../src/spoken.ts';
+import { percent, clipId, saidMove, spoken } from '../src/spoken.ts';
 import { useModel } from '../src/understand.ts';
 import { ULTS } from '../src/ability-use.ts';
 import { ownAbilities } from '../src/boo-words.ts';
@@ -49,7 +49,7 @@ export function voiceLines(): Map<string, string> {
   const mine = d.lineup[CLOUD9_GC].map(name), five = [1, 2, 3, 4, 5].map((i) => `Your player ${i}`);
   for (const who of [...mine, ...five]) say(`${who} would meet x near y`);
   // The fixed sentences.
-  for (let p = 0; p <= 100; p += 5) add(about(p));
+  for (let p = 0; p <= 100; p++) add(percent(p));
   for (const l of ['A', 'B', 'C']) say(`Likely ${l}, about 70% if they plant.`);
   for (let a = 0; a <= 5; a++) for (let b = 0; b <= 5; b++) say(`${a} against ${b} was won 50% of the time.`);
   for (let m = 1; m <= 10; m++) for (let n = 0; n <= m; n++) say(`You did your job in ${n} of ${m}.`);

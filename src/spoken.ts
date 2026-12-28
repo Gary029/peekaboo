@@ -1,4 +1,4 @@
-// How Boo says a written answer: shorter words, round numbers, and pieces that were recorded before (`npm run voice`).
+// How Boo says a written answer: shorter words, and pieces that were recorded before (`npm run voice`).
 import { readable } from './callouts.ts';
 
 /** The name of a recording. The same words always give the same name. */
@@ -8,8 +8,8 @@ export function clipId(text: string): string {
   return h.toString(16).padStart(16, '0').slice(0, 12);
 }
 
-/** Nobody says "67%" in a hurry, so the voice rounds to 5. The page shows the exact number. */
-export const about = (share: number) => `About ${Math.round(share / 5) * 5} percent.`;
+/** The voice says the same number as the page, so that the two never disagree. */
+export const percent = (share: number) => `${Math.round(share)} percent.`;
 export const COUNT = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const word = (n: string | number) => COUNT[Number(n)] ?? String(n);
 
@@ -25,7 +25,7 @@ const two = (s: string) => s.split(/, and | and (?=[^ ]+(?: [^ ]+)?'s )/).flatMa
   const m = x.replace(/\.$/, '').match(/^(.+) when they (attack|defend), (\d+) of (\d+) rounds$/);
   return [
     ...(i ? ['And'] : []), ...(m
-      ? [...move(m[1]), `When they ${m[2]}.`, about((100 * Number(m[3])) / Number(m[4]))]
+      ? [...move(m[1]), `When they ${m[2]}.`, percent((100 * Number(m[3])) / Number(m[4]))]
       : move(x))
   ];
 });
@@ -33,7 +33,7 @@ const two = (s: string) => s.split(/, and | and (?=[^ ]+(?: [^ ]+)?'s )/).flatMa
 /** "melya: Haunt from Garage (they attack)" */
 const title = (s: string) => s.replace(': ', ', ').replace(/ \(they (attack|defend)\)/, ', when they $1');
 const RULES: [RegExp, (m: string[]) => string[]][] = [
-  [/^Likely (\w), (?:about )?(\d+)%.*$/, (m) => [`I think it's ${m[1]}!`, about(Number(m[2]))]],
+  [/^Likely (\w), (?:about )?(\d+)%.*$/, (m) => [`I think it's ${m[1]}!`, percent(Number(m[2]))]],
   [/^Maybe (\w): \d+% to \d+%\.$/, (m) => [`Maybe ${m[1]}.`]],
   [/^The signs do not agree: .+\.$/, () => ["The signs don't agree."]],
   [/^Still open\.$/, () => []],
@@ -47,7 +47,7 @@ const RULES: [RegExp, (m: string[]) => string[]][] = [
   [/^I have no clear habit for .+ after a plant\.$/, () => ["I've got nothing clear after a plant."]],
   [/^I know no habit of theirs at .+\.$/, () => ["I don't know what they use there."]],
   [/^(\d) against (\d) was won (\d+)% of the time\.$/, (m) => [`${word(m[1])} against ${word(m[2])}.`,
-    'Teams win that', about(Number(m[3]))]],
+    'Teams win that', percent(Number(m[3]))]],
   [/^(?:At .+?, expect|Expect) (.+)$/, (m) => ['Watch for', ...two(m[1])]],
   [/^(.+) would meet (.+) near (.+)\.?$/, (m) => [`${m[1]} would meet`, `${m[2]}.`, `${m[3].replace(/\.$/, '')}.`]],
   [/^You did your job in (\d+) of (\d+)\.$/, (m) => [`${word(m[1])} out of ${word(m[2])}.`]],
@@ -61,7 +61,7 @@ const RULES: [RegExp, (m: string[]) => string[]][] = [
   [/^(\S+) leads call (\d)\.$/, (m) => [`${m[1]} leads call ${word(m[2])}.`]],
   [/^Call (\d) is (.+)\.$/, (m) => [`Call ${word(m[1])}.`, `${title(m[2])}.`]],
   [/^They planted most at (\w): (\d+) of (\d+) rounds\.$/, (m) => [`They plant most at ${m[1]}.`,
-    about((100 * Number(m[2])) / Number(m[3]))]],
+    percent((100 * Number(m[2])) / Number(m[3]))]],
   [/^(If we see|We expect) (.+): ([^:]+?)(?: \([^)]+\))? leads\.$/, (m) => [`${m[1]} ${title(m[2])}.`, `${m[3]} leads.`]],
   // A call in a practice round: "melya, Toxic screen, Garage"
   [/^([^ ,]+(?: [^ ,]+)?), ([^,]+), ([^,]+?)\.?$/, (m) => saidMove(m[1], m[2], m[3])],

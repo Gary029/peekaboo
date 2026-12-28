@@ -14,21 +14,21 @@ import { voiceLines } from './voice-lines.ts';
 
 const dir = join(import.meta.dirname, '../public/voice');
 
-test('the voice uses short words and round numbers, and keeps what was said', () => {
+test('the voice uses short words, gives the number on the page, and keeps what was said', () => {
   assert.deepEqual(
     spoken("Likely B, about 67% if they plant. Next, watch for melya's Toxic screen at Garage."),
-    ["I think it's B!", 'About 65 percent.', 'Watch for', 'melya, Toxic screen.', 'Garage.']
+    ["I think it's B!", '67 percent.', 'Watch for', 'melya, Toxic screen.', 'Garage.']
   );
   assert.deepEqual(spoken('Still open. A is only 41%, so do not rotate yet.'), ["I'm not sure yet. Don't rotate."]);
-  assert.deepEqual(spoken('4 against 5 was won 31% of the time.'), ['four against five.', 'Teams win that', 'About 30 percent.']);
+  assert.deepEqual(spoken('4 against 5 was won 31% of the time.'), ['four against five.', 'Teams win that', '31 percent.']);
   assert.deepEqual(
     spoken('Jazzyk1ns: Alarmbot, B Site'), ['Jazzykins, Alarmbot.', 'B Site.'], 'a call in a practice round');
   assert.deepEqual(
     spoken("Expect may2's Ruse at A Main when they attack, 5 of 10 rounds, and jid's Shear at B Site when they defend, 9 of 10 rounds."),
-    ['Watch for', 'may2, Ruse.', 'A Main.', 'When they attack.', 'About 50 percent.', 'And', 'jid, Shear.', 'B Site.',
-      'When they defend.', 'About 90 percent.']
+    ['Watch for', 'may2, Ruse.', 'A Main.', 'When they attack.', '50 percent.', 'And', 'jid, Shear.', 'B Site.',
+      'When they defend.', '90 percent.']
   );
-  assert.ok(isEcho("I think it's B about 65 percent", 'Likely B, about 67% if they plant.'), 'Boo hears itself');
+  assert.ok(isEcho("I think it's B 67 percent", 'Likely B, about 67% if they plant.'), 'Boo hears itself');
   assert.deepEqual(spoken('Wait for me, then go.'), ['Wait for me, then go.'], "a coach's own words stay");
 });
 
