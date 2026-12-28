@@ -1,6 +1,7 @@
 // Boo's ears and mouth together: which topic, how sure, and the answer. Two questions in one sentence get two answers.
 import { answerTopic, BEST, BUY_OP, type Asked } from './boo-answers.ts';
 import { NO_BUTTON, TOPICS, type Topic } from './boo-topics.ts';
+import { planFirst } from './boo-plan.ts';
 import { aboutOurs, jobOnly } from './boo-ours.ts';
 import { gapFirst, notCounted, offSubject } from './boo-gap.ts';
 import { factsOf, fits } from './boo-facts.ts';
@@ -74,7 +75,10 @@ export function hearBoo(who: From, said: string): Ask {
     from = named ? { ...who, me: named.player } : who;
   const button = FIXED.get(said.trim().toLowerCase()), n = said.trim().split(/\s+/).length;
   // Our own buttons and the plain result of a try need no guess.
-  if (button) return answerTopic(button, { ...from, h: listen(from.d, from.o, said, from.me) });
+  if (button) {
+    const a = { ...from, h: listen(from.d, from.o, said, from.me) }, planned = planFirst(a);
+    return planned ? { kind: 'answer', say: planned } : answerTopic(button, a);
+  }
   // Asking for the same again is always about the job.
   if (/^\W*(?:please )?(?:repeat(?: (?:that|it))?|say (?:it|that) again|once more|remind me)(?: please)?\W*$/i.test(said)) return { kind: 'job' };
   const r = n <= 6 && !/\?|\b(?:what|who|where|how|why|when|call|plan|they|if)\b/i.test(said) ? heardResult(said) : null;
@@ -90,6 +94,8 @@ export function hearBoo(who: From, said: string): Ask {
   if (name && agent && !named && name === nice(agent).toLowerCase()) return { kind: 'answer', say: us
     ? `The plan has you on ${nice(us.agent ?? '')}, not ${nice(agent)}. So I have no job for ${nice(agent)}. Ask your coach to change the plan.`
     : `Nobody of us plays ${nice(agent)} in this plan, so I have no job for it. Say your name, or choose it on My page.` };
+  const planned = planFirst(whole.a);
+  if (planned) return { kind: 'answer', say: planned };
   const topic = jobOnly(whole.a) ?? plainly(whole.a);
   if (topic) return answerTopic(topic, whole.a);
   // Two places and "safer": compare the two.

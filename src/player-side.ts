@@ -5,8 +5,10 @@ import type { Spot } from './spots.ts';
 import type { LiveData } from '../pipeline/live.ts';
 import type { SpikeData } from '../pipeline/spike-types.ts';
 import { ASK_NAME } from './boo-answers.ts';
+import { planAsk } from './boo-plan.ts';
 import { hearBoo } from './boo-hear.ts';
-import type { Card } from './cards.ts';
+import { abilityKind } from './ability-kinds.ts';
+import { nice, type Card } from './cards.ts';
 import type { MapData, UsualLine, UsualPerson } from './data.ts';
 import { mended } from './listen.ts';
 import { type Cover, EXPECT, PLAIN, splitDo, weAttack, type Job } from './match-plan.ts';
@@ -43,6 +45,16 @@ const plain = (s: string) => ` ${full(s).replace(/[’']/g, '').replace(/[^a-z0-
   ' '
 ).trim()} `;
 
+/** The place that one of us watches alone in a call while the others go, or null. */
+export const stays = (o: Orders, player: string, call: number): string | null => {
+  const m = o.calls[call]?.detail.match(/(\S+) watches (.+?) while the others go/), j = o.jobs.find((x) => x.player === player);
+  return m && j?.name === m[1] ? m[2] : null;
+};
+/** What they often put at the place that this player watches, so it is no surprise. */
+export function waitsThere(d: MapData, live: LiveData, o: Orders, at: string): string {
+  const m = (live.moves[`${o.team}|${o.map}|defend`] ?? []).filter((x) => d.maps[o.map].places[x.place].name === at && abilityKind(x.ability) === 'trap' && x.n / x.rounds >= 0.4).sort((a, b) => b.n - a.n)[0];
+  return m ? `Look for ${d.players[m.player] ?? m.player}'s ${nice(m.ability)} there first: ${m.n} of ${m.rounds} rounds.` : '';
+}
 export const jobText = (o: Orders, player: string) => o.jobs.find((j) => j.player === player)?.text ?? '';
 export const callText = (o: Orders, i: number) => {
   const c = o.calls[i];
@@ -72,6 +84,9 @@ export function aboutPlan(o: Orders, said: string, heard: string[]): boolean {
   const t = plain(said), asks = said.includes('?') || /^ (?:so |and |but |ok |hey |boo |if [a-z ]+ |i am \w+ )*(?:who|what|wat|where|why|how|which|do|does|should|can|am|is|are|tell me|explain|my (?:job|role|part|task)|call [1-3])\b|\b(?:what|who|where|how|when) (?:do|does|should|is|are|will|am|can|if)\b/.test(t),
     // "Why C Site and not A Site" and "what if C Site is full" are about our calls, also without "we".
     ours = /\b(?:i|my|me|we|our|us|call|plan|coach)\b|^ (?:so |but |and )*(?:why (?:not )?[abc]\b|what if [abc](?: site)? (?:is|gets|looks) (?:full|stacked|closed)\b|(?:how many|what|which) (?:smokes?|flash\w*|util\w*) (?:do |for |on |to )|(?:save|use|keep) (?:the )?(?:util\w*|smokes?|flash\w*)\b.* or )/.test(t) || o.jobs.some((j) => t.includes(` ${j.name.toLowerCase()} `)), usual = /\b(?:how often|how many times|usually|normally|mostly|always|most)\b/.test(t);
+  // Who goes first, where to flash, when at the latest: the plan says it, also when a site or a lost player is in the sentence.
+  const kind = planAsk(t);
+  if (kind && kind !== 'rush_place') return true;
   // Advice for the moment that they watch.
   if (/^ (?:so |and |ok )*(?:what|where) (?:should|do|can) we (?:do|go|expect)(?: here| there)? $|\b(?:should|do|can) we rotate\b/.test(t)) return false;
   // "Next" and "now" are about this round, and so is a place or a number that somebody sees: only "if" and "when" make it a question about the plan.

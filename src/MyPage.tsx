@@ -8,7 +8,7 @@ import type { SpikeData } from '../pipeline/spike-types.ts';
 import type { MapData, UsualData } from './data.ts';
 import { myPage } from './my-page.ts';
 import { forPlayer, type PlayerFile } from './player-logic.ts';
-import type { Orders } from './player-side.ts';
+import { stays, waitsThere, type Orders } from './player-side.ts';
 import { MiniMap } from './MiniMap.tsx';
 import { siteIn } from './sites.ts';
 import { SpotList } from './Spots.tsx';
@@ -63,7 +63,7 @@ export function MyPageView({ data, usual, orders, standing, live, spike, me, onM
         {orders.ways?.some((w) => w.call >= 0) && <div className="my-cards one"><article><h3>Our way in</h3>
           {orders.ways.map((w) => <div key={w.call} className="my-way"><div className="mini"><MiniMap g={data.maps[orders.map]} to={w.site} way={w.line} /></div>
             <h4>Call {w.call + 1}: {w.site}</h4><p>{w.names.join(', then ')}.</p>
-            <p>{orders.jobs.find((j) => j.player === me)?.first.includes(w.call) ? 'You go in first.' : `${orders.jobs.find((j) => j.first.includes(w.call))?.name ?? 'The first one'} goes in first. Stay close behind.`}</p>
+            <p>{stays(orders, me, w.call) ? `Not you: you watch ${stays(orders, me, w.call)} while the others go this way. ${waitsThere(data, live, orders, stays(orders, me, w.call)!)}` : orders.jobs.find((j) => j.player === me)?.first.includes(w.call) ? 'You go in first.' : `${orders.jobs.find((j) => j.first.includes(w.call))?.name ?? 'The first one'} goes in first. Stay close behind.`}</p>
             {orders.careful?.[w.call] ? <p className="danger"><b>Careful:</b> {orders.careful[w.call]}</p> : orders.onWays?.[w.call] && <p className="small">{orders.onWays[w.call]}</p>}</div>)}</article></div>}
         <AskBoo data={data} live={live} orders={orders} spike={spike} me={me} />
         <div className="my-cards one">

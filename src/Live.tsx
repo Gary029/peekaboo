@@ -133,7 +133,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     if (!plan) {
       setHeard({ said: s, got: h.heard, guess: h.guess });
       keep(h.now);
-    }
+    } else if (h.heard.some((x) => /^\d of us, \d of them$/.test(x))) keep(h.now); // "marceline died, who goes first now?" asks the plan and tells the round
     // A question about the opponent, not about the round: the match plan and the counts answer it.
     if (orders && !stream && (plan || aboutPast(s, h.heard))) {
       const a = plan ? planAnswer(data, live, orders, s, me, spike) : hearPlayer(data, live, orders, s, me, spike);

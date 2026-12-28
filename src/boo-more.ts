@@ -9,6 +9,7 @@ import type { WayIn } from './way-in.ts';
 
 /** What the answers need. boo-answers.ts fills it in once. */
 export type Known = {
+  /** Where they planted, of all their rounds here. */ planted: string;
   d: MapData; map: string; mine: Job | undefined; jobs: Job[]; hits: { n: number; i: number; site: string | null; c: Card }[]; only: 0 | 1 | null; is: (r: RegExp) => boolean; tool: string | null; /** Both, when the question names two of my abilities. */ tools: string[]; ult: string | null; moment: Moment; sentinel: boolean; site: string | null;
   way: (i: number | undefined) => WayIn | undefined; come: NonNullable<Orders['foeWays']>['come'] | undefined; called: (i: number) => string; from: (s: string | null | undefined) => string | null; mates: (s: string) => string[]; openers: string[]; money: string | null; /** The exact spot, or the place that the plan gives to this ability. */ spots: string; twoSpots: number[];
   watches: Job | undefined; odds: (us: number, them: number) => string; best: string
@@ -63,7 +64,7 @@ export function answerMore(topic: More, k: Known): string {
     case 'their_opener': return `${k.openers.length ? k.openers.join(' ') : 'Nobody of theirs stands out for the first kill here.'}${is(/\bbest\b|\bdangerous\b|\bstrong\w*\b|\bstar\b|\bcarr/) ? ' For kills and deaths, open Know it and look for "Top player".' : ''}`;
     case 'their_site': {
       const l = Object.entries(k.come ?? {}).map(([s, x]) => ({ s, n: x.rounds })).sort((a, b) => b.n - a.n), all = l.reduce((a, x) => a + x.n, 0);
-      return all < 20 ? 'We have too few of their attacks here to say.' : `With three or more of them, they went into ${list(l.map((x) => `${x.s} in ${x.n} rounds`))}. ${is(/\bnext\b|\bnow\b|\btoday\b|\bfirst round\b/) ? 'I cannot know the next round.' : is(/\blos[et]|\bafter\b|\bpistol\b/) ? 'We do not count how that changes after a round.' : 'It can change, so wait until somebody sees three.'}`;
+      return all < 20 ? `We have too few of their attacks here with the five of today.${/^They/.test(k.planted) ? ` ${k.planted} Older line-ups can be in that count.` : ''}` : `With three or more of them, they went into ${list(l.map((x) => `${x.s} in ${x.n} rounds`))}. ${is(/\bnext\b|\bnow\b|\btoday\b|\bfirst round\b/) ? 'I cannot know the next round.' : is(/\blos[et]|\bafter\b|\bpistol\b/) ? 'We do not count how that changes after a round.' : 'It can change, so wait until somebody sees three.'}`;
     }
     case 'help_comes': {
       const s = k.site ?? mine?.post, l = s ? k.mates(s) : [], rest = k.jobs.filter((j) => j !== mine && j.post !== s).map((j) => j.name);

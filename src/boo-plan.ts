@@ -1,0 +1,89 @@
+// Questions that the match plan answers by itself: who goes first, where to flash, when to go. Boo reads the plan for them before it guesses or gives odds.
+import { abilityKind } from './ability-kinds.ts';
+import type { Asked } from './boo-answers.ts';
+import { ownAbilities } from './boo-words.ts';
+import { Floor } from './bots.ts';
+import { nice } from './cards.ts';
+import type { MapData } from './data.ts';
+import { SMOKES, splitDo, weAttack } from './match-plan.ts';
+import { stays } from './player-side.ts';
+import { siteCell } from './round.ts';
+import { siteIn } from './sites.ts';
+
+export type PlanAsk = 'next' | 'first' | 'latest' | 'tool' | 'after_plant' | 'rush_place';
+const DIED = /\b(?:die[sd]?|dead|down|out|killed|falls|gone|picked)\b/, FIRST = /\bfirst\b|\bentr(?:y|ies)\b|\bopens?\b|\bleads? (?:us )?in\b|\breplaces?\b|\btakes? over\b/;
+/** What the words ask, or null. The words are plain: small letters, no marks, a space at both ends. */
+export function planAsk(t: string): PlanAsk | null {
+  const is = (r: RegExp) => r.test(t), their = is(/\b(?:they|them|their|enem\w+)\b/);
+  if (is(/\bwho\b/) && is(DIED) && is(FIRST) && !their && !is(/\bretak/)) return 'next';
+  if (is(/\bafter (?:the |our |we |a )?plant\w*|\bpost ?plant\b/) && is(/\bwhere\b/) && is(/\b(?:i|we|me)\b/) && !their) return 'after_plant';
+  if (is(/\bwho\b/) && !their && !is(/\bfirst (?:call|site|half|round|smokes?|flash\w*)\b|\bretak|\btrad|\bdefen/) && is(/\b(?:goes?|gets?|is|are|comes?|walks?|runs?|does|do|will|should)\b.{0,16}\bfirst\b|\bfirst (?:in|one in|man in|player in)\b|\bentr(?:y|ies)\b|\bopens?\b/)) return 'first';
+  if (!their && !is(/\bafter\b|\bwarm|\bult|\brotat|\bif\b/) && (is(/\b(?:latest|deadline|how late|last (?:moment|second|time) (?:to|we|for))\b/) || is(/\b(?:when|what time|by when|how long)\b.{0,14}\b(?:do|can|should|must|have|may) (?:we )?(?:have to |need to )?(?:go|hit|execute|exec|switch|move|wait)\b/) || is(/\b(?:when|what time|how long) (?:do|can|should|must|may) we (?:have to |need to )?(?:go|hit|execute|exec|switch|wait)\b/))) return 'latest';
+  if (is(/\b(?:where|when|what)\b/) && is(/\bi\b/) && !their && is(/\bflash\w*\b|\bblind\b/) && !is(/\bplant|\bretak|\bdefen/)) return 'tool';
+  return is(/\bthey (?:are |all |just |will )*(?:rush|push|run|come|hit|flood|walk|swarm)\w*\b/) && is(/\bi\b|\bwe\b|\bnow\b/) ? 'rush_place' : null;
+}
+const list = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0] ?? '');
+
+/** The sites that a place in the middle leads to: the nearest on foot, and the next one when it is about as near. */
+function behind(d: MapData, map: string, place: number): string[] {
+  const g = d.maps[map], floor = new Floor(g), l = g.places.flatMap((p, i) => (p.kind === 'site' ? [{ n: p.name, far: floor.apart(siteCell(g, floor, place), siteCell(g, floor, i)) }] : [])).sort((a, b) => a.far - b.far);
+  return l.filter((x) => x.far <= l[0].far + 3).map((x) => x.n).sort();
+}
+
+/** The answer out of the plan, or null when the plan has none: then Boo goes on as before. */
+export function planFirst({ d, o, me, h }: Asked): string | null {
+  const ask = planAsk(h.t), mine = o.jobs.find((j) => j.player === me);
+  if (!ask) return null;
+  const hits = o.calls.map((c, i) => ({ i, n: i + 1, we: splitDo(c.detail)[0], site: weAttack(c.title) && c.title.trim() ? siteIn(splitDo(c.detail)[0]) : null })).filter((x) => x.site),
+    asked = h.call ? hits.filter((x) => x.n === h.call) : h.site ? hits.filter((x) => x.site === h.site) : [], lead = (i: number) => o.jobs.find((j) => j.first?.includes(i)),
+    you = (j: { player: string; name: string }, verb: string) => (j === mine || j.player === me ? `you ${verb}` : `${j.name} ${verb}${/(?:o|ss|sh)$/.test(verb) ? 'es' : 's'}`), up = (s: string) => (s.startsWith('you') ? `Y${s.slice(1)}` : s),
+    from = (i: number) => o.ways?.find((w) => w.call === i)?.names.at(-1), notThere = h.site && !asked.length ? `The plan does not go to ${h.site}.` : '';
+  if (ask === 'next') {
+    const dead = h.mate ?? (/\b(?:i|me)\b/.test(h.t) ? mine : undefined);
+    if (!dead) return null;
+    const its = hits.filter((x) => lead(x.i) === dead && (!asked.length || asked.includes(x)));
+    if (!its.length) return `${up(you(dead, 'go'))} in first on none of these calls, so that stays. ${(asked.length ? asked : hits).flatMap((x) => { const l = lead(x.i); return l ? [`${up(you(l, 'go'))} in first on call ${x.n}.`] : []; }).join(' ')} Play closer together.`;
+    return its.map((x) => {
+      const trade = o.jobs.find((j) => j !== dead && j.text.split('\n')[0].includes(`Trade ${dead.name}.`)), free = o.jobs.filter((j) => j !== dead && !stays(o, j.player, x.i)),
+        next = (trade && free.includes(trade) ? trade : null) ?? free.find((j) => o.calls.some((_, k) => lead(k) === j)) ?? free[0];
+      return next ? `On call ${x.n} at ${x.site}, ${you(next, 'go')} in first then${next === trade ? `, because ${you(next, 'trade')} ${dead.name}` : ''}.` : '';
+    }).join(' ') + ' The plan names no second one, so this is our idea: say it before the round.';
+  }
+  if (ask === 'first') {
+    if (notThere) return `${notThere} We go to ${list(hits.map((x) => x.site!))}. ${hits.flatMap((x) => { const l = lead(x.i); return l ? [`${up(you(l, 'go'))} in first at ${x.site}.`] : []; }).join(' ')}`;
+    const x = asked[0], l = x && lead(x.i);
+    if (!l) return null;
+    const helps = (o.covers?.[x.i] ?? []).filter((c) => !c.own), trade = o.jobs.find((j) => j !== l && j.text.split('\n')[0].includes(`Trade ${l.name}.`));
+    return `${up(you(l, 'go'))} in first at ${x.site}${from(x.i) ? ` from ${from(x.i)}` : ''}, on call ${x.n}.${helps.length ? ` Before that: ${helps.map((c) => `${c.player === me ? 'your' : `${c.name}'s`} ${c.ability} at ${c.place}`).join(', then ')}.` : ''}${trade ? ` ${up(you(trade, 'trade'))} ${l === mine ? 'you' : l.name}.` : ''}`;
+  }
+  if (ask === 'latest') {
+    // "When do we switch to call 2" wants the reason to switch too: Boo has that answer.
+    if (/\bswitch|\bmove\b/.test(h.t) && !/\blatest\b/.test(h.t)) return null;
+    const l = (asked.length ? asked : hits).flatMap((x) => { const m = x.we.match(/(Go|Switch) with (\d+) seconds left/); return m ? [`Call ${x.n}: ${m[1] === 'Go' ? 'go' : 'switch'} to ${x.site} with ${m[2]} seconds left on the clock at the latest.`] : []; });
+    return l.length ? l.join(' ') : null;
+  }
+  if (ask === 'tool') {
+    if (!mine) return null;
+    const flash = ownAbilities(d, mine).filter((a) => abilityKind(a) === 'flash' && !SMOKES.has(a)), names = flash.map((a) => nice(a)), others = o.jobs.filter((j) => j !== mine && ownAbilities(d, j).some((a) => abilityKind(a) === 'flash')).map((j) => j.name);
+    if (!flash.length) return `You have no flash on ${nice(mine.agent ?? 'this agent')}.${others.length ? ` ${list(others)} can blind them.` : ''}`;
+    if (notThere) return `${notThere} We go to ${list(hits.map((x) => x.site!))}.`;
+    const l = (asked.length ? asked : hits).map((x) => { const c = (o.covers?.[x.i] ?? []).find((y) => y.player === me && names.includes(y.ability)), job = mine.text.split('\n')[0].split(/(?=Call \d)/).find((y) => new RegExp(`\\bcall ${x.n}\\b`, 'i').test(y)) ?? '', used = names.find((n) => job.includes(n)), f = lead(x.i);
+      return c ? `Call ${x.n}: use ${c.ability} at ${c.place}${c.own || f === mine ? ', then go in' : `, just before ${c.entry} goes in`}.` : used ? `Call ${x.n}: use ${used} at ${x.site}${f && f !== mine ? `, just before ${f.name} goes in` : ', just before you go in'}.`
+        : `Call ${x.n}: the plan names no flash for you. Our idea: ${names[0]}${from(x.i) ? ` from ${from(x.i)}` : ''} into ${x.site}, just before ${f === mine ? 'you go' : `${f?.name ?? 'the first one'} goes`} in.`; });
+    return l.length ? l.join(' ') : null;
+  }
+  if (ask === 'after_plant') {
+    const x = asked[0] ?? (h.site ? undefined : hits[0]);
+    if (!x || !mine) return null;
+    const post = stays(o, me, x.i), who = o.jobs.find((j) => stays(o, j.player, x.i)), tool = ownAbilities(d, mine).find((a) => mine.text.split('\n')[0].includes(nice(a))), l = lead(x.i), way = from(x.i);
+    return `The plan names no spot for after the plant, so this is our idea for call ${x.n} at ${x.site}. ${post ? `You stay at ${post} and say who comes back that way.` : `${way ? `We came in from ${way}: ` : ''}${l === mine ? 'you are deepest in, so take a corner on the site where you see the spike' : `${way ? 'keep that way' : 'stay near the way in'} and see the spike from there, while ${l?.name ?? 'the first one'} holds a corner on the site`}.${who ? ` ${who.name} is at ${stays(o, who.player, x.i)} and tells you who comes back.` : ''}`}${tool ? ` Keep ${nice(tool)} for the defuse if you still have it.` : ''} Agree the exact spots with your coach.`;
+  }
+  // "They rush Garage": the site behind that place counts, not only the one I hold.
+  if (h.letter || h.spots.length !== 1 || !mine?.post) return null;
+  const g = d.maps[o.map], place = g.places[h.spots[0]].name, near = behind(d, o.map, h.spots[0]), holds = (s: string) => o.jobs.filter((j) => j.post === s).map((j) => (j === mine ? 'you' : j.name)),
+    trap = ownAbilities(d, mine).find((a) => mine.text.split('\n')[1]?.includes(nice(a))), with_ = holds(mine.post).filter((n) => n !== 'you'), others = near.filter((s) => s !== mine.post);
+  if (!near.length) return null;
+  const who = (s: string) => `${list(holds(s)) || 'Nobody'} ${holds(s).length > 1 ? 'hold' : 'holds'} ${s}`;
+  return `${place} leads to ${list(near)}. ` + (near.includes(mine.post) ? `You hold ${mine.post}${with_.length ? ` with ${list(with_)}` : ' alone'}. Do not meet them in ${place}. Fall back onto the site${trap ? `, use ${nice(trap)}` : ''}, and say how many you see and which way they turn.${others.length ? ` ${others.map(who).join(', ')}.` : ''}`
+    : `${near.map(who).join(', ')}. Stay at ${mine.post} until somebody counts three or more, or sees the spike. Then go and meet the others at that site, and go in together.`);
+}

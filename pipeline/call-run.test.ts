@@ -7,7 +7,7 @@ import type { MapData, UsualData, WatchData } from '../src/data.ts';
 import { findHabits } from '../src/cards.ts';
 import { aloneProof, joinDo, jobsFor, ourFive, pickCalls, splitDo } from '../src/match-plan.ts';
 import { Floor, meetings, sight } from '../src/bots.ts';
-import { fileNames, FULL, holds, nearSite, pathsOfCall, playRound, resultOf, roundFor, runOfCall, setUp, spawn } from '../src/round.ts';
+import { aboutOf, actCall, cueOf, fileNames, FULL, holds, tidy, tryCallMany, nearSite, pathsOfCall, playRound, resultOf, roundFor, runOfCall, setUp, spawn } from '../src/round.ts';
 import { careful, coversFor, operatorSeen, smokeIdea, wayOf } from '../src/way-in.ts';
 import type { LookBackFile } from '../src/look-back-logic.ts';
 import { countAlone, countPosts } from './stand.ts';
@@ -38,7 +38,7 @@ const s = setUp(d, watch, files, { team, map, side: 'defend', seed: 1, surprise:
 const play = (add = '') => {
   const [we, not] = splitDo(calls[1].detail), c = calls.map((x, i) => (i === 1 ? { ...x, detail: joinDo(`${we} ${add}`.trim(), not) } : x)), covers = coversFor(d, ways, people, team, map, at, c, five),
     run = runOfCall(s.g, s.floor, { calls: c, jobs, covers, ways: at.filter((w) => w !== null) }, at[1]!)!, acted = pathsOfCall(run, home, s.floor, s.g.near), setup = { ...s, plan: acted.paths, names: run.names, casts: acted.casts };
-  return { run, acted, setup, covers, seed: roundFor(setup, run, acted.switchAt, 1) };
+  return { run, acted, setup, covers, seed: roundFor(setup, run, acted, 1) };
 };
 test('call 2 starts at C, and we switch in a round where C is full', () => {
   const { run, acted, setup, seed } = play(), round = playRound(setup, seed, false), said = resultOf(s.g, run, round, who, { switchAt: acted.switchAt });
@@ -100,4 +100,44 @@ test('the Operator sees over open ground only, not around a corner and not throu
   assert.deepEqual([meetings(us, foe, f, 3, [], 0)[0].cell, meetings(us, foe, f, 3, [], 0)[0].far], [2, true]);
   assert.equal(meetings(us, foe, f, 3)[0], undefined);
   assert.equal(meetings(us, foe, f, 3, [{ t: 0, cell: 8, smoke: true, seconds: 15 }], 0)[0], undefined);
+});
+
+/** Any attack call of any opponent, as the practice screen plays it. */
+function callOf(t: string, m: string, i: number) {
+  const f = ourFive(d, live, m), c = pickCalls(d, usual, live, t, m, f, (read('look-back') as LookBackFile).last), w = c.map((_, k) => wayOf(d, ways, m, c, [], k)), cov = coversFor(d, ways, usual[`${t}|${m}`]?.people ?? [], t, m, w, c, f),
+    o = { calls: c, jobs: jobsFor(d, live, t, m, c, f, w.map((x) => x?.from ?? null), cov), covers: cov, ways: w.filter((x) => x !== null) }, n = fileNames(t, m, 'defend'), need = aboutOf(c[i].habit)!;
+  const set = setUp(d, watch, { theirs: read(`bots/${n.theirs}`), ours: read(`bots/${n.ours}`), leagues: { attack: read(`bots/everyone-${m}-attack`), defend: read(`bots/everyone-${m}-defend`) }, typical: { attack: read(`bots/agents-${m}-attack`), defend: read(`bots/agents-${m}-defend`) } },
+    { team: t, map: m, side: 'defend', seed: 1, surprise: false, picks: { [need.player]: { agent: need.agent } } }), start = spawn(set.g, set.floor, 'attack');
+  return { set, start, need, run: runOfCall(set.g, set.floor, o, w[i]!)! };
+}
+test('call 1 is played as written: two look at B for the Alarmbot, the others wait, then all go to C', () => {
+  const { set, start, run } = callOf(team, map, 0), a = actCall(set, run, start, 1), seed = roundFor(set, run, a, 1), r = playRound({ ...set, plan: a.paths, casts: a.casts, names: run.names }, seed, false), cue = cueOf(run, r.theirs, set.g.near, who), said = resultOf(set.g, run, r, who, { ...a, cue }),
+    at = (i: number, t: number) => set.g.places[set.g.near[a.paths[i][Math.round(t / 0.5)]]].name;
+  assert.deepEqual([run.peek?.at, run.peek?.who.map((i) => run.names[i])], ['B Site', ['yunie', 'marceline']]);
+  assert.ok(cue !== null && cue <= a.lookAt! + 2.5);
+  for (const i of [1, 2, 4]) assert.equal(at(i, a.lookAt! + 2), 'C Lobby', run.names[i]);
+  for (let i = 0; i < 5; i++) { assert.equal(a.paths[i][a.goAt! * 2], a.paths[0][a.goAt! * 2], 'all stand together before we go'); assert.ok(a.paths[i].slice(0, a.goAt! * 2).every((c) => set.g.near[c] !== run.place), 'nobody is on C before we go'); assert.equal(set.g.near[a.paths[i].at(-1)!], run.place); }
+  assert.match(said[0], /yunie and marceline looked at B Site after \d+ seconds\. Jazzyk1ns's Alarmbot was there: shoot it/);
+  assert.match(said[2], /gia's Dark cover at C Site, then yunie went in\./);
+  assert.match(resultOf(set.g, run, r, who, { ...a, cue: null })[0], /No Alarmbot there this time/);
+});
+test('a call about Razorvine has the player on Vyse, and waits for its end', () => {
+  const sen = Object.keys(d.teams).find((t) => d.teams[t] === 'SEN Otters')!, { set, start, run, need } = callOf(sen, 'lotus', 0);
+  assert.deepEqual([who(need.player), need.agent, set.theirs.find((b) => b.player === need.player)!.agent], ['invert', 'vyse', 'vyse']);
+  const seed = roundFor(set, run, actCall(set, run, start, 1), 1), a = actCall(set, run, start, seed), r = playRound({ ...set, plan: a.paths }, seed, false), cue = cueOf(run, r.theirs, set.g.near, who)!;
+  assert.ok(cue !== null && a.goAt! >= cue + run.peek!.wait);
+  assert.equal(aboutOf('usual|52324|haven|op|defend|1|x'), null);
+});
+test('a hundred rounds of a call show what the smoke does, only in rounds that suit it', () => {
+  const x = people.find((p) => p.kind === 'op' && p.side === 'defend')!, op = holds(s.g, s.floor, { player: x.player, place: operatorSeen(d, team, map, x)!.place }), smoked = play('gia smokes A Long first.'), m = tryCallMany({ ...s, op }, smoked.run, home), off = tryCallMany(s, smoked.run, home);
+  assert.ok(m.seenBare > 0.9 * m.rounds && m.seen < 0.1 * m.rounds, JSON.stringify(m));
+  // The numbers that our film tells.
+  assert.deepEqual([off.rounds, off.later, off.blind, off.same], [100, 13, 1, 86]);
+  assert.ok(off.tried > off.rounds);
+});
+test('five who meet the same player at once are one line', () => {
+  const line = (t: number, text: string, foe = 'foe0') => ({ t, foe: null, boo: false, cell: 0, who: '', text, about: ['us0', foe] });
+  assert.deepEqual(tidy([line(5, 'gia would meet evv near A Site'), line(5.5, 'sarie would meet evv near A Long'), line(6, 'yunie would meet evv near A Site'), line(6, 'gia would meet edith near A Site', 'foe1'), line(9, 'leelee would meet evv near A Site')]).map((l) => l.text),
+    ['gia, sarie and yunie would meet evv near A Site', 'gia would meet edith near A Site', 'leelee would meet evv near A Site']);
+  assert.deepEqual(tidy([line(5, "edith's Operator could see gia near A Lobby"), line(6, "edith's Operator could see yunie near A Lobby")]).map((l) => l.text), ["edith's Operator could see gia and yunie near A Lobby"]);
 });

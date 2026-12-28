@@ -2540,6 +2540,7 @@ details summary {
 }
 
 .result {
+  margin-top: 16px;
   border: 3px solid var(--yellow);
 }
 

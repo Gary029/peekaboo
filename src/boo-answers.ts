@@ -157,7 +157,7 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
   if (topic !== 'who_helps_me' && !h.foe && is(/\bwho (?:will |should |can |has to |is going to )?(?:flash|smok|blind)\w*\b/) && o.covers?.some((l) => l.some((x) => h.place !== null && x.place === called(h.place)))) return answerTopic('who_helps_me', q);
   // Not my ability: say who has it.
   if (mine && !mineTool && h.things.length && (topic === 'tool_where' || topic === 'tool_choice')) return answerTopic('my_ability', q);
-  if ((MORE as readonly string[]).includes(topic)) return say(answerMore(topic as More, {
+  if ((MORE as readonly string[]).includes(topic)) return say(answerMore(topic as More, { planted: planted(),
     d, map: o.map, mine, jobs: o.jobs, hits, only, is, tool: mineTool ?? h.things[0] ?? null, tools: h.things.filter((a) => h.named.includes(a) && ownAbilities(d, mine).includes(a)), sentinel: !!mine?.agent && isType(mine.agent, 'sentinel'), ult, moment, site: h.site, way: wayFor, come: o.foeWays?.come, called, from: (s) => comes(s)?.from ?? null, mates,
     openers: (o.people ?? []).filter((x) => x.kind === 'first' && (!theirSide || x.side === theirSide)).map((x) => `${usualTitle(d, x).replace(': ', ' ')}.`), money: o.money ?? null, spots: mineTool ? mySpots([mineTool]) || myCovers(mineTool) : '', twoSpots: h.spots,
     watches: o.jobs.find((j) => /watch our back|look back/.test(line(0, j))), odds: (us, them) => down(us, them, spikeSide).split('. ').filter((x) => / was won| won /.test(x)).join('. '),

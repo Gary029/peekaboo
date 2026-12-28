@@ -11,7 +11,7 @@ import { hear } from '../src/listen.ts';
 import { fresh } from '../src/live-logic.ts';
 import { jobsFor, ourFive, pickCalls } from '../src/match-plan.ts';
 import { myPage } from '../src/my-page.ts';
-import { aboutPast, aboutPlan, hearPlayer, planAnswer, type Orders } from '../src/player-side.ts';
+import { aboutPast, aboutPlan, hearPlayer, planAnswer, stays, waitsThere, type Orders } from '../src/player-side.ts';
 import type { LiveData } from './live.ts';
 import { useModel } from '../src/understand.ts';
 import { careful, coversFor, onWay, wayOf, waysTo } from '../src/way-in.ts';
@@ -243,7 +243,7 @@ test('names, bans and a count in the question get their own answer', () => {
   assert.match(ask('gia', 'what does gia do on call 1?'), /smoke C Site with Dark cover/);
   assert.match(ask('yunie', 'how often does edith hold the operator?'), /\d+ of \d+ rounds/);
   assert.match(ask('', 'what should we ban?'), /^We do not say which map to ban/);
-  assert.match(ask('', 'who goes first on call 2?'), /marceline on call 2/, 'the example on the Talk to Boo screen');
+  assert.match(ask('', 'who goes first on call 2?'), /marceline goes in first at A Site.*call 2/, 'the example on the Talk to Boo screen');
 });
 test('a small difference between sites is no warning, and the reason says how they guard our first site', () => {
   assert.doesNotMatch(o.careful![0], /most often/, 'C 72% and A 65% are nearly the same');
@@ -336,4 +336,28 @@ test('Boo keeps us and them apart, and says what nobody counted', () => {
   assert.match(ask('', 'whos their igl'), /^We do not know who makes the calls for them/);
   assert.match(ask('gia', 'What is the plan on defence?'), /^Call 3\./);
   assert.match(ask('gia', 'what do i do on defence'), /^On defence, call 3: hold B Site/);
+});
+
+test('the plan answers before any odds: who goes first, where to flash, when at the latest, who is next', () => {
+  assert.match(ask('yunie', 'Who goes in first at A?'), /^marceline goes in first at A Site from A Long, on call 2\. Before that: your Curveball/);
+  assert.match(ask('yunie', 'Where do I flash on A?'), /^Call 2: use Curveball at A Long, just before marceline goes in\.$/);
+  assert.match(ask('sarie', 'Where do I flash on A?'), /^You have no flash on Cypher/);
+  assert.match(ask('yunie', 'When do we go at the latest?'), /^Call 1: go to C Site with 50 seconds left.*Call 2: switch to A Site with 35 seconds left/);
+  assert.match(ask('yunie', 'marceline died, who goes first now?'), /^On call 2 at A Site, you go in first then/);
+  assert.match(ask('gia', 'if yunie dies who goes first'), /^On call 1 at C Site, marceline goes in first then, because marceline trades yunie/);
+  assert.match(ask('gia', 'sarie is dead, who goes in first now'), /so that stays\. yunie goes in first on call 1\./);
+  assert.match(ask('yunie', 'They rush garage, what do I do?'), /^Garage leads to B Site and C Site\. You hold C Site with sarie/);
+  assert.match(ask('leelee', 'They rush garage, what do I do?'), /gia holds B Site.*Stay at A Site until/);
+  assert.match(ask('sarie', 'Post plant on A, where do I stand?'), /You stay at Garage and say who comes back/);
+  assert.match(ask('yunie', 'Which site do they attack most?'), /too few of their attacks.*They planted at C Site 21 times/);
+  for (const q of ['Who goes in first at A?', 'Where do I flash on A?', 'marceline died, who goes first now?', 'Post plant on A, where do I stand?', 'When do we go at the latest?']) assert.ok(aboutPlan(o, q, hear(d, 'haven', fresh('attack'), q).heard), q);
+  for (const q of ['they planted A', 'three at A, who goes', 'four at A, 20 seconds in']) assert.ok(!aboutPlan(o, q, hear(d, 'haven', fresh('attack'), q).heard), q);
+});
+test('a player who watches a place alone has one job on that call, and reads what waits there', () => {
+  const sarie = o.jobs.find((j) => j.name === 'sarie')!.player;
+  assert.equal(stays(o, sarie, 1), 'Garage');
+  assert.equal(stays(o, sarie, 0), null);
+  for (const j of o.jobs) if (j.player !== sarie) assert.equal(stays(o, j.player, 1), null, j.name);
+  assert.match(waitsThere(d, live, o, 'Garage'), /^Look for Jazzyk1ns's Turret there first: \d+ of \d+ rounds\.$/);
+  assert.equal(waitsThere(d, live, o, 'Attacker spawn'), '');
 });

@@ -30,7 +30,9 @@ export const QUESTIONS = [...Object.entries(TOPICS).filter(([k]) => !NO_BUTTON.h
   'we planted should i hide or peek', 'what do I buy with 3k', 'what do i buy with 2k', 'what do i buy with 4k', 'what do i buy on pistol', 'where do they use viper\'s pit', 'where do they use lockdown',
   'where do they use hunter\'s fury', 'do they leave B empty', 'I had a fight with my mom',
   'who is their best player', 'what did we do wrong last time', 'should i buy an operator', 'when do we switch to call two', 'what do i do on call one', 'what do i do on call two', 'who trades me on call one', 'who trades me on call two',
-  ...['A', 'B', 'C'].map((l) => `where do i smoke for a ${l} hit`), 'where do i go on defence', 'should we go A or B'];
+  ...['A', 'B', 'C'].map((l) => `where do i smoke for a ${l} hit`), 'where do i go on defence', 'should we go A or B',
+  // Answered from the plan first (src/boo-plan.ts).
+  'when do we go at the latest', ...['A', 'B', 'C'].flatMap((l) => [`who goes in first at ${l}`, `where do i flash on ${l}`, `post plant on ${l}, where do i stand`])];
 
 export function voiceLines(): Map<string, string> {
   const d: MapData = read('map'), live: LiveData = read('live'), usual: UsualData = read('usual'), spike: SpikeData = read('spike'), ways: WaysFile = read('ways'),
@@ -97,7 +99,7 @@ export function voiceLines(): Map<string, string> {
     calls.forEach((_, i) => say(callText(orders, i)));
     // What our players ask most. An answer from the plan is said with the same voice.
     // Their own abilities and their ultimate, in each moment of a round.
-    const mates = jobs.flatMap((x) => [1, 2].map((n) => `who trades ${x.name} on call ${n}`));
+    const mates = [...jobs.flatMap((x) => [...[1, 2].map((n) => `who trades ${x.name} on call ${n}`), `${x.name} died, who goes first now`]), ...d.maps[map].places.filter((p) => !/^[A-C] |spawn/.test(p.name)).map((p) => `they rush ${p.name}, what do i do`)];
     const own = (j: (typeof jobs)[number]) => [...ownAbilities(d, j).map((x) => nice(x)), ...ULTS.filter((x) => x[2] === j.agent).map((x) => nice(x[1]))]
       .flatMap((x) => ['', ' on defence', ' after we plant', ' in a retake'].map((when) => `when do I use my ${x}${when}`).concat(`where do I use my ${x}`));
     for (const j of orders.jobs) for (const q of [...QUESTIONS, ...mates, ...own(j)]) {
