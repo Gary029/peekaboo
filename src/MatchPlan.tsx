@@ -53,10 +53,11 @@ const steps = (text: string, careful = '') => text.split(/(?<=[a-z)]\.) +/).filt
   .map((s) => s.replace(/^(Go|Switch) with (\d\d) seconds left(?: at the latest)?\.$/, '$1 by 0:$2 on the clock.'));
 
 /** One call: what we see, what we do, and what if it does not come. */
-export function Call({ n, card, five, home, before, proof, more, says, pick, editing, map, spots, way, wayMore, why, whyMore, careful, onChange, children }: {
+export function Call({ n, card, seen, five, home, before, proof, more, says, pick, editing, map, spots, way, wayMore, why, whyMore, careful, onChange, children }: {
   /** The way into the site: a line to read, or the menu to change it. */ way?: ReactNode;
   /** Where that way comes from. */ wayMore?: string;
   /** The short warning of this call, so that a step does not repeat it. */ careful?: string;
+  /** In how many rounds they did it. */ seen?: { n: number; rounds: number } | null;
   /** Why the first attack starts at its site, in one line and in full. */ why?: string; whyMore?: string;
   /** The exact spots: a map to read, or the one to tap. */
   spots?: ReactNode;
@@ -90,7 +91,7 @@ export function Call({ n, card, five, home, before, proof, more, says, pick, edi
     {stale && <p className="unsure">This still waits for {stale}, but call 1 goes to {before}. <button type="button" className="link"
       onClick={() => onChange({ detail: joinDo(joinLead(lead, we.replaceAll(stale, before!)), no) })}>Change it to {before}</button></p>}
   </>;
-  const sure = sureness(card.habit);
+  const sure = sureness(card.habit, seen);
   if (!editing) return <article className={`card stop read${sure?.weak ? ' weak' : ''}`} aria-label={`Call ${n}`}>
     <h4 className="call-head">Call {n}{weAttack(card.title) ? to && `: ${to}` : /\(they attack\)/.test(card.title) && ': defence'}{lead && <span>{lead.name} leads</span>}</h4>
     {map?.(to)}{sure && <p className="sure">{sure.text}</p>}<p className="sign"><span>{says}</span> <b>{card.title.replace(/ \(they (?:defend|attack)\)$/, '')}</b>{count(proof) && <small> {count(proof)}</small>}</p>

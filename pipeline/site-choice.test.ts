@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
-import { DETAIL, PLAIN, ourFive, pickCalls, weAttack } from '../src/match-plan.ts';
+import { DETAIL, PLAIN, sureness, ourFive, pickCalls, weAttack } from '../src/match-plan.ts';
 import { rankSites, share, siteProof, siteShort } from '../src/site-choice.ts';
 import type { LiveData } from './live.ts';
 
@@ -52,4 +52,11 @@ test('the reason for a site is the real one, and no call sends us to another sit
     }
     for (const c of pickCalls(d, usual, live, team, map, ourFive(d, live, map), last).filter((x) => weAttack(x.title))) assert.doesNotMatch(c.detail, /look there too/, key);
   }
+});
+
+test('a habit is called clear only when they do it in at least half of the rounds', () => {
+  assert.equal(sureness('usual|x', { n: 6, rounds: 24 })?.text, 'More than others');
+  assert.equal(sureness('usual|x', { n: 12, rounds: 24 })?.text, 'Clear habit');
+  assert.equal(sureness('seen|x', { n: 20, rounds: 24 })?.text, 'Seen so far, not proven');
+  assert.equal(sureness(`${PLAIN}x`)?.text, 'First idea, from all teams');
 });

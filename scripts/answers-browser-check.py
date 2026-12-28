@@ -56,6 +56,11 @@ with sync_playwright() as p:
         versus.get_by_label('Map').select_option('haven')
         paper = page.locator('.brief').text_content()
         assert 'We have none of their rounds here' in paper and 'First idea, from all teams' in paper and 'Why this site first' in paper, paper[:400]
+        versus.get_by_label('Opponent').select_option(label='SEN Otters')
+        page.locator('#plan').get_by_role('button', name='Done', exact=True).click()
+        for sheet in (page.locator('#plan .card.stop').first, page.locator('.brief section').first):
+            assert 'More than others' in sheet.text_content() and 'Clear habit' not in sheet.text_content(), sheet.text_content()[:300]
+        page.get_by_role('button', name='Change the plan').click()
         choice = next(x for x in candidates if x['better'])
         versus.get_by_label('Opponent').select_option(value=choice['team'])
         versus.get_by_label('Map').select_option(value=choice['map'])

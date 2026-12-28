@@ -264,6 +264,7 @@ export function PlanView({
     history.replaceState(null, '', location.pathname + location.hash);
   };
   const habitOf = (c: Card) => (c.kind === 'hide' ? ours : [...theirs, ...soFar]).find((x) => x.id === c.habit);
+  const seenIn = (c: Card) => habitOf(c) ?? (c.habit.startsWith('usual|') ? findUsual(usual, c.habit) : null);
   const evidence = (c: Card) => {
     const h = habitOf(c);
     if (h) {
@@ -409,7 +410,7 @@ export function PlanView({
             return <Call key={i} n={i + 1} editing={editing}
               map={h || w ? (to) => <div className="mini"><MiniMap g={data.maps[map]} place={h?.place} to={h?.side === 'attack' ? null : to} way={w?.line} /><MiniKey to={h?.side === 'attack' ? null : to} way={!!w} spot={!!h} /></div> : undefined}
               way={<>{editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {w.names.join(', ')}.</p>}{dangers[i] && <p className="danger"><b>Careful:</b> {editing ? dangers[i] : short[i]}</p>}</>} why={siteReason(i, siteShort)} whyMore={siteReason(i)} careful={short[i]} wayMore={w ? `${wayProof(w)} ${dangers[i] ? dangers[i] : onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
-              before={i === 1 && weAttack(c.title) && weAttack(calls[0].title) && c.title.trim() ? siteIn(splitDo(calls[0].detail)[0]) : null} five={five} card={c} proof={evidence(c)} more={extra(c)}
+              before={i === 1 && weAttack(c.title) && weAttack(calls[0].title) && c.title.trim() ? siteIn(splitDo(calls[0].detail)[0]) : null} five={five} card={c} seen={seenIn(c)} proof={evidence(c)} more={extra(c)}
               says={c.habit.startsWith(PLAIN) ? 'Our plan' : weAttack(c.title) ? 'Watch for' : h && inMost(h) ? 'We expect' : 'If we see'} onChange={(x) => edit(i, x)}
               spots={editing ? c.title.trim() && <SpotPicker data={data} map={map} card={c} five={five} spots={spotsAt(i)} site={weAttack(c.title) ? siteIn(splitDo(c.detail)[0]) : null}
                 onAdd={(s) => setSpots(i, (l) => [...l, spotCard(data, map, { ...s, call: i })])} onRemove={(k) => setSpots(i, (l) => l.filter((_, n) => n !== k))} />
@@ -578,7 +579,7 @@ export function PlanView({
           {last.here[0] && <p><b>Last time on {where}: {last.here[0].us}-{last.here[0].them}.</b> {last.did.length > 0
             && `Against us: ${last.did.map((x) => `${moveText(data, map, x)} ${x.vs[0]}/${x.vs[1]}`).join('; ')}.`}</p>}
           {filled.map((c) => {
-            const [we, no] = splitDo(c.detail), sure = sureness(c.habit), why = siteReason(calls.findIndex((x) => x.title === c.title && x.detail === c.detail), siteShort);
+            const [we, no] = splitDo(c.detail), sure = sureness(c.habit, seenIn(c)), why = siteReason(calls.findIndex((x) => x.title === c.title && x.detail === c.detail), siteShort);
             return <section key={c.label}><h2>{c.label}: {c.title}</h2>{sure && <p><b>{sure.text}.</b></p>}<p>{we} {wayLine(c)}</p>{why && <p>Why this site first: {why}</p>}{spotLine(c) && <p>{spotLine(c)}</p>}{no && <p><b>If not:</b> {no}
             </p>}{evidence(c) && <p className="proofline">{evidence(c)} {/* With spots or a danger line the page is full: the other numbers stay in the app. */ !spots.length && !wayLine(c).includes('Careful: ') && extra(c)}</p>}</section>;
           })}

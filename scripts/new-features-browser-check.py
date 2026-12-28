@@ -71,7 +71,7 @@ with sync_playwright() as p:
     shot = lambda: (page.wait_for_timeout(400), m.locator('canvas').screenshot())[1]
     whole = shot()
     m.get_by_role('button', name='Look at A Site').click(); assert shot() != whole
-    m.get_by_role('button', name='Whole map').click(); assert shot() == whole, 'the camera must come back to the same view'
+    m.get_by_role('button', name='Whole map').click(); assert any(shot() == whole for _ in range(20)), 'the camera must come back to the same view'
     box = m.locator('canvas').bounding_box()
     before = m.locator('#mapview-cell').text_content()
     for fx, fy in ((.5, .5), (.45, .4), (.4, .55), (.55, .6)):

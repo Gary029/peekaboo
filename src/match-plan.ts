@@ -188,10 +188,10 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
 /** With little data, the screen and the printed page say so first. */
 export const fewRounds = (rounds: number) => (rounds ? `We only have ${rounds} of their rounds here. Treat everything below as a first idea.`
   : 'We have none of their rounds here. So the calls below come from all teams, not from this one.');
-/** How much we know behind a call, in a few words for its card. */
-export const sureness = (habit: string): { weak: boolean; text: string } | null => (!habit || /^(?:round|time|gun)\|/.test(habit) ? null
+/** How much we know behind a call, in a few words for its card. `seen`: a habit in less than half of their rounds is real, but "clear" is too strong. */
+export const sureness = (habit: string, seen?: Pick<Habit, 'n' | 'rounds'> | null): { weak: boolean; text: string } | null => (!habit || /^(?:round|time|gun)\|/.test(habit) ? null
   : habit.startsWith(PLAIN) ? { weak: true, text: 'First idea, from all teams' } : habit.startsWith('seen|') ? { weak: true, text: 'Seen so far, not proven' }
-    : habit.startsWith('many|') ? { weak: true, text: 'Common for this agent, not only for them' } : { weak: false, text: 'Clear habit' });
+    : habit.startsWith('many|') ? { weak: true, text: 'Common for this agent, not only for them' } : { weak: false, text: seen && seen.n / seen.rounds < 0.5 ? 'More than others' : 'Clear habit' });
 /** When nothing they do stands out on one side: a call from all teams' rounds, or from where they plant. */
 export const PLAIN = 'plan|';
 export function plainCall(d: MapData, team: string, map: string, five: Ours[], busy: Set<string>, { live, usual, used = new Set(), later }: Around): Card {
