@@ -34,7 +34,7 @@ The three scouts turn a habit into work:
 
 | | |
 | --- | --- |
-| ![The match plan with three calls](docs/images/plan.jpg) | ![Boo answers "three at B"](docs/images/live.jpg) |
+| ![The match plan with three calls](docs/images/plan.jpg) | ![Boo answers "four at C"](docs/images/live.jpg) |
 | ![The 3D map with one ability](docs/one-page/screens/map.jpg) | ![One player's own page](docs/one-page/screens/me.jpg) |
 
 **Not every opponent has a habit:** only 13 of the 36 opponent and map pairs show something clear. The list puts those first. For the others the app says that nothing is clear, and the match plan gets only two calls, marked as a first idea from all teams.
