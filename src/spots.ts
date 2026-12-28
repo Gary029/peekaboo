@@ -27,6 +27,17 @@ export function spotsOf(d: MapData, map: string, cards: Card[]): Spot[] {
     return [{ call: n, cell: at, player, name: d.players[player] ?? 'A player', ability, when: c.detail, place: g.places[g.near[at]].name }];
   });
 }
+/** Empty cards are not saved, so the calls after them move up. Whatever belongs to a call moves with it, and goes when its call is empty. */
+export function packCards(cards: Card[]): Card[] {
+  const calls = cards.filter((c) => c.kind === 'stop'), to = calls.map((c, i) => (c.title.trim() ? calls.slice(0, i).filter((x) => x.title.trim()).length : -1));
+  return cards.filter((c) => c.title.trim()).flatMap((c) => {
+    if (c.kind === 'job') return [{ ...c, detail: c.detail.replace(/\b([Cc]all )([1-9])\b/g, (all, word, n) => ((to[n - 1] ?? -1) < 0 ? all : `${word}${to[n - 1] + 1}`)) }];
+    const own = c.kind === 'spot' && c.habit.match(/^(spot|path)\|(\d+)\|/);
+    if (!own) return [c];
+    const n = to[Number(own[2])] ?? -1;
+    return n < 0 ? [] : [{ ...c, title: c.title.replace(/^Call \d+:/, `Call ${n + 1}:`), habit: c.habit.replace(own[0], `${own[1]}|${n}|`) }];
+  });
+}
 /** "Dark cover on C Long, before we go in". */
 export const spotText = (s: Spot, who = false) => `${who ? `${s.name}: ` : ''}${nice(s.ability)} on ${s.place}${s.when && `, ${s.when}`}`;
 /** The closest square of the map to a tap, or null when the tap is far outside. */

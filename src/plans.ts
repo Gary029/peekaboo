@@ -1,9 +1,7 @@
 // Saves plans in the browser, and on the server if there is one.
-import type { Card } from './cards.ts';
+import { choose, only, type Plan, type Saved } from './plan-copy.ts';
 
-export type Plan = { title: string; opponent: string; map: string; notes: string; cards: Card[] };
-/** What this browser remembers. Only plans on the server have a `version`; only plans made here have a `key` to change them. */
-export type Saved = Plan & { id: string; key?: string; version?: number };
+export type { Plan, Saved };
 
 export class PlanError extends Error {
   status: number;
@@ -56,7 +54,6 @@ async function call(method: string, path: string, body?: unknown, key?: string) 
   return data;
 }
 
-const only = ({ title, opponent, map, notes, cards }: Plan): Plan => ({ title, opponent, map, notes, cards });
 
 /** Changes the plan if this browser made it, else saves a new one. Falls back to this browser when the server is down. */
 export async function save(plan: Plan, from: Saved | null): Promise<Saved> {
@@ -75,7 +72,7 @@ export async function save(plan: Plan, from: Saved | null): Promise<Saved> {
     // Keep the server's version number, so the next save still goes to the same plan.
     const s: Saved = {
       ...only(plan), ...(mine
-        ? { id: mine.id, key: mine.key, version: mine.version }
+        ? { id: mine.id, key: mine.key, version: mine.version, unsent: true as const }
         : { id: from?.id.startsWith('local-') ? from.id : `local-${crypto.randomUUID()}` })
     };
     keep(s);
@@ -93,17 +90,24 @@ export class LocalOnly extends Error {
   }
 }
 
-export async function open(id: string): Promise<Saved> {
+/** Opens a plan by its id. */
+export async function open(id: string): Promise<{ plan: Saved; kept?: Saved }> {
   const here = list().find((p) => p.id === id);
   if (id.startsWith('local-')) {
-    if (here) return here;
+    if (here) return { plan: here };
     throw new PlanError(404, 'Plan not found');
   }
   try {
     const r = await call('GET', `/${encodeURIComponent(id)}`);
-    return { ...only(r), id: r.id, version: r.version, key: here?.key };
+    const plan: Saved = { ...only(r), id: r.id, version: r.version, key: here?.key };
+    const both = choose(here, plan);
+    if (both.kept) {
+      keep(plan);
+      keep(both.kept);
+    }
+    return both;
   } catch (e) {
-    if (here && e instanceof PlanError && e.status === 0) return here;
+    if (here && e instanceof PlanError && (e.status === 0 || e.status === 500)) return { plan: here };
     if (e instanceof PlanError && e.status === 404) throw new PlanError(404, 'Plan not found. Check the link');
     throw e;
   }

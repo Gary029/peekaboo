@@ -132,7 +132,7 @@ const JOB: Record<string, string> = {
 export function draft(d: MapData, kind: CardKind, h: Habit): Card {
   const { who, what, where } = names(d, h);
   if (kind === 'stop') return {
-    kind, habit: h.id, title: `${who}: ${what} from ${where}`, detail: h.side === 'defend'
+    kind, habit: h.id, title: `${who}: ${what} from ${where} (they ${h.side})`, detail: h.side === 'defend'
       ? `${JOB[h.ability]
       ?? 'Decide who deals with it before we go near.'} Keep a second route ready, because they may move it.`
       : `Agree who watches ${where}. ${JOB[h.ability]

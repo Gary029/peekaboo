@@ -25,7 +25,7 @@ export type ModelCheck = {
   matches: number;
   model: { named: number; right: number };
   counts: { named: number; right: number };
-  /** With the attackers' positions told: all of them, only the biggest group, that group just counted, and the average Boo uses. */ stand?: Record<'all' | 'group' | 'counts' | 'groupMix', {
+  /** With the attackers' positions told: all of them, only the biggest group, that group just counted, what Boo says then, and what the public version without the trained model says. */ stand?: Record<'all' | 'group' | 'counts' | 'boo' | 'open', {
     named: number;
     right: number
   }>
@@ -274,7 +274,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
         }}>{n}</button>)}
     </div>}
     {told.facts.length > 0 && <ul className="facts">{told.facts.map((f) => <li key={f}>{f}</li>)}</ul>}
-    <HowAi model={model ? modelCheck : null} crowd={modelCheck?.stand?.counts} check={check} chat={ai} />
+    <HowAi model={model ? modelCheck : null} crowd={modelCheck?.stand?.open} check={check} chat={ai} />
 
     <div className="actions">
       {canListen() && <button type="button"

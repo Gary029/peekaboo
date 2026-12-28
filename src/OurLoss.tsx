@@ -17,7 +17,7 @@ export function allMatches(f: LookBackFile): string {
 export function OurLoss({ file, entry, game, name, mapName, onPlan }: {
   file: LookBackFile; entry: LookBackEntry; game: Meeting; name: string; mapName: string; onPlan: () => void
 }) {
-  const came = entry.habits.filter((h) => h.word === 'Came back'), not = entry.habits.filter((h) => h.word !== 'Came back'),
+  const came = entry.habits.filter((h) => h.word === 'Came back'), not = entry.habits.filter((h) => h.word === 'Did not'),
     date = new Date(`${game.date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
   return <section className="last our-loss" aria-labelledby="our-loss">
     <h3 id="our-loss">We lost this one. The signs were there.</h3>

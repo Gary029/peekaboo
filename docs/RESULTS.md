@@ -11,7 +11,7 @@ Each test learns from earlier matches and is checked on later ones. The numbers 
 | Would the list have helped in the last match? | 19 habits listed the day before, in 24 pairs of opponent and map: 9 came back, 3 did not, and 7 could not be tested, because the player had under 5 such rounds in that match. A small test, shown in the app for each opponent |
 | Do players keep taking the first fight? | Barely. 207 habits: 47% of rounds before, 31% in the next match, 26% for others on the same agent |
 | Is Boo's small model better than counting? | Yes, on all four maps. In 349 later matches it named a site in 40% of moments and was right 79% of the time. Counting alone: 24% and 73%. Only rounds with a plant are in this test, and every ability and kill was known |
-| Does it help to tell Boo where they stand? | Yes. With only their biggest group told ("three at A"), Boo named a site in 54% of the same moments and was right 79% of the time; with all attackers told, 50% and 81%. Told five seconds late: 53% and 77%. Ten seconds late it helped no more than nothing, so Boo forgets positions after five seconds. Boo now says the average of the model and the counts of the group, so the answer and the count under it cannot be far apart: 56% and 78%. That is about as good as the model alone, not better. Without the trained model, counting the group alone gives 45% and 76% |
+| Does it help to tell Boo where they stand? | Yes. With only their biggest group told ("three at A"), Boo named a site in 54% of the same moments and was right 79% of the time; with all attackers told, 50% and 81%. Told five seconds late: 53% and 77%. Ten seconds late it helped no more than nothing, so Boo forgets positions after five seconds. Boo now says the average of the model and the counts of the group, so the answer and the count under it cannot be far apart. With the app's own rule for signs that do not agree, that is 54% and 78%. It is about as good as the model alone, not better. The public version has no trained model. It counts the group, or the abilities when the group is too rare: 51% and 76% |
 | Do the plain counts hold up? | Asked at 15, 25, 35 and 45 seconds in later matches: when they named a site and the spike went down, it was that site 74% of the time (3,272 answers). Always saying the most common site: 56%. In 39% of those answers there was no plant |
 | Do they start in the same place? | 1,789 habits: 41% before, 29% next, 17% for others |
 | Does the same player hold the Operator? | 530 habits: 32% before, 22% next, 4% for others |
@@ -34,7 +34,8 @@ The same is true for set-ups such as traps. Seen in the round, each kind costs t
 - Only Lotus, Haven, Split and Pearl. The two Lotus layouts are counted apart, and Pearl before patch 11.08 is left out.
 - Unusual does not mean good, and we have not shown that any of this wins rounds.
 - An earlier version of the surprise score had already been checked on 2026 matches, so that year was not fully unseen.
-- No Cloud9 coach or player has tested it yet.
+- No Cloud9 coach or player has used it yet.
+- Boo misses or misreads many unusual questions. It then says that it is not sure, or shows buttons.
 
 ## Notes on some checks
 

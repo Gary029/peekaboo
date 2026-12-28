@@ -130,6 +130,24 @@ export function nowLikely(
   }).sort((a, b) => a.share - b.share)[0] ?? null;
 }
 
+/** The counts for their biggest group. Four at one site is rarer than three, and then the counts are too few. The smaller group says at least as much, so it is used. */
+export function groupLikely(tables: Record<string, Signs> | undefined, full: string | null, letters: string[], t: number | null): { key: string; crowd: Likely & { at: number } } | null {
+  if (!full) return null;
+  for (const key of [full, ...[5, 4, 3].filter((n) => n < Number(full.slice(1))).map((n) => `${full[0]}${n}`)]) {
+    const crowd = nowLikely(tables, key, letters, t);
+    if (crowd) return { key, crowd };
+  }
+  return null;
+}
+type Lean = { site: string; share: number };
+/** The one rule for naming a site. The first is what Boo goes by, the others are counts of the same moment. When they point somewhere else clearly enough, no site is named.
+ *  `npm run check:site` tests this same function. */
+export function settle(first: Lean, others: (Lean | null)[]): { clear: boolean; split: string[] } {
+  const enough = first.share >= CLEAR, counted = others.filter((c): c is Lean => !!c && c.share >= CLEAR),
+    against = counted.some((c) => c.site !== first.site && (c.share >= first.share || enough));
+  return { clear: enough && !against, split: against ? [...new Set([first, ...counted].map((c) => c.site))] : [] };
+}
+
 /** The answer to "what is likely now?". Every number is a count of past rounds; when they do not agree, it says so. */
 export function tell({ data: d, live, spike, team, map, model, sites }: Sources, now: Now): Told {
   const name = d.teams[team],
@@ -182,12 +200,11 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
     all = nowLikely(live.signs[map], state, letters, now.t),
     own = likely(live.teams[`${team}|${map}`], state, letters);
   const group = standing(now, letters),
-    full = group && standKey(group, letters), byKey = (k: string) => nowLikely(live.stand?.[map], k, letters, now.t),
-    // Four at one site is rarer than three, and then the counts are too few. It says at least as much, so the smaller group is used.
-    key = full && ([5, 4, 3].filter((n) => n < Number(full.slice(1))).reduce((k, n) => (byKey(k) ? k : `${full[0]}${n}`), full)),
-    crowd = key ? byKey(key) : null,
+    told = groupLikely(live.stand?.[map], group && standKey(group, letters), letters, now.t),
+    key = told?.key ?? null,
+    crowd = told?.crowd ?? null,
     crowdText = crowd
-      && `Their biggest group is ${key === full ? '' : 'at least '}${key!.slice(1)} near ${key![0]}: ${crowd.site} in ${crowd.n.toLocaleString('en-GB')} of ${crowd.rounds.toLocaleString(
+      && `Their biggest group is ${key === standKey(group!, letters) ? '' : 'at least '}${key!.slice(1)} near ${key![0]}: ${crowd.site} in ${crowd.n.toLocaleString('en-GB')} of ${crowd.rounds.toLocaleString(
         'en-GB')} planted rounds like that at about ${clock(crowd.at)} (all teams).`;
   const placed = Object.values(now.stand).reduce((a, b) => a + b, 0), none = letters.filter((l) => !now.stand[l]);
   if (placed >= now.them && none.length) facts.push(`All ${now.them} are placed, and nobody is near ${none.join(' or ')} now. ${none.join(' and ')} still ${none.length > 1 ? 'have' : 'has'} a chance because teams often move before they plant.`);
@@ -207,7 +224,7 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
       m = next(clear ? g.site : null),
       rest = g.rest.map(([l, v]) => `${l} ${pct(v)}`).join(', ');
     const counted = [all, crowd].filter((c) => c && c.share >= CLEAR) as Likely[],
-      split = counted.some((c) => c.site !== g.site && (c.share >= g.share || clear)),
+      { split, clear: sure } = settle(g, [all, crowd]),
       most = Math.max(...counted.filter((c) => c.site === g.site).map((c) => c.share), 0);
     facts.unshift(`Boo's small model${g.alone === undefined ? '' : ' and the counts together'}, if they plant: ${g.site} ${pct(g.share)}, ${rest}.${g.reasons.length
       ? ` It leaned on: ${g.reasons.map(reasonText).join(', ')}.`
@@ -221,14 +238,14 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
     );
     if (m) facts.push(`${moveText(d, map, m)}: ${often(m)}, usually between ${clock(m.t[0])} and ${clock(m.t[2])}.`);
     return {
-      say: split
-        ? `The signs do not agree: ${[...new Set([g.site, ...counted.map((c) => c.site)])].join(' or ')}. Do not rotate yet.${extra}`
+      say: split.length
+        ? `The signs do not agree: ${split.join(' or ')}. Do not rotate yet.${extra}`
         : !clear && most ? `Maybe ${g.site}: ${pct(g.share)} to ${pct(most)}. Wait for one more sign.${extra}` : clear
         ? `Likely ${g.site}, about ${pct(g.share)} if they plant.${m ? ` Next, watch for ${moveText(
         d,
         map,
         m
-      )}.` : ''}${extra}` : `Still open. ${g.site} is only ${pct(g.share)}, so do not rotate yet.${extra}`, facts, clear: clear && !split
+      )}.` : ''}${extra}` : `Still open. ${g.site} is only ${pct(g.share)}, so do not rotate yet.${extra}`, facts, clear: sure
     };
   }
   // Without the trained model, a told group says more than the abilities do.

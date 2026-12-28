@@ -34,6 +34,7 @@ import {
   seenSoFar,
   SMOKES,
   inMost,
+  titleWords,
   weAttack,
   splitDo,
   joinLead,
@@ -43,7 +44,7 @@ import {
 import { Call, Jobs, LastTime } from './MatchPlan.tsx';
 import { fewRounds, sureness } from './match-plan.ts';
 import { SpotList, SpotPicker } from './Spots.tsx';
-import { spotCard, spotsOf, spotText } from './spots.ts';
+import { packCards, spotCard, spotsOf, spotText } from './spots.ts';
 import { careful, coversFor, isWayCard, NO_WAY, onWay, siteOfCall, wayCard, wayOf, wayProof, waysTo, wayText } from './way-in.ts';
 import type { WaysFile } from '../pipeline/ways-types.ts';
 import { PracticePlanView } from './PracticePlan.tsx';
@@ -182,7 +183,7 @@ export function PlanView({
 
   const show = (s: Saved) => {
     // Always the same slots on screen, whatever was saved.
-    const { id: _, key: __, version: ___, ...p } = s;
+    const { id: _, key: __, version: ___, unsent: ____, ...p } = s;
     setPlan({ ...p, cards: slots(p.cards) });
     setSaved(s);
     setSure(false);
@@ -198,8 +199,10 @@ export function PlanView({
     setBusy(false);
   };
   const load = (id: string) => run(async () => {
-    const s = await open(id);
+    const { plan: s, kept } = await open(id);
     show(s);
+    if (s.unsent) return 'Plan opened, with changes that are only in this browser. Save again to send them.';
+    if (kept) return `Someone changed this plan after you did. This is their version. Yours is under Saved plans as "${kept.title}".`;
     return s.key || s.id.startsWith('local-')
       ? 'Plan opened.'
       : 'Someone else made this plan. Saving makes your own copy.';
@@ -243,7 +246,7 @@ export function PlanView({
   };
   const where = data.maps[map]?.name ?? map, title = plan.title.trim() || `${plan.opponent} on ${where}`;
   const store = () => run(async () => {
-    const send = { ...plan, title, cards: plan.cards.filter((c) => c.title.trim()) };
+    const send = { ...plan, title, cards: packCards(plan.cards) };
     try {
       show(await save(send, saved));
       return 'Plan saved.';
@@ -389,7 +392,7 @@ export function PlanView({
       i = u ? people.indexOf(u) : -1;
     return i < 0 ? '' : `p${i}`;
   })());
-  const label = (h: Habit) => `${draft(data, 'stop', h).title} (${h.side === 'attack' ? 'attack' : 'defence'})`;
+  const label = (h: Habit) => `${titleWords(draft(data, 'stop', h).title)} (${h.side === 'attack' ? 'attack' : 'defence'})`;
   const often = (c: Card) => { const h = habitOf(c); return !!h && inMost(h); };
   const hide = plan.cards[HIDE], drill = plan.cards[EXTRA], schedule = practicePlan(hours, order, map, filled, often);
 

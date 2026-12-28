@@ -14,9 +14,9 @@ In VALORANT, two teams of five play short rounds. One team attacks and tries to 
 
 ![The first screen: one habit, its spot on the map, our answer and a button to practise it](docs/images/first.jpg)
 
-**Know it.** On Haven, Jazzyk1ns of FlyQuest Red puts an Alarmbot (a trap) at B Site in **65 of 76** defending rounds. Players of other teams with the same agent do that in 43%.
+**Know it.** On Haven, Jazzyk1ns of FlyQuest Red puts an Alarmbot (a trap) at B Site in **65 of 76** defending rounds so far. Players of other teams with the same agent do that in 43%.
 
-**Practise it.** That becomes call 1 of the match plan: who leads, what we do, and what we do if the trap is not there. Two teammates copy the habit in a custom game and sometimes leave it out, so the team learns to look first.
+**Practise it.** That becomes a call in the match plan, here call 1: who leads, what we do, and what we do if the trap is not there. Two teammates copy the habit in a custom game and sometimes leave it out, so the team learns to look first.
 
 **Spot it.** Boo, a voice helper, listens in training ("four at A") and says what usually came next. It also answers a player's questions, such as "who trades me".
 
@@ -29,7 +29,7 @@ The three scouts turn a habit into work:
 | Scout | Job | With a habit |
 | --- | --- | --- |
 | **Pe** | Know it | Finds abilities, and who holds the Operator (the sniper rifle), and compares them with other teams |
-| **Eka** | Practise it | Makes it Call 1 of the match plan: "if we see this, we do that", with a job for each player |
+| **Eka** | Practise it | Makes it a call in the match plan: "if we see this, we do that", with a job for each player |
 | **Boo** | Spot it | Listens in training, or while you watch their other matches ("four at A"), and says what usually came next. Also lists the rounds where a player broke the pattern |
 
 | | |
@@ -37,7 +37,7 @@ The three scouts turn a habit into work:
 | ![The match plan with three calls](docs/images/plan.jpg) | ![Boo answers "four at C"](docs/images/live.jpg) |
 | ![The 3D map with one ability](docs/one-page/screens/map.jpg) | ![One player's own page](docs/one-page/screens/me.jpg) |
 
-**Not every opponent has a habit:** only 13 of the 36 opponent and map pairs show something clear. The list puts those first. For the others the app says that nothing is clear, and the match plan gets only two calls, marked as a first idea from all teams.
+**Not every opponent has a habit:** only 13 of the 36 opponent and map pairs show something clear. The list puts those first. For the others the app says that nothing is clear, and the match plan starts from what all teams do, marked as a first idea.
 
 There is more: a practice round with bots, playstyles, pistol rounds, retakes, and loading your own scrim notes. See [all features](docs/FEATURES.md).
 
@@ -50,7 +50,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Everything below works in your copy. Two parts use private match data and are simpler without it: Boo's odds come from counts instead of its model, and a habit lists its matches but not each round.
+Open http://localhost:5173. Everything below works in your copy. Two parts use private match data and are simpler without it: Boo's odds come from counts instead of its trained model (right 76% of the time instead of 78%, [table](#does-it-hold-up)), and a habit lists its matches but not each round.
 
 1. **Know it:** the first card is one habit and our answer. Press **See the match plan**.
 2. **Practise it:** read the calls. Each one says how sure it is. Open **Why this call** to see the matches behind it. Press **Change the plan** to change any word, or who leads, and to tap exact smoke spots on a small map.
@@ -82,7 +82,7 @@ Claude Code wrote most of the other code and checked what Junie and Air made. Ju
 
 ## Does it hold up?
 
-Everything learns from earlier matches and is tested on later ones. We used 857 official matches. The files are licensed and are not in this repository. It has counts made from them, and short lists of rounds to watch.
+In the tests below, everything learns from earlier matches and is tested on later ones. The pages show all matches up to today. We used 857 official matches. The files are licensed and are not in this repository. It has counts made from them, and short lists of rounds to watch.
 
 **Before** is how often the player did it in earlier matches. **Next match** is how often they did it again. **Other teams** is how often others do the same: a habit is only useful when it stays above that.
 
@@ -93,16 +93,18 @@ Everything learns from earlier matches and is tested on later ones. We used 857 
 | Does the same player hold the Operator? (530) | 32% | **22%** | 4% |
 | Do players keep taking the first fight? (207) | 47% | **31%** | 26%. Barely a habit |
 
-| Which site will they plant on? (349 later matches) | Names a site | Right when it does |
+| Which site will they plant on? (14,512 moments in 349 later matches) | Names a site | Right when it does |
 | --- | --- | --- |
 | Counting past rounds | 24% | 73% |
 | Boo's small model (logistic regression) | **40%** | **79%** |
-| Counting, also told where their biggest group stands | 45% | 76% |
-| The model and the counts together, told the same (this is what Boo says) | **56%** | **78%** |
+| **The public version**, by counting: abilities, and where their biggest group stands | **51%** | **76%** |
+| Boo with its trained model, told the same | **54%** | **78%** |
 
-**How the match data is protected:** the licence allows total results, but no match data. So the practice bots' files hide every number under 5: a small number in one match can point to a single round. The same goes for a habit in a player's last match. Boo's lists do name single rounds, with the date and the opponent so people can find them, but nothing about how the round went on except who won it. You can still choose which matches the bots learn from. The gaps are filled with what players of that agent usually do, so the bots are a little less exact. [The rule, the cost and the other files](docs/DATA.md#what-we-hide-in-the-bot-files). The organisers have not reviewed this.
+The last two rows are Boo's real answers, with the same rule as in the app. The trained model stays out of this repository because of the data licence, so a copy you build is the public version.
 
-Boo stays quiet when it is not sure, so "names a site" is how often it gives an answer. This test has only rounds with a plant, and every ability and kill was known. **What we cannot say:** that this wins rounds, or that a coach likes it. No Cloud9 coach has tried it yet. Riot's event rules do not allow Boo in official matches; it is for training and for watching. [All results, including the weak ones](docs/RESULTS.md).
+**How the match data is protected:** the licence allows total results, but no match data. So the practice bots' files hide every number under 5: a small number in one match can point to a single round. The same goes for a habit in a player's last match. Some short lists do name single rounds, so that people can find and watch them: the date, the opponent, the round number, who won, and the one play it is about (the player, the agent, the ability or gun, the place and the second). Nothing else about the round is there. You can still choose which matches the bots learn from. The gaps are filled with what players of that agent usually do, so the bots are a little less exact. [The rule, the cost and the other files](docs/DATA.md#what-we-hide-in-the-bot-files).
+
+Boo stays quiet when it is not sure, so "names a site" is how often it gives an answer. This test has only rounds with a plant, and every ability and kill was known. We do not claim that it wins rounds, and no Cloud9 coach has used it yet. Boo is for training and for watching other matches: Riot's event rules do not allow such tools in official matches. [All results, including the weak ones](docs/RESULTS.md).
 
 ## How it is built
 

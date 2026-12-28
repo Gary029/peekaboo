@@ -1,7 +1,7 @@
 // Part of Eka: our last games, the calls and the jobs.
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { LiveData } from '../pipeline/live.ts';
-import { fewRounds, joinDo, joinLead, splitDo, splitLead, sureness, WE, weAttack, type Job, type Last, type Ours } from './match-plan.ts';
+import { fewRounds, joinDo, joinLead, splitDo, splitLead, sureness, titleWords, WE, weAttack, withSide, type Job, type Last, type Ours } from './match-plan.ts';
 import { siteIn } from './sites.ts';
 import { moveText } from './live-logic.ts';
 import { nice, type Card } from './cards.ts';
@@ -79,6 +79,8 @@ export function Call({ n, card, seen, five, home, before, proof, more, says, pic
   onChange: (c: Partial<Card>) => void;
   children?: ReactNode
 }) {
+  // An empty title has no side, so the last one is kept while the coach writes new words.
+  const [side, setSide] = useState(weAttack(card.title)), attack = card.title.trim() ? weAttack(card.title) : side;
   const [all, no] = splitDo(card.detail), [lead, we] = splitLead(five, all), to = siteIn(we),
     // The coach sent the call somewhere else, and the way out still names a site that is nowhere in it.
     old = no.match(/\b[A-C] Site\b/g)?.find((s) => !we.includes(s) && s !== to && s !== home),
@@ -94,7 +96,7 @@ export function Call({ n, card, seen, five, home, before, proof, more, says, pic
   const sure = sureness(card.habit, seen);
   if (!editing) return <article className={`card stop read${sure?.weak ? ' weak' : ''}`} aria-label={`Call ${n}`}>
     <h4 className="call-head">Call {n}{weAttack(card.title) ? to && `: ${to}` : /\(they attack\)/.test(card.title) && ': defence'}{lead && <span>{lead.name} leads</span>}</h4>
-    {map?.(to)}{sure && <p className="sure">{sure.text}</p>}<p className="sign"><span>{says}</span> <b>{card.title.replace(/ \(they (?:defend|attack)\)$/, '')}</b>{count(proof) && <small> {count(proof)}</small>}</p>
+    {map?.(to)}{sure && <p className="sure">{sure.text}</p>}<p className="sign"><span>{says}</span> <b>{titleWords(card.title)}</b>{count(proof) && <small> {count(proof)}</small>}</p>
     {we && <ul className="do">{steps(we, careful).map((s) => <li key={s}>{s}</li>)}</ul>}
     {why && <p className="why-site"><b>Why {to} first:</b> {why}</p>}
     {way}
@@ -109,9 +111,12 @@ export function Call({ n, card, seen, five, home, before, proof, more, says, pic
     <legend>Call {n}</legend>
     {pick}
     <label>{says}<textarea rows={2}
-      value={card.title}
+      value={titleWords(card.title)}
       maxLength={80}
-      onChange={(e) => onChange({ title: e.target.value.replace(/\n/g, ' ') })} /></label>
+      onChange={(e) => { setSide(attack); onChange({ title: withSide(e.target.value.replace(/\n/g, ' '), attack) }); }} /></label>
+    <label>In this call<select value={attack ? 'attack' : 'defend'}
+      onChange={(e) => { setSide(e.target.value === 'attack'); onChange({ title: withSide(card.title.replace(/ on (?:attack|defence)$/, ''), e.target.value === 'attack') }); }}>
+      <option value="attack">we attack</option><option value="defend">we defend</option></select></label>
     {proof && <p className="proofline">{proof}</p>}
     {more && <details className="why"><summary>Why this call</summary><p className="proofline"><span>{more}</span></p></details>}
     <label>Who leads<select value={lead?.player ?? ''}

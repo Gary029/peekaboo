@@ -7,7 +7,7 @@ const pct = (v: number) => `${Math.round(100 * v)}%`;
 /** What Boo's odds are made of, how often they were right, and what they cannot know. */
 export function HowAi({ model, crowd, check, chat }: {
   model: ModelCheck | null;
-  /** The test of counting positions, for when there is no model. */ crowd?: { right: number };
+  /** The test of counting positions, for when there is no model. */ crowd?: { named: number; right: number };
   check: LiveCheck | null;
   chat: boolean
 }) {
@@ -33,7 +33,7 @@ export function HowAi({ model, crowd, check, chat }: {
               in {pct(model.model.named)} of moments and was right {pct(model.model.right)} of the time. Counting alone
               named one in {pct(model.counts.named)} and was right {pct(model.counts.right)}. {model.stand && <><b>When you
                 also say where their biggest group stands, Boo takes the middle of the AI and the counts. It named a site
-                in {pct(model.stand.groupMix.named)} of moments and was right {pct(model.stand.groupMix.right)}.</b> </>}The test knew every ability and kill, so with less
+                in {pct(model.stand.boo.named)} of moments and was right {pct(model.stand.boo.right)}.</b> </>}The test knew every ability and kill, so with less
               to go on it will do worse.
             </dd>
           </div>
@@ -56,7 +56,7 @@ export function HowAi({ model, crowd, check, chat }: {
             <dd>We tested it on later matches, at 15, 25, 35 and 45 seconds. When Boo named a site and the spike went
               down, it was that site {pct(check.right)} of the time ({check.planted.toLocaleString('en-GB')} answers).
               Always saying the most common site: {pct(check.usual)}. In {pct(1 - check.planted / check.rounds)} of
-              those answers there was no plant.{crowd && ` When you tell where their biggest group stands: right ${pct(
+              those answers there was no plant.{crowd && ` When you also tell where their biggest group stands, Boo named a site in ${pct(crowd.named)} of moments and was right ${pct(
                 crowd.right)}, in rounds with a plant.`}</dd>
           </div>}</>}
       <div>

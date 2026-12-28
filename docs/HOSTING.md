@@ -22,7 +22,7 @@ Use a project of its own, and name it in every command (`--project=PROJECT`), so
 8. Open the site and `/api/health`, which should answer `{"ok":true}`.
 
 ## Stop switch (`stop/`)
-Tested on 24 December 2026 with a pretend over-limit message in test mode; a real disconnect has not been tried. Its account needs Project Billing Manager and Browser on the project.
+Before you rely on it, try one real disconnect on a spare project. Its account needs Project Billing Manager and Browser on the project.
 
 A small private service that turns off this project's billing when its own Rp100,000 monthly budget is used up. The website then goes offline. Install it before the website, in this order: a Pub/Sub topic; a budget for this project only that sends to the topic; an identity that can only unlink this project's billing (Project Billing Manager on the project; test whether it also needs Project Browser and Billing Account Viewer); the service, private and with `DRY_RUN=true`; a push subscription that signs in. Send a pretend over-budget message, check that the log says `would turn off`, then remove `DRY_RUN`.
 

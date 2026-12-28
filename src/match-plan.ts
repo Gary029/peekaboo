@@ -166,7 +166,7 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
   const who = leader(five, h, busy), next = second(d, h), c = draft(d, 'stop', h), what = nice(h.ability),
     where = d.maps[h.map].places[h.place].name, smoke = SMOKES.has(h.ability), home = siteOfPlace(d, h.map, h.place);
   const card = (we: string, no: string): Card => ({
-    ...c, title: `${c.title} (they ${h.side})`.slice(0, 80), detail: joinDo(joinLead(who, we), no).slice(0, DETAIL)
+    ...c, detail: joinDo(joinLead(who, we), no).slice(0, DETAIL)
   });
   if (h.side === 'attack') return card(
     fit([inMost(h) && !isMany(h) ? `${EXPECT}, so it does not tell us the site.` : `Say it when you see it at ${where}.`,
@@ -366,6 +366,12 @@ const about = (title: string) => title.match(/^[^:]+: ([^:]+?) from /)?.[1];
 /** The line of a job for one side, or all of it when the coach wrote it another way. */
 export const jobFor = (text: string, side: (typeof SIDES)[number]) => text.split('\n').find((l) => l.startsWith(side)) ?? text;
 export const weAttack = (title: string) => !/\(they attack\)|on attack$/.test(title);
+/** The words of a title without the side. The side is chosen apart from the words, so a coach can write any words. */
+export const titleWords = (title: string) => title.replace(/ ?\(they (?:defend|attack)\)$/, '');
+export const withSide = (words: string, attack: boolean): string => {
+  const w = titleWords(words).slice(0, 80);
+  return !w.trim() || new RegExp(`on ${attack ? 'defence' : 'attack'}$`).test(w) ? w : `${w} (they ${attack ? 'defend' : 'attack'})`;
+};
 /** How every first version of a call begins. Anything else is a coach's own text, and then their words are the job. */
 export const OURS = /^(?:Expect it in most rounds|Say it when you see it|(?:Go to|Take) [A-C] Site|Look first, then go to|The switch\. |Look at .+ (?:first|early)\. |Show two early|Shoot the first |Do not cross the view|Stay out of the view|Stay on your sites|Do not look down the same|Do not meet .+ alone at the start|Agree who checks|Ask early where)/;
 /** The way in, "from C Long", is a place name and not one more thing to do, so it does not push out the next call. */

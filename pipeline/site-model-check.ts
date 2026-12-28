@@ -2,9 +2,9 @@
 // A map whose layout is too new for that is split at its own middle date. Usage: npm run check:site
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ASKED, CLEAR, MIN_LIKE } from '../src/live-logic.ts';
+import { ASKED, CLEAR, groupLikely, MIN_LIKE, nowLikely, settle, type Likely } from '../src/live-logic.ts';
 import { ask, standKey } from '../src/site-model.ts';
-import { lettersOf } from './live.ts';
+import { lettersOf, type Signs } from './live.ts';
 import { loadPistol } from './pistol-data.ts';
 import { loadNear } from './stand.ts';
 import { biggest, MIN_ROWS, rowsOf, train, type Row } from './site-train.ts';
@@ -33,6 +33,8 @@ type Say = {
   /** The average of the model and the counts for the same signs: abilities, the group alone, and both. */ mix: Say['model'];
   onlyMix: Say['model'];
   groupMix: Say['model'];
+  /** What Boo really says when it hears the biggest group, with the app's own rule for signs that do not agree. `open`: the version anybody can build, without the trained model. */ boo: Say['model'];
+  open: Say['model'];
   usual: boolean
 };
 const says: Say[] = [], cuts: Record<string, string> = {};
@@ -64,6 +66,9 @@ for (const [map, m] of Object.entries(input.maps)) {
       const k = standKey(r.stand![0], lettersOf(m));
       if (k) put(crowds, k, r.y);
     }
+    const letters = lettersOf(m), signsAt = (l: Map<string, number[]>): Record<string, Signs> => ({ [t]: Object.fromEntries([...l].filter(([k]) => !/^0+$/.test(k))
+      .map(([k, c]) => [k, Object.fromEntries(c.map((v, i) => [letters[i], v]))])) }), looks = signsAt(table), stands = signsAt(crowds),
+      shares = (l: Likely) => letters.map((x) => (x === l.site ? l.share : l.rest.find((y) => y[0] === x)![1]));
     for (const r of here.filter((x) => x.t === t && x.date >= cut && x.x.some((v) => v))) {
       // The app's own rule: nothing is said below MIN_LIKE rounds. For the loss, the usual share of the sites stands in.
       const own = table.get(r.state),
@@ -82,10 +87,21 @@ for (const [map, m] of Object.entries(input.maps)) {
         },
         byAbility = c === base ? null : c.map((v) => v / s),
         byGroup = many >= MIN_LIKE ? crowd!.map((v) => v / many) : null;
+      // The app's own steps: the counts of the group and of the abilities, the average with the model, then the rule that names a site or none.
+      const signs = nowLikely(looks, r.state, letters, t), heard = groupLikely(stands, key, letters, t)?.crowd ?? null,
+        alone = chance(biggest(all5)), mixed = heard ? alone.map((v, i) => (v + shares(heard)[i]) / 2) : alone,
+        final = (p: number[] | null, rule = true): Say['model'] => {
+          if (!p) return [0, false, grade(base, r.y)[2]];
+          const [share, ok, loss] = grade(p, r.y), { clear } = settle({ site: letters[p.indexOf(share)], share }, rule ? [signs, heard] : []);
+          return [clear ? share : 0, ok, loss];
+        }, plain = heard ?? signs;
       says.push({
         mix: both(chance([], r.x), byAbility),
         onlyMix: both(chance(biggest(all5), r.x.map(() => 0)), byGroup),
         groupMix: both(chance(biggest(all5)), byGroup),
+        boo: final(mixed),
+        // The public version goes by one count. Holding back when the two counts differ did not make it right more often (tried on 28 December 2026).
+        open: final(plain && shares(plain), false),
         game: r.game,
         map,
         all: told(all5),
@@ -101,7 +117,7 @@ for (const [map, m] of Object.entries(input.maps)) {
   }
 }
 const mean = (l: number[]) => +(l.reduce((a, b) => a + b, 0) / Math.max(1, l.length)).toFixed(4);
-const sum = (l: Say[], k: 'model' | 'counts' | 'all' | 'group' | 'late' | 'only' | 'crowd' | 'mix' | 'onlyMix' | 'groupMix') => {
+const sum = (l: Say[], k: 'model' | 'counts' | 'all' | 'group' | 'late' | 'only' | 'crowd' | 'mix' | 'onlyMix' | 'groupMix' | 'boo' | 'open') => {
   const named = l.filter((s) => s[k][0] >= CLEAR);
   return {
     named: mean(l.map((s) => +(s[k][0] >= CLEAR))),
@@ -148,6 +164,8 @@ const out = {
     counts: sum(says, 'crowd'),
     onlyMix: sum(says, 'onlyMix'),
     groupMix: sum(says, 'groupMix'),
+    boo: sum(says, 'boo'),
+    open: sum(says, 'open'),
     gain: range(2)
   },
   cuts,

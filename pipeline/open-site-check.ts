@@ -2,6 +2,7 @@
 // It also asks whether rounds of players who left should count. Usage: npm run check:open
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { earlier, matchTimes } from './earlier.ts';
 import { AT, OPEN, SEEN, TOGETHER } from '../src/site-choice.ts';
 import { lettersOf, liveRound } from './live.ts';
 import { loadPistol } from './pistol-data.ts';
@@ -19,10 +20,8 @@ for (const r of input.current) {
   rows.push({ map: r.map, date: r.date, game: r.game, team: r.defend.team, five: [...(input.fives.get(`${r.game}|${r.defend.team}`)?.keys() ?? [])], letters,
     open: held(r, SEEN).map((n) => Number(n <= OPEN)), went: near(r, AT).findIndex((n) => n >= TOGETHER), won: Number(r.winner === r.attack.team) });
 }
-// A round's date is its own start. So every round gets the start of its match, and a match never learns from itself or from one that began later.
-const start = new Map<string, string>();
-for (const r of rows) if (!start.has(r.game) || r.date < start.get(r.game)!) start.set(r.game, r.date);
-for (const r of rows) r.date = start.get(r.game)!;
+// A match never learns from itself or from one that was not over yet (earlier.ts).
+const times = matchTimes(rows);
 const mean = (l: number[]) => l.reduce((a, x) => a + x, 0) / l.length, pct = (v: number) => Math.round(1000 * v) / 10,
   opens = (l: Row[]) => l[0].letters.map((_, i) => mean(l.map((r) => r.open[i]))), top = (l: number[]) => l.indexOf(Math.max(...l));
 const line = (l: { x: number; y: number }[]) => {
@@ -40,10 +39,10 @@ for (const same of [0, 3, 4, 5]) {
   const repeat: { x: number; y: number }[] = [], result: { x: number; y: number }[] = [], again = { matches: 0, theirs: 0, league: 0, differs: 0, theirsD: 0, leagueD: 0 },
     wins = { theirs: [0, 0], other: [0, 0] }, more = { sites: 0, back: 0, before: [] as number[], next: [] as number[], others: [] as number[] };
   for (const l of byTeam) for (const now of Map.groupBy(l, (r) => r.game).values()) {
-    const past = l.filter((r) => r.game !== now[0].game && r.date < now[0].date && r.five.filter((p) => now[0].five.includes(p)).length >= same);
+    const past = earlier(l, now[0].game, times).filter((r) => r.five.filter((p) => now[0].five.includes(p)).length >= same);
     if (past.length < BEFORE || now.length < 5) continue;
     // All other teams on this map, in matches before this one.
-    const league = rows.filter((r) => r.map === now[0].map && r.team !== now[0].team && r.game !== now[0].game && r.date < now[0].date);
+    const league = earlier(rows.filter((r) => r.map === now[0].map && r.team !== now[0].team), now[0].game, times);
     if (league.length < 100) continue;
     const all = opens(league), was = opens(past), is = opens(now), sorted = [...was].sort((a, b) => b - a);
     was.forEach((v, i) => repeat.push({ x: v - all[i], y: is[i] - all[i] }));

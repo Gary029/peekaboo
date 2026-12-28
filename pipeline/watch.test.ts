@@ -76,6 +76,22 @@ test('a published round is named by its date and opponent, never by a GRID match
   for (const r of Object.values(lists).flat()) assert.ok(!('line' in r) && !('turn' in r));
   for (const l of Object.values(lists)) assert.equal(new Set(l.map((r) => r.id)).size, l.length);
 });
+test('the lists that name single rounds hold only the fields that docs/DATA.md names', () => {
+  const dir = join(import.meta.dirname, '../public/results'), round = ['date', 'foe', 'number', 'round', 'won'],
+    play = [...round, 'id', 'patch', 'player', 'agent', 'side', 'ability', 'place', 't', 'own', 'usual', 'others', 'games', 'chance'],
+    allowed: Record<string, string[]> = { watch: [...play, 'uses', 'also', 'usualShare'], surprises: [...play, 'kind', 'gun', 'carried'], pistol: round };
+  for (const [name, fields] of Object.entries(allowed)) {
+    const found = new Set<string>(), look = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(look);
+      if (typeof v !== 'object' || v === null) return;
+      if ('date' in v && 'round' in v) Object.keys(v).forEach((k) => found.add(k));
+      else Object.values(v).forEach(look);
+    };
+    look(JSON.parse(readFileSync(join(dir, `${name}.json`), 'utf8')));
+    assert.ok(found.size, name);
+    assert.deepEqual([...found].filter((k) => !fields.includes(k)), [], name);
+  }
+});
 test('Pe\'s advice follows the results with the habit', () => {
   assert.deepEqual(
     [advice(18, 28).word, advice(10, 20).word, advice(4, 20).word],
