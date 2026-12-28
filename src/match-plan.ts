@@ -13,7 +13,7 @@ import { lookProof, rankSites, siteProof, type Choice } from './site-choice.ts';
 import { isMany, manyDo, manyProof } from './thin.ts';
 import { howOften, lastNote, usualCard, usualTitle, worth } from './usual.ts';
 
-export const CALLS = 3, DETAIL = 400, WE = 240;
+export const CALLS = 3, DETAIL = 440, WE = 300;
 /** Our own first text stops here, so the coach can still add an answer to it. */
 const FIRST = 225;
 const IF_NOT = '\nIf not: ';

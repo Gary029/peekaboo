@@ -521,7 +521,7 @@ function Arena({ orders, data, watch, match, got, own, active, view, onView, onP
         x,
         y, ...(gone(id) && { out: t - outs[id] + (t !== outs[id] ? 0 : id === last ? after : 9) }),
         team,
-        name: eye && full(i) !== eye ? '' : type ? `${full(i)} · ${nice(type)}` : full(i),
+        name: eye && full(i) !== eye && !(team === 'us' && i === run?.watcher?.i) ? '' : type ? `${full(i)} · ${nice(type)}` : full(i),
         type: type ? typeOf(type) : null,
         to: [b[0] - a[0], b[1] - a[1]] as [number, number]
       };
