@@ -103,7 +103,12 @@ export const EXPECT = 'Expect it in most rounds';
 export const inMost = (h: Pick<Habit, 'n' | 'rounds'>) => h.n / h.rounds >= MOST_ROUNDS;
 
 /** What a call can lean on besides the habit: all teams' results per site, this opponent's lines, and sites that other calls already go to. */
-export type Around = { live?: LiveData; usual?: UsualData | null; used?: Set<string>;
+/** One player has one agent in a match: the plan keeps to the agents of its calls. */
+export type Cast = Map<string, string>;
+export const inCast = (cast: Cast | undefined, x: { player: string; agent: string }) => !cast?.has(x.player) || cast.get(x.player) === x.agent;
+/** The line-up that a plan's calls expect. */
+export const castOf = (calls: Pick<Card, 'habit'>[]): Cast => new Map(calls.flatMap((c) => { const h = habitParts(c.habit); return h && !h.player.startsWith('any-') ? [[h.player, h.agent] as [string, string]] : []; }));
+export type Around = { live?: LiveData; usual?: UsualData | null; used?: Set<string>; /** The agent each of their players has in this plan. */ cast?: Cast;
   /** Sites of later calls: this call stays the first one, and takes another site. */ later?: Set<string> };
 /** Sentences in order of weight, as many as fit in the box on the page. */
 const fit = (parts: (string | false | null | undefined)[]) => parts.flatMap((p) => (p ? p.split(/ (?=Also expect |If \S+ is on )/) : [])).reduce<string>((all, p) => (!p || all.length + p.length + 1 > FIRST
@@ -127,12 +132,12 @@ export function onlyOn(d: MapData, key: string, player: string, agent: string): 
 
 /** Everything else we know about a site when they defend, so a call does not send us into the next trap or player. */
 export function alsoThere(d: MapData, live: LiveData | null | undefined, team: string, map: string, site: string, not?: Pick<Habit, 'player' | 'ability'>,
-  usual?: UsualData | null): string {
-  const all = [...findHabits(d, team, map), ...live ? seenSoFar(d, live, team, map) : []].filter((x) => x.side === 'defend'
+  usual?: UsualData | null, cast?: Cast): string {
+  const all = [...findHabits(d, team, map), ...live ? seenSoFar(d, live, team, map) : []].filter((x) => x.side === 'defend' && inCast(cast, x)
     && !SMOKES.has(x.ability) && siteOfPlace(d, map, x.place) === site && !(x.player === not?.player && x.ability === not.ability))
     .sort((a, b) => b.n / b.rounds - a.n / a.rounds);
   const list = [...new Map(all.map((x) => [`${x.player}|${x.ability}`, x])).values()].slice(0, 3),
-    people = (usual?.[`${team}|${map}`]?.people ?? []).filter((x) => x.side === 'defend' && x.kind !== 'first' && !(x.player === not?.player && x.kind === not.ability))
+    people = (usual?.[`${team}|${map}`]?.people ?? []).filter((x) => x.side === 'defend' && x.kind !== 'first' && inCast(cast, x) && !(x.player === not?.player && x.kind === not.ability))
       .filter((x) => { const at = spotOf(d, team, map, x); return at >= 0 && siteOfPlace(d, map, at) === site; })
       .map((x) => `${nameOf(d, x.player)} ${howOften(x)} ${x.kind === 'op' ? 'holds the Operator' : 'starts'} there${lastNote(x)}.`);
   const on = (x: Habit) => onlyOn(d, `${team}|${map}|defend`, x.player, x.agent), sure = list.filter((x) => !on(x)), may = list.filter(on),
@@ -164,7 +169,7 @@ function mostPlanted(usual: UsualData | null | undefined, team: string, map: str
 }
 const plantsMost = (usual: UsualData | null | undefined, team: string, map: string) => { const at = mostPlanted(usual, team, map); return at ? `They plant most at ${at}, so be ready to help there.` : ''; };
 
-export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, { live, usual, used = new Set(), later }: Around = {}): Card {
+export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, { live, usual, used = new Set(), later, cast }: Around = {}): Card {
   const who = leader(five, h, busy), next = second(d, h), c = draft(d, 'stop', h), what = nice(h.ability),
     where = d.maps[h.map].places[h.place].name, smoke = SMOKES.has(h.ability), home = siteOfPlace(d, h.map, h.place);
   const card = (we: string, no: string): Card => ({
@@ -179,7 +184,7 @@ export function callFor(d: MapData, h: Habit, five: Ours[], busy?: Set<string>, 
       holding(h.ability), check, plantsMost(usual, h.team, h.map)]),
     next ? `say "no ${what}". It may come from ${next.place}. Hold your sites.` : `say "no ${what}", hold your sites and wait for the first players.`
   );
-  const g = goTo(rankSites(d, live, h.map), used, smoke ? null : home, later), also = alsoThere(d, live, h.team, h.map, g.site, h, usual),
+  const g = goTo(rankSites(d, live, h.map), used, smoke ? null : home, later), also = alsoThere(d, live, h.team, h.map, g.site, h, usual, cast),
     flash = five.some((p) => tool(d, h.map, p, ['flash'])) ? 'flash before you go in' : 'go in pairs';
   // Their other place for it is left out: "look at C Site too" sends us away from the site we go to.
   const alone = standsAlone(d, live, h, five, who);
@@ -229,10 +234,10 @@ export const sureness = (habit: string, seen?: Pick<Habit, 'n' | 'rounds'> | nul
     : habit.startsWith('many|') ? { weak: true, text: 'Common for this agent, not only for them' } : { weak: false, text: seen && seen.n / seen.rounds < 0.5 ? 'More than others' : 'Clear habit' });
 /** When nothing they do stands out on one side: a call from all teams' rounds, or from where they plant. */
 export const PLAIN = 'plan|';
-export function plainCall(d: MapData, team: string, map: string, five: Ours[], busy: Set<string>, { live, usual, used = new Set(), later }: Around): Card {
+export function plainCall(d: MapData, team: string, map: string, five: Ours[], busy: Set<string>, { live, usual, used = new Set(), later, cast }: Around): Card {
   const g = goTo(rankSites(d, live, map), used, null, later);
   return { kind: 'stop', habit: [PLAIN.slice(0, -1), team, map, g.site].join('|'), title: `Our attack: ${g.site} ${g.first ? 'first' : 'as the switch'} (they defend)`,
-    detail: joinDo(joinLead(leader(five, { side: 'defend' }, busy), fit([g.first ? plainStart(g) : theSwitch(g), alsoThere(d, live, team, map, g.site, undefined, usual), !g.first && SWITCH_BY])), '') };
+    detail: joinDo(joinLead(leader(five, { side: 'defend' }, busy), fit([g.first ? plainStart(g) : theSwitch(g), alsoThere(d, live, team, map, g.site, undefined, usual, cast), !g.first && SWITCH_BY])), '') };
 }
 export function plainDefence(team: string, map: string, five: Ours[], busy: Set<string>, usual?: UsualData | null): Card {
   return { kind: 'stop', habit: [PLAIN.slice(0, -1), team, map, 'defence'].join('|'), title: 'Our defence: move together (they attack)',
@@ -241,7 +246,7 @@ export function plainDefence(team: string, map: string, five: Ours[], busy: Set<
 }
 
 export function callForPerson(
-  d: MapData, team: string, map: string, p: UsualPerson, five: Ours[], busy?: Set<string>, { live, usual, used = new Set(), later }: Around = {}
+  d: MapData, team: string, map: string, p: UsualPerson, five: Ours[], busy?: Set<string>, { live, usual, used = new Set(), later, cast }: Around = {}
 ): Card {
   // Whoever holds that site looks there, so nobody leaves their own site for it.
   const lookAt = p.side === 'attack' ? spotOf(d, team, map, p) : -1, held = lookAt >= 0 ? posts(d, map, five, mostPlanted(usual, team, map)) : null,
@@ -252,7 +257,7 @@ export function callForPerson(
   const on = onlyOn(d, `${team}|${map}|${p.side}`, p.player, p.agent), check = on && `Only when ${name} is on ${nice(on)}: check their agents first.`;
   let we: (string | false | null | undefined)[], no = 'say so early and play our normal plan.';
   if (p.side === 'defend' && spot >= 0) {
-    const g = goTo(rankSites(d, live, map), used, siteOfPlace(d, map, spot), later), also = alsoThere(d, live, team, map, g.site, { player: p.player, ability: p.kind }, usual),
+    const g = goTo(rankSites(d, live, map), used, siteOfPlace(d, map, spot), later), also = alsoThere(d, live, team, map, g.site, { player: p.player, ability: p.kind }, usual, cast),
       close = siteOfPlace(d, map, spot) === g.site;
     we = !g.first ? [theSwitch(g), !close ? `${name} is ${howOften(p)} at ${at}, not there.` : p.kind === 'op' ? `${name} ${howOften(p)} holds the Operator at ${at}: smoke or flash it first.`
       : `${name} is ${howOften(p)} at ${at}, so look there before you cross.`, check, SWITCH_BY, also, gone]
@@ -262,7 +267,7 @@ export function callForPerson(
     no = `ask where ${name} is, and do not cross an open view alone.`;
   } else if (p.side === 'defend') {
     // We do not know the place, but a call for our attack still says where we go.
-    const g = goTo(rankSites(d, live, map), used, null, later), also = alsoThere(d, live, team, map, g.site, { player: p.player, ability: p.kind }, usual),
+    const g = goTo(rankSites(d, live, map), used, null, later), also = alsoThere(d, live, team, map, g.site, { player: p.player, ability: p.kind }, usual, cast),
       say = p.kind === 'op' ? `${name} ${howOften(p)} holds the Operator, not at one fixed place: smoke or flash before you cross a long view.` : `${name} ${howOften(p)} takes the first fight: go in two at a time.`;
     we = [g.first ? `Go to ${g.site} together.` : theSwitch(g), say, check, !g.first && SWITCH_BY, also, gone];
     no = 'say so early, and still go in together.';
@@ -360,6 +365,7 @@ export function pickCalls(
     agent: h.agent, player: h.player, side: h.side, worth: 0, share: 0, card: () => callFor(d, h, five, busy, around)
   });
   // Our attack comes first: where we start, then the switch. The better order is the one where the switch meets the habit of its own site.
+  around.cast = new Map(chosen.filter((x) => !x.player.startsWith('any-')).map((x) => [x.player, x.agent]));
   const ranked = rankSites(d, live, map).map((x) => x.site), hold = chosen.filter((x) => x.side === 'attack'),
     [a, b] = chosen.filter((x) => x.side === 'defend'),
     meets = (x: Pick, y: Pick) => { const to = ranked.find((s) => s !== x.at); return Number(!!y.anywhere || y.at === ranked.find((s) => s !== to)); },

@@ -80,6 +80,12 @@ export function hear(d: MapData, map: string, before: Now, said: string): Heard 
     now = fresh(now.side);
     heard.push('New round');
   }
+  // A question about the past is no report from this round: it goes to the plan and the counts.
+  if (/^ (?:how (?:sure|often|many times|likely|come)|why|is it true|are you sure|do they (?:always|often|usually|ever)|does \w+ (?:always|often|usually|ever))\b/.test(t))
+    return { now, heard: [], ask: false };
+  // "3 a at 1:20", "b 3": a number beside a lone site letter is a count there, whatever the order.
+  t = t.replace(/\b([1-5]) (a|b|c)\b(?! (?:lot|few|bit|little|couple|round|game|min|sec|man|player|guy|kill)\w*\b)(?= |$)/g, '$1 at $2')
+    .replace(/^ (a|b|c) ([1-5])(?= (?:now|at|and|n)\b| $)|\b(b|c) ([1-5])(?= (?:now|at|and|n)\b| $)/g, (_, a, n, b, m) => ` ${n ?? m} at ${a ?? b}`);
   // "Atk. owl on B", "def now": one word for our side.
   t = t.replace(/^ (?:atk|att|attack|attackin|attacking)(?= $| (?:now|again)\b| [a-z]+ (?:on|at|got|has|just)\b|  )/, ' we are attack ').replace(/^ (?:def|defen[cs]e|defending)(?= (?:now|again)?\s*$)/, ' we are defend ');
   const side = /\b(they|them|opponents?|enem(?:y|ies)) (are |re )?(now )?attack|\bwe (are |re )?(now )?defend|\bwe(?: are|re) on defen[cs]e/.test(

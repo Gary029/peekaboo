@@ -20,6 +20,18 @@ export function random(seed: number) {
   };
 }
 
+/** After a try: what the script showed, and which line of each call it made right. */
+export function afterTry(d: MapData, map: string, s: Script, calls: { title: string; detail: string; habit?: string }[], side: 'attack' | 'defend'): string[] {
+  const out = [`The script had: ${s.lines.length ? s.lines.slice(0, 4).map((l) => l.text).join('; ') : 'nothing special'}${s.lines.length > 4 ? ', and more' : ''}.`];
+  calls.forEach((c, i) => {
+    const l = (c.habit ?? '').replace(/^(?:seen|many)\|/, '').split('|');
+    if (l.length !== 7 || l[0] === 'usual' || l[2] !== side) return;
+    const name = d.players[l[3]] ?? l[3], what = `${name}: ${nice(l[5])} at ${d.maps[map].places[+l[6]]?.name}`, came = s.lines.some((x) => x.text === what), ifNot = c.detail.split('\n')[1] ?? '';
+    out.push(came ? `Call ${i + 1}: ${name}'s ${nice(l[5])} came, so the call was right as it is written.` : `Call ${i + 1}: ${name}'s ${nice(l[5])} did not come.${ifNot ? ` The right line was: "${ifNot.replace(/^If (?:it does )?not(?: come)?: ?/i, '')}"` : ''}`);
+  });
+  return out;
+}
+
 /** One agent for each player: the one with the most rounds here. */
 export function castOf(moves: Move[]): Map<string, string> {
   const best = new Map<string, Move>();
@@ -56,13 +68,14 @@ export function script(
       text: `${d.players[m.player] ?? m.player}: ${nice(m.ability)} at ${d.maps[map].places[m.place].name}`
     });
   }
-  // A start or an Operator is a habit too, and no ability shows it.
-  for (const l of about) if (l[0] === 'usual' && l[4] === side && (l[3] === 'op' || l[3] === 'stand')) {
-    const p = focus.people.find((x) => x.player === l[5] && x.kind === l[3] && x.side === side && x.agent === l[6]);
-    if (!p || r() >= p.n / p.rounds) continue;
+  // A start or an Operator is a habit too, and no ability shows it. The ones that a call is about always stay in the script.
+  const called = (p: UsualPerson) => about.some((l) => l[0] === 'usual' && l[3] === p.kind && l[5] === p.player && l[6] === p.agent);
+  for (const p of focus.people) {
+    if (p.side !== side || (p.kind !== 'op' && p.kind !== 'stand') || cast.get(p.player) !== p.agent || r() >= p.n / p.rounds) continue;
+    const l = ['usual', '', '', p.kind];
     const at = l[3] === 'op' ? operatorSpot(d, team, map, p) : null, place = l[3] === 'stand' ? p.what : at === null ? '' : d.maps[map].places[at].name,
       line = { t: 0, player: p.player, text: `${d.players[p.player] ?? p.player}: ${l[3] === 'op' ? 'Operator' : 'Start here'}${place ? ` at ${place}` : ''}` };
-    lines.unshift(line); must.add(line);
+    lines.unshift(line); if (called(p)) must.add(line);
   }
   const total = sites.reduce((n, s) => n + s.n, 0), letters = new Set(d.maps[map].places.filter((p) => p.kind === 'site').map((p) => p.name[0]));
   let site: string | null = null, x = r() * total;

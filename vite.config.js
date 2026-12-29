@@ -25,7 +25,8 @@ const localEvidence = (mode) => ({
 export default defineConfig(({ mode, command }) => ({
   base: './',
   // The page asks for the trained model only when it can be there.
-  define: { 'import.meta.env.VITE_HAS_MODEL': JSON.stringify(command === 'serve' || process.env.MODEL === 'on') },
+  // The same for the chat: a site without the server never asks for it, so no failed request shows in the console.
+  define: { 'import.meta.env.VITE_HAS_MODEL': JSON.stringify(command === 'serve' || process.env.MODEL === 'on'), 'import.meta.env.VITE_HAS_CHAT': JSON.stringify(command === 'serve' || process.env.CHAT_UI === 'on') },
   server: { proxy: { '/api/ask': 'http://127.0.0.1:8787' } },
   plugins: [react(), localEvidence(mode)]
 }));

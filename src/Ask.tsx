@@ -14,7 +14,7 @@ export function Ask({ active, spec, own }: { active: boolean; spec: Spec; own: b
   }[]>([]), [wrong, setWrong] = useState('');
   useEffect(
     () => {
-      if (active) fetch(URL).then((r) => (r.ok ? r.json() : null)).then((s) => setOn(!!s?.on), () => setOn(false));
+      if (active && import.meta.env.VITE_HAS_CHAT) fetch(URL).then((r) => (r.ok ? r.json() : null)).then((s) => setOn(!!s?.on), () => setOn(false));
     },
     [active]
   );

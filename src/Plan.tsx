@@ -5,10 +5,11 @@ import { starSay, type PlayerFile } from './player-logic.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { watchText, type MatchUp } from './Boo';
-import { draft, findHabits, proof, type Card, type CardKind, type Habit } from './cards.ts';
+import { draft, findHabits, nice, proof, type Card, type CardKind, type Habit } from './cards.ts';
 import { CLOUD9_GC, type MapData, type UsualData, type WatchData } from './data.ts';
 import { findUsual, usualProof, usualTitle } from './usual.ts';
 import { hasServer, list, LocalOnly, open, remove, save, type Plan, type Saved } from './plans.ts';
+import { castOf, inCast, onlyOn } from './match-plan.ts';
 import { only } from './plan-copy.ts';
 import { chatText, drillSteps, watchCsv, type Sheet } from './exports.ts';
 import { saveFile } from './save-file.ts';
@@ -329,15 +330,20 @@ export function PlanView({
     return h ? [aloneProof(data, live, h), facts, timing(live, h), SMOKES.has(h.ability) && 'The place is where they stood, not where the smoke landed.', !h.id.startsWith('many|') && againstUs(live, h)].filter(Boolean).join(' ') : facts;
   };
   const wayIns = useMemo(() => calls.map((_, i) => wayOf(data, ways, map, calls, plan.cards, i)), [data, ways, map, plan.cards]);
-  const covers = useMemo(() => coversFor(data, ways, people, team, map, wayIns, calls, five), [data, ways, people, team, map, wayIns, plan.cards, five]);
-  const short = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, people, team, map, wayIns[i]!, c.detail, covers[i], wayIns.find((w, k) => w && k !== i), true) : ''));
-  const ideas = calls.map((c, i) => (wayIns[i] ? smokeIdea(data, ways, people, team, map, wayIns[i]!, c, five, covers[i]) : null));
+  // One line-up for the whole plan: nothing about a player on another agent than the one in a call.
+  const cast = useMemo(() => castOf(calls), [plan.cards]), fit = useMemo(() => people.filter((x) => inCast(cast, x)), [people, cast]);
+  // Said once for the plan, for the players who also used another agent here.
+  const lineUp = [...cast].filter(([p, agent]) => onlyOn(data, `${team}|${map}|${(['attack', 'defend'] as const).find((sd) => data.playerRounds[`${team}|${map}|${sd}|${p}|${agent}`]) ?? 'defend'}`, p, agent)).map(([p, agent]) => `${data.players[p] ?? p} on ${nice(agent)}`),
+    andList = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]);
+  const covers = useMemo(() => coversFor(data, ways, fit, team, map, wayIns, calls, five), [data, ways, fit, team, map, wayIns, plan.cards, five]);
+  const short = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, fit, team, map, wayIns[i]!, c.detail, covers[i], wayIns.find((w, k) => w && k !== i), true, cast) : ''));
+  const ideas = calls.map((c, i) => (wayIns[i] ? smokeIdea(data, ways, fit, team, map, wayIns[i]!, c, five, covers[i]) : null));
   const auto = useMemo(() => jobsFor(data, live, team, map, calls, five, wayIns.map((w) => w?.from ?? null), covers), [data, live, team, map, plan.cards, five, wayIns, covers]);
   const jobs = auto.map((j) => {
     const own = plan.cards.find((c) => c.kind === 'job' && c.habit === `job|${j.player}`);
     return { ...j, post: (own && holdOf(own.detail)) ?? j.post, text: own ? own.detail : j.text, edited: !!own, drift: own ? jobDrift(own.detail, j.name, calls, five) : '' };
   });
-  const dangers = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, people, team, map, wayIns[i]!, c.detail, covers[i], wayIns.find((w, k) => w && k !== i)) : ''));
+  const dangers = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, fit, team, map, wayIns[i]!, c.detail, covers[i], wayIns.find((w, k) => w && k !== i), false, cast) : ''));
   // Boo reads the same calls and jobs to our players, with the coach's own words.
   const orders = JSON.stringify({ team, map, calls, jobs, spots: spotsOf(data, map, plan.cards), ways: wayIns.filter((w) => w !== null),
     onWays: calls.map((_, i) => (wayIns[i] ? onWay(data, live, ways, team, map, wayIns[i]!) : '')), careful: dangers, covers, foeWays: ways?.foes[`${team}|${map}`] ?? null, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
@@ -448,6 +454,7 @@ export function PlanView({
         <h3 className="part">{filled.length ? 'What they do, and what we do' : 'Your calls'}</h3>
         {!filled.length && known > 0 && <p>Nothing stood out in their {known} rounds here. Write your own call, or add
           one from Pe or Boo.</p>}
+        {lineUp.length > 0 && <p className="small lineup"><b>This plan expects {andList(lineUp)}.</b> These players also used another agent here. If they pick it, the call about them does not apply.</p>}
         <div className="cards">
           {calls.map((c, i) => {
             const h = habitOf(c), w = wayIns[i];

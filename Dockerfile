@@ -8,7 +8,8 @@ COPY src ./src
 COPY public ./public
 # Empty: no database, so plans stay in the visitor's browser. Use "." once the database is connected.
 ARG PLANS_API=
-RUN VITE_PLANS_API=$PLANS_API npx vite build
+# This image has the server beside the site, so the page may ask whether the chat is on.
+RUN VITE_PLANS_API=$PLANS_API CHAT_UI=on npx vite build
 
 FROM node:24-alpine
 WORKDIR /app/server

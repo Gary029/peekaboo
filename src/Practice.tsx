@@ -774,7 +774,7 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
           {held && <p className="small"><b>A "what if" to be ready for, not a forecast.</b> Here {name(held.x.player)} {held.seen && `waits at ${placeName(held.seen.place)} all round and `}sees up to about {SCOPE * 4} m
             over open ground, but not through a smoke. Both are our settings, and walls are approximate.</p>}
         </div>}
-        <div className="actions">
+        <div className="actions round-actions">
           <button type="button" className="main" onClick={again}>New round</button>
           <button type="button" onClick={() => (run?.hold ? setHolds100(tryHoldMany(foes, run, home)) : run ? setCalls100(tryCallMany(foes, run, home)) : setMany(tryMany(setup)))}>Try {MANY} rounds{run && ` of call ${run.call + 1}`}</button>
           <button type="button" onClick={() => onPractise(card())}>Put this round in the match plan</button>

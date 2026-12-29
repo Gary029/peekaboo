@@ -16,7 +16,7 @@ import { FEW, moveText } from './live-logic.ts';
 import { jobFor, SIDES, siteText, SMOKES, splitDo, weAttack, type Job } from './match-plan.ts';
 import { callText, stays, type Ask, type Orders } from './player-side.ts';
 import { rankSites, siteWhy } from './site-choice.ts';
-import { practise } from './my-page.ts';
+import { myPage, practise } from './my-page.ts';
 import { siteIn } from './sites.ts';
 import { spotText } from './spots.ts';
 import { lastNote, usualProof, usualTitle } from './usual.ts';
@@ -377,6 +377,9 @@ export function answerTopic(topic: Topic, q: Asked): Ask {
       const l = moves.filter((x) => x.m.rounds >= FEW && /^Mid\b/.test(places[x.m.place].name));
       return say(`${l.length ? `In the middle, expect ${top(onSide(l))}.` : 'We counted no clear habit of theirs in the middle.'}${is(/\bwe|i|our|who\b/) ? ' The plan puts nobody of us there: agree with your coach who looks first.' : ''}`); }
     case 'watch_for': if (h.place !== null) return answerTopic('at_site', q);
+      // The same as "Who I watch" on My page.
+      { const w = mine && !h.site && !h.foe ? myPage(d, {}, o, me, live)?.watch : null;
+        if (w) return say(`${w.title.replace(/ \(they (attack|defend)\)$/, ', when they $1')}. ${w.we.replace(`${mine!.name} (${nice(mine!.agent ?? '')}) leads.`, 'You lead.')}`); }
       return say(moves.length ? `Expect ${top(onSide(moves))}.${/They can read/.test(mine?.tell ?? '') && is(/\bmy|me\b/) ? '' : first && only !== 1 ? ` We still start at ${first.site}.` : ''}` : 'No habit of theirs stands out here.');
     case 'their_money': if (is(/\bpistols?\b/) && o.pistol?.length) return say(o.pistol.at(-1)!);
       return say(o.money || 'We have too few of their rounds to say what they buy.');

@@ -6,7 +6,7 @@ import { nice } from './cards.ts';
 import type { MapData } from './data.ts';
 import { Mic } from './Mic.tsx';
 import { DID_YOU_MEAN, hearPlayer, isEcho, jobText, type Orders } from './player-side.ts';
-import { ENOUGH_GOOD, TRIES } from './training.ts';
+import { afterTry, ENOUGH_GOOD, script, TRIES } from './training.ts';
 
 const MINE = 'peekaboo.mytries';
 const read = (k: string): Record<string, boolean[]> => {
@@ -32,7 +32,7 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
   say: (text: string) => void
 }) {
   const [all, setAll] = useState(() => read(MINE)), [told, setTold] = useState(''), [heard, setHeard] = useState(''), [near, setNear] = useState<string[]>([]),
-    last = useRef('');
+    last = useRef(''), [after, setAfter] = useState<string[]>([]);
   const job = orders.jobs.find((j) => j.player === me),
     // Another job is another training, so its tries start again.
     key = `${orders.team}|${orders.map}|${me}|${mark(job?.text ?? '')}`,
@@ -57,6 +57,7 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
     setTold('');
     setHeard('');
     setNear([]);
+    setAfter([]);
   }, [key]);
   const score = (l: boolean[]) => {
     const n = l.filter(Boolean).length;
@@ -70,12 +71,16 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
     if (done) return talk(score(tries));
     const next = [...tries, ok];
     write(next);
+    // Now the try is over, so the player may know what the others copied.
+    const side = live.moves[`${orders.team}|${orders.map}|defend`]?.length ? 'defend' as const : 'attack' as const;
+    setAfter(afterTry(data, orders.map, script(data, live, orders.sites ?? [], orders.team, orders.map, side, next.length, { calls: orders.calls.map((c) => c.habit ?? ''), people: orders.people ?? [] }), orders.calls, side));
     cheer();
     talk(next.length >= TRIES ? score(next) : `${ok ? 'Good.' : 'Okay, next one.'} ${next.length} of ${TRIES} done.`);
   };
   const undo = () => {
     if (!tries.length) return;
     write(tries.slice(0, -1));
+    setAfter([]);
     talk('Taken back.');
   };
   const tell = () => {
@@ -109,6 +114,7 @@ export function PlayerSide({ data, live, spike, orders, on, cheer, say, me, onMe
     {job && <>
       <div ref={box} className={`bubble${done && good >= ENOUGH_GOOD ? ' sure' : ''}`} aria-live="polite"><p className="job">{told
         || jobText(orders, me)}</p>{told && !told.includes(jobText(orders, me)) && <p className="small"><b>Your job:</b> {jobText(orders, me)}</p>}</div>
+      {after.length > 0 && <div className="after-try"><p className="small"><b>After try {tries.length}</b>, if your teammates used Boo's script for it:</p><ul className="facts">{after.map((x) => <li key={x}>{x}</li>)}</ul></div>}
       {heard && <p className="heard"><span>You: "{heard}"</span></p>}
       {near.length > 0 && <div className="tokens" role="group" aria-label="Did you mean">{near.map((q) => <button key={q}
         type="button"

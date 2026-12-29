@@ -3415,3 +3415,77 @@ details summary {
     margin-bottom: 6px;
   }
 }
+
+/* On a phone the header gives the screen back once somebody works in the app: one low row of scouts, one row of buttons. */
+@media (max-width: 760px) {
+  .roster.small {
+    height: 60px;
+  }
+
+  .roster.small .big {
+    display: none;
+  }
+
+  .roster.small canvas {
+    inset: 4px auto 4px 2px;
+    width: 42px;
+    height: calc(100% - 4px);
+  }
+
+  .roster.small .who {
+    inset: 8px 4px 8px 44px;
+    min-height: 0;
+    padding: 2px 6px;
+    border-radius: 8px;
+    justify-items: start;
+    text-align: left;
+  }
+
+  .roster.small .who b {
+    font-size: 13px;
+    line-height: 1.15;
+  }
+
+  .roster.small .who b span {
+    display: none;
+  }
+
+  .roster.small ~ .extra {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .roster.small ~ .extra .tomap {
+    padding-inline: 4px;
+    font-size: 13px;
+    line-height: 1.15;
+    min-height: 44px;
+    text-align: center;
+  }
+}
+
+/* Practice on a phone: the buttons for the round and their answer come first under the map, and the list of events is short. */
+@media (max-width: 760px) {
+  .arena .side {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .arena .side > .round-actions {
+    order: -3;
+    margin-top: 8px;
+  }
+
+  .arena .side > .many {
+    order: -2;
+  }
+
+  .arena .side > .ourcalls:first-of-type {
+    order: -1;
+  }
+
+  .arena .log {
+    max-height: 132px;
+    overflow-y: auto;
+  }
+}

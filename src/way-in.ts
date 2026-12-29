@@ -5,7 +5,7 @@ import type { Way, WaysFile } from '../pipeline/ways-types.ts';
 import { nice, type Card } from './cards.ts';
 import type { MapData, UsualPerson } from './data.ts';
 import { moveText } from './live-logic.ts';
-import { coverFor, onlyOn, OURS, ownTool, splitDo, weAttack, type Cover, type Ours } from './match-plan.ts';
+import { coverFor, onlyOn, OURS, ownTool, splitDo, weAttack, type Cover, type Ours, inCast, type Cast } from './match-plan.ts';
 import { holders } from './operator.ts';
 import { siteIn, siteOfPlace } from './sites.ts';
 import { lastNote, usualTitle } from './usual.ts';
@@ -111,10 +111,10 @@ function busiest(d: MapData, map: string, w: WayIn, was: (i: number) => number, 
 }
 /** The danger on the way that belongs on the call itself: somebody there early in half of the rounds, the Operator, or an ability they nearly always use there.
  * `said`: the words of the call, so that nothing is said twice. `short`: what to do, without the counts, for the call itself. Empty when we counted nothing like that. */
-export function careful(d: MapData, live: LiveData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, w: WayIn, said: string, covers: Cover[] = [], other?: WayIn | null, short = false): string {
-  const { was, n, all, crowded, op } = dangerAt(d, ways, people, team, map, w),
+export function careful(d: MapData, live: LiveData, ways: WaysFile | null, people: UsualPerson[], team: string, map: string, w: WayIn, said: string, covers: Cover[] = [], other?: WayIn | null, short = false, cast?: Cast): string {
+  const { was, n, all, crowded, op } = dangerAt(d, ways, people.filter((x) => inCast(cast, x)), team, map, w),
     /** A way is as busy as its busiest place. */ busy = (l: number[]) => Math.max(...l.map(was)),
-    used = (live.moves[`${team}|${map}|defend`] ?? []).filter((m) => w.steps.includes(m.place) && m.n >= m.rounds / 2 && m.n >= 5 && !(said.includes(d.players[m.player] ?? m.player) && said.includes(nice(m.ability)))).sort((a, b) => b.n / b.rounds - a.n / a.rounds).slice(0, 2),
+    used = (live.moves[`${team}|${map}|defend`] ?? []).filter((m) => inCast(cast, m) && w.steps.includes(m.place) && m.n >= m.rounds / 2 && m.n >= 5 && !(said.includes(d.players[m.player] ?? m.player) && said.includes(nice(m.ability)))).sort((a, b) => b.n / b.rounds - a.n / a.rounds).slice(0, 2),
     calm = waysTo(d, ways, map, w.site).filter((x) => x.place !== w.place && !x.steps.includes(w.place) && !w.steps.includes(x.place) && all >= 20 && busy(x.steps) <= n - all / 5).sort((a, b) => busy(a.steps) - busy(b.steps))[0];
   /** The agent, for a player who also plays another one here. */ const on = (m: typeof used[0]) => onlyOn(d, `${team}|${map}|defend`, m.player, m.agent),
     sure = used.filter((m) => !on(m));

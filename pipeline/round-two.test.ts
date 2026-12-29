@@ -6,11 +6,11 @@ import test from 'node:test';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import { hear } from '../src/listen.ts';
 import { fresh, type Now } from '../src/live-logic.ts';
-import { habitParts, holdOf, jobsFor, ourFive, pickCalls, splitDo, weAttack } from '../src/match-plan.ts';
+import { castOf, habitParts, holdOf, jobsFor, ourFive, pickCalls, splitDo, weAttack } from '../src/match-plan.ts';
 import { hearPlayer, type Orders } from '../src/player-side.ts';
 import { unplayed, type CallRun } from '../src/round.ts';
 import { siteIn } from '../src/sites.ts';
-import { script } from '../src/training.ts';
+import { afterTry, script } from '../src/training.ts';
 import { useModel } from '../src/understand.ts';
 import { coversFor, wayOf } from '../src/way-in.ts';
 import type { LiveData } from './live.ts';
@@ -99,4 +99,29 @@ test('a rewritten call about a teammate is the leader\'s to say, not to do', () 
   const five = ourFive(d, live, 'haven'), team = fly.team, calls = pickCalls(d, usual, live, team, 'haven', five, last).map((c, i) => (i ? c : { ...c, detail: c.detail.replace(/leads\. .*$/s, 'leads. gia smokes B first as a fake. Then go to C Site.') })),
     lead = five.find((p) => calls[0].detail.startsWith(p.name))!, job = jobsFor(d, live, team, 'haven', calls, five, calls.map(() => null), calls.map(() => [])).find((j) => j.player === lead.player)!;
   if (lead.name !== 'gia') assert.match(job.text, /say it to the team: gia smokes B first as a fake\./);
+});
+
+// From the reviewers who said what keeps the app under 8.
+test('a number beside a site letter is a count, and a question about the past is no report', () => {
+  assert.deepEqual(after('haven', 'attack', '3 A at 1:20').stand, { A: 3 });
+  assert.equal(after('haven', 'attack', '3 A at 1:20').t, 20);
+  assert.deepEqual(after('haven', 'attack', 'b 3').stand, { B: 3 });
+  const n = after('pearl', 'attack', 'How sure are you about the Turret at B Hall?');
+  assert.deepEqual([n.near, n.stand], [{}, {}]);
+});
+test('"my site" is our defence, and "who do I watch" says what My page says', () => {
+  assert.match(ask(fly, 'yunie', 'what if they stack my site'), /^You hold C Site/);
+  assert.match(ask(fly, 'yunie', 'who do I watch first'), /^Jazzyk1ns: Alarmbot from B Site, when they defend\. You lead\./);
+  assert.match(ask(fly, 'yunie', 'what util do I use first on attack'), /Curveball at A Long/);
+});
+test('a plan keeps one line-up: nothing about a player on another agent than the one in a call', () => {
+  for (const [t, m] of pairs) { const o = plan(t, m), cast = castOf(o.calls);
+    for (const c of o.calls) for (const [p, agent] of cast) for (const x of o.people ?? []) if (x.player === p && x.agent !== agent && x.kind === 'op')
+      assert.ok(!c.detail.includes(`${d.players[p]} often holds the Operator`) && !c.detail.includes(`${d.players[p]} sometimes holds the Operator`) || habitParts(c.habit)?.player === p, `${t} ${m}: ${c.detail}`); }
+  assert.doesNotMatch(sen.calls[0].detail, /battison often holds the Operator/);
+});
+test('after a try the player learns what the script showed and which line was right', () => {
+  const calls = fly.calls.map((c) => c.habit ?? ''), s = script(d, live, usual[`${fly.team}|haven`].sites, fly.team, 'haven', 'defend', 1, { calls, people: fly.people! }), l = afterTry(d, 'haven', s, fly.calls, 'defend');
+  assert.match(l[0], /^The script had: /);
+  assert.ok(l.slice(1).every((x) => /^Call \d: .+ (came, so the call was right|did not come\.)/.test(x)) && l.length >= 2, l.join(' | '));
 });

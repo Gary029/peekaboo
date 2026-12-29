@@ -50,6 +50,8 @@ function plainly({ h, me, o }: Asked): Topic | null {
   if (h.things.length && !h.call && !is(/\b(?:i|my|we|our)\b/) && is(/\bhow long\b|\bwhen\b/) && is(/\b(?:back|again|ready|recharge\w*)\b/)) return 'what_is_it';
   if (me && h.things.length && is(/\bmy\b/) && is(/\b(?:getting|gets?|is|being) (?:always )?(?:read|predicted|known)\b|\bthey (?:can )?(?:read|know|predict)\b/)) return 'read_me';
   if (me && is(/^ (?:so |and )*whom? do i trade\b/)) return 'who_do_i_trade';
+  if (me && is(/\bmy site\b/) && is(/\bthey\b/) && is(/\b(?:stack|rush|hit|push|come|flood|go)\w*\b/)) return 'they_rush';
+  if (me && is(/\b(?:what|which) (?:util\w*|abilit\w*|tools?) (?:do|should|must) i (?:use|throw)\b|\bmy first (?:util\w*|abilit\w*)\b/)) return 'my_ability';
   if (is(/\bplant\w*\b.*\b(?:fast\w*|quick\w*)\b/) && is(/\bthey\b/)) return 'they_speed';
   if (is(/\bgive up on\b/) && is(/\bwhen\b/)) return 'call_failed';
   if (h.mate && h.call && is(/\bsmok/) && !is(/\b(?:who|i|my|me)\b/)) return 'mate_job';

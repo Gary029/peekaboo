@@ -207,7 +207,7 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     setEars('');
   };
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}api/ask`).then((r) => (r.ok ? r.json() : null)).then(
+    if (import.meta.env.VITE_HAS_CHAT) fetch(`${import.meta.env.BASE_URL}api/ask`).then((r) => (r.ok ? r.json() : null)).then(
       (s) => setAi(!!s?.on),
       () => {}
     );
@@ -519,7 +519,7 @@ function Training({ me, orders, spike, data, live, usual, match: { team, map }, 
     {told && <p className="small" role="status">Boo: {told}</p>}
     {shown && !done && <><p className="small">Only for the teammates who copy them.</p>
       <ul className="facts">{s.site && <li><b>Go to {s.site}</b></li>}{s.lines.map((l, i) => <li key={i}
-        className={t !== null && t >= l.t ? 'past' : ''}><b>{l.t} s in</b> {l.text}
+        className={t !== null && t >= l.t ? 'past' : ''}><b>{l.t ? `${l.t} s in` : 'At the start'}</b> {l.text}
       </li>)}{!s.lines.length && <li>Nothing special this time. Play a normal round.</li>}</ul>
     </>}
     <p className="small">These are made-up rounds from real counts, not copies of one round. Each ability comes up about

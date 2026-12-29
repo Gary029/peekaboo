@@ -48,6 +48,8 @@ function holders(o: Orders, site: string, mine: Orders['jobs'][number] | undefin
 
 /** The answer out of the plan, or null when the plan has none: then Boo goes on as before. */
 export function planFirst({ d, o, me, h }: Asked): string | null {
+  // "What if they stack my site": my site is on defence, so this is not about our calls.
+  if (/\bmy site\b/.test(h.t) && /\bthey\b/.test(h.t)) return null;
   const mine = o.jobs.find((j) => j.player === me), theyAttack = h.side ? h.side === 'defend' : o.board?.side === 'attack',
     // "Who watches Garage?": the one who stays there.
     watcher = h.spots.length === 1 && /\bwho (?:is |will |should )?(?:watch|cover|hold|look|guard|stay)\w*\b/.test(h.t) ? o.calls.flatMap((c, i) => o.jobs.flatMap((j) => { const at = stays(o, j.player, i); return at && at === d.maps[o.map].places[h.spots[0]].name && (!h.call || h.call === i + 1) ? [`Call ${i + 1}: ${j === mine ? 'you watch' : `${j.name} watches`} ${at}, while the others go.`] : []; })) : [];

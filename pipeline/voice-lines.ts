@@ -6,7 +6,7 @@ import { nice } from '../src/cards.ts';
 import { CLOUD9_GC, type MapData, type UsualData } from '../src/data.ts';
 import { lossSay, type LookBackFile } from '../src/look-back-logic.ts';
 import { starSay } from '../src/player-logic.ts';
-import { jobsFor, ourFive, pickCalls } from '../src/match-plan.ts';
+import { castOf, jobsFor, ourFive, pickCalls } from '../src/match-plan.ts';
 import { lostPistolSay, pistolWins } from '../src/pistol-logic.ts';
 import { callText, hearPlayer } from '../src/player-side.ts';
 import { NO_BUTTON, TOPICS, type Topic } from '../src/boo-topics.ts';
@@ -93,7 +93,7 @@ export function voiceLines(): Map<string, string> {
       jobsFor(d, live, team, map, calls, ours, other.map((y) => y?.from ?? null), coversFor(d, ways, usual[key]?.people ?? [], team, map, other, calls, ours)).forEach((j) => say(`${j.name}, ${j.text}`)); }));
     const orders = {
       team, map, calls, jobs, ways: at.filter((w) => w !== null), onWays: at.map((w) => (w ? onWay(d, live, ways, team, map, w) : '')),
-      careful: at.map((w, i) => (w ? careful(d, live, ways, usual[key]?.people ?? [], team, map, w, calls[i].detail, covers[i], at.find((y, k) => y && k !== i)) : '')), covers,
+      careful: at.map((w, i) => (w ? careful(d, live, ways, usual[key]?.people ?? [], team, map, w, calls[i].detail, covers[i], at.find((y, k) => y && k !== i), false, castOf(calls)) : '')), covers,
       foeWays: ways.foes[key], people: usual[key]?.people ?? [], sites: usual[key]?.sites,
       pistolWins: pistolWins(read('pistol'), team), lostPistol: lostPistolSay(read('pistol')),
       star: starSay(d, team, read('players')), lossSay: lossSay(lookBack.entries[key], live.meetings[team], map, d.maps[map].name)
