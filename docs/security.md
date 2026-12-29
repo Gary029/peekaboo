@@ -40,4 +40,3 @@ Checked on 29 December 2026, on the code of that day. This page lists what was l
 - The limits are counted in the server's memory. With more than one copy of the server, each copy counts for itself.
 - Anyone who has the link to a shared plan can read it. Do not put private notes in a shared plan.
 - The table of shared plans has no clean-up. On a public server, old plans should be removed by hand or by a scheduled job.
-- The automated checks on GitHub use actions by version tag, not by fixed commit.

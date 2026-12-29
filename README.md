@@ -4,7 +4,7 @@
 
 **Peekaboo helps VALORANT coaches and players turn what an opponent usually does into an answer the team can practise.** It is shown on real matches of Cloud9's Game Changers team (2026 season).
 
-**Does a habit come back?** In the team's next match, a habit found this way came back in **57% of rounds**. Players of other teams on the same agent did the same thing in 30%. That is from 1,223 habits in 472 matches, and the weaker results are published too: [all results](docs/RESULTS.md).
+**Does a habit come back?** Across 1,223 habits in 472 matches, a habit found this way came back in **57% of the rounds** of the team's next match, on average. Players of other teams on the same agent did the same thing in 30% ([numbers](public/results/habit-check.json), [how they are counted](pipeline/habit-check.ts)). The weaker results are published too: [all results](docs/RESULTS.md).
 
 [![checks](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml/badge.svg)](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml)
 Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1. It works on your computer today; an online version is coming.
@@ -24,7 +24,7 @@ In VALORANT, two teams of five play short rounds. One team attacks and tries to 
 
 **Would we have seen it coming?** Cloud9 GC lost to FlyQuest Red on Haven, 9:13, on 20 July 2026. The matches before it already showed 5 habits, and 4 came back. Not always: on Pearl, another opponent's habit fell from 17 of 30 rounds to fewer than 5 of 8. Knowing a habit does not win a match, but it gives the team something to prepare.
 
-**Can a coach check it?** Yes. Every ability habit has a list of the matches behind it, with the date, the opponent and the count. On a computer with the licensed match data, it also lists every round with the round clock, including the rounds where the habit did not come.
+**Can a coach check it?** Yes. Every ability habit has a list of the matches behind it, with the date, the opponent and the count (a count of 1 to 4 is hidden, to protect the licensed data). On a computer with the licensed match data, it also lists every round with the round clock, including the rounds where the habit did not come.
 
 The three scouts turn a habit into work:
 
@@ -64,7 +64,7 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 
 | Criterion | Where to look |
 | --- | --- |
-| Technological Implementation | A pipeline that reads 857 matches, two small models trained by our own code, tests on later matches, and more than 350 automatic tests. How we used JetBrains tools is below, with [eight mistakes we caught](AI_SHOWCASE.md) |
+| Technological Implementation | A pipeline that reads 857 matches, two small models trained by our own code, tests on later matches, and more than 400 automatic tests. How we used JetBrains tools is below, with [eight mistakes we caught](AI_SHOWCASE.md) |
 | Design | One choice of opponent and map drives the plan, the player pages, the practice and Boo. The map follows it too, and has its own filters for a closer look. All 3D art is ours, made in code |
 | Potential Impact | Habits are tested on later matches, below. Among Game Changers teams they came back in 58% of rounds, against 31% for other teams |
 | Quality of the Idea | One habit goes from a number, to a call, to a drill where teammates copy it and sometimes leave it out |
@@ -99,12 +99,12 @@ In the tests below, everything learns from earlier matches and is tested on late
 | --- | --- | --- |
 | Counting past rounds | 24% | 73% |
 | Boo's small model (logistic regression) | **40%** | **79%** |
-| **The public version**, by counting: abilities, and where their biggest group stands | **51%** | **76%** |
+| **The public version**, by counting: abilities, and where their biggest group stands | **50%** | **76%** |
 | Boo with its trained model, told the same | **54%** | **78%** |
 
 The last two rows are Boo's real answers, with the same rule as in the app. The trained model stays out of this repository because of the data licence, so a copy you build is the public version.
 
-**How the match data is protected:** the licence allows total results, but no match data. So the practice bots' files hide every number under 5: a small number in one match can point to a single round. The same goes for a habit in a player's last match. Some short lists do name single rounds, so that people can find and watch them: the date, the opponent, the round number, who won, and the one play it is about (the player, the agent, the ability or gun, the place and the second). Nothing else about the round is there. You can still choose which matches the bots learn from. The gaps are filled with what players of that agent usually do, so the bots are a little less exact. [The rule, the cost and the other files](docs/DATA.md#what-we-hide-in-the-bot-files).
+**How the match data is protected:** as we read the licence, it allows total results, but no match data. The organisers have not reviewed this reading. So the practice bots' files hide every number under 5: a small number in one match can point to a single round. The same goes for a habit in a player's last match. Some short lists do name single rounds, so that people can find and watch them: the date, the opponent, the round number, who won, and the one play it is about (the player, the agent, the ability or gun, the place and the second). Nothing else about the round is there. You can still choose which matches the bots learn from. The gaps are filled with what players of that agent usually do, so the bots are a little less exact. [The rule, the cost and the other files](docs/DATA.md#what-we-hide-in-the-bot-files).
 
 Boo stays quiet when it is not sure, so "names a site" is how often it gives an answer. This test has only rounds with a plant, and every ability and kill was known. We do not claim that it wins rounds, and no Cloud9 coach has used it yet. Boo is for training and for watching other matches: Riot's event rules do not allow such tools in official matches. [All results, including the weak ones](docs/RESULTS.md).
 
@@ -129,6 +129,7 @@ flowchart LR
 | [`server/`](server/README.md) | Optional: saved plans, and read-only tools for AI (MCP) |
 | [`docs/`](docs) | Method, results, task files, reviews and the build log |
 | [`scripts/`](scripts) | The match-data guard and the browser checks |
+| [`stop/`](stop) | Optional, for hosting on Google Cloud: a small function that turns billing off when a budget is reached |
 
 Check it yourself: `npm test`, then `npm run build`. Working on the code, or an AI agent? Start with [AGENTS.md](AGENTS.md).
 
