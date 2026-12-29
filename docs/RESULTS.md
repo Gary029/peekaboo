@@ -12,6 +12,7 @@ Each test learns from earlier matches and is checked on later ones. The numbers 
 | Do players keep taking the first fight? | Barely. 207 habits: 47% of rounds before, 31% in the next match, 26% for others on the same agent |
 | Is Boo's small model better than counting? | Yes, on all four maps. In 349 later matches it named a site in 40% of moments and was right 79% of the time. Counting alone: 24% and 73%. Only rounds with a plant are in this test, and every ability and kill was known |
 | Does it help to tell Boo where they stand? | Yes. With only their biggest group told ("three at A"), Boo named a site in 54% of the same moments and was right 79% of the time; with all attackers told, 50% and 81%. Told five seconds late: 53% and 77%. Ten seconds late it helped no more than nothing, so Boo forgets positions after five seconds. Boo now says the average of the model and the counts of the group, so the answer and the count under it cannot be far apart. With the app's own rule for signs that do not agree, that is 54% and 78%. It is about as good as the model alone, not better. The public version has no trained model. It counts the group, or the abilities when the group is too rare: 51% and 76% |
+| Does Boo understand short reports typed in a hurry? | About half of them, on words it never saw. People who had not seen the code wrote rounds of five short inputs ("3 b", "got won back", "fifty five on the clock") with the state a perfect listener would hold. On three such sets of 80, the whole state was right after 64%, 49% and 54% of the inputs. Before the reader in `src/round-read.ts` it was 53%, 38% and 33%. One wrong input spoils the rest of its round, so single facts are right more often: the clock 95% to 100%, who is alive 74% to 95%. |
 | Do the plain counts hold up? | Asked at 15, 25, 35 and 45 seconds in later matches: when they named a site and the spike went down, it was that site 74% of the time (3,272 answers). Always saying the most common site: 56%. In 39% of those answers there was no plant |
 | Do they start in the same place? | 1,789 habits: 41% before, 29% next, 17% for others |
 | Does the same player hold the Operator? | 530 habits: 32% before, 22% next, 4% for others |
@@ -35,7 +36,7 @@ The same is true for set-ups such as traps. Seen in the round, each kind costs t
 - Unusual does not mean good, and we have not shown that any of this wins rounds.
 - An earlier version of the surprise score had already been checked on 2026 matches, so that year was not fully unseen.
 - No Cloud9 coach or player has used it yet.
-- Boo misses or misreads many unusual questions. It then says that it is not sure, or shows buttons.
+- Boo misses or misreads many unusual questions. It then says that it is not sure, or shows buttons. For short reports during a round it shows what it understood after every input, so a wrong number can be seen and said again.
 
 ## Notes on some checks
 

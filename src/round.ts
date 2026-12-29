@@ -184,9 +184,11 @@ export function runOfCall(g: MapInfo, floor: Floor, o: CallOrders, w: { call: nu
   return { call: w.call, site: w.site, place, names: o.jobs.map((j) => j.name), agents: o.jobs.map((j) => j.agent ?? undefined), first, watcher: i >= 0 && at >= 0 ? { i, at: said![2] } : null, peek,
     stops: o.jobs.map((_, k) => (k === i && at >= 0 ? [siteCell(g, floor, at)] : way)),
     look: before && door >= 0 ? { site: before.site, at: g.places[door].name, cell: siteCell(g, floor, door) } : null,
-    casts: !o.covers?.[w.call]?.length ? siteSmokes(o, w.call, w.site, siteCell(g, floor, place)) : o.covers[w.call].flatMap((c) => { const who = o.jobs.findIndex((j) => j.player === c.player), p = spotOf(c.place);
+    // Every job is played: the smoke or flash for a dangerous place, and the site smokes that stand in the jobs.
+    casts: [...(o.covers?.[w.call] ?? []).flatMap((c) => { const who = o.jobs.findIndex((j) => j.player === c.player), p = spotOf(c.place);
       return who < 0 || p < 0 ? [] : [{ who, name: o.jobs[who].name, ability: c.ability, place: c.place, cell: siteCell(g, floor, p), smoke: c.smoke,
-        seconds: c.smoke ? counterOf(c.ability.toLowerCase().replace(/ /g, '-'))?.seconds ?? 15 : BLIND }]; }) };
+        seconds: c.smoke ? counterOf(c.ability.toLowerCase().replace(/ /g, '-'))?.seconds ?? 15 : BLIND }]; }),
+      ...siteSmokes(o, w.call, w.site, siteCell(g, floor, place)).filter((x) => x.who !== i && !(o.covers?.[w.call] ?? []).some((c) => c.player === o.jobs[x.who].player && c.ability === x.ability))] };
 }
 const attackLine = (j: CallOrders['jobs'][number]) => j.text?.split('\n').find((l) => l.startsWith('On attack')) ?? '';
 /** A call that names no exact place for a smoke: then the ones whose job is to smoke that site do it there. */
@@ -411,7 +413,7 @@ export const MANY = 100;
 /** Many rounds of one of our calls, only those that suit it, each with and without our smokes and flashes.
  * `seen`: rounds in which their Operator sees one of us from far. `later`, `blind`, `same`: what our abilities did to the first enemy on the way. */
 export function tryCallMany(s: Setup, c: CallRun, home: number, rounds = MANY) {
-  const out = { rounds: 0, tried: 0, casts: 0, met: 0, seen: 0, seenBare: 0, later: 0, blind: 0, same: 0, firsts: [] as Meet[], early: 0, quiet: 0 };
+  const out = { rounds: 0, tried: 0, casts: 0, met: 0, metBare: 0, seen: 0, seenBare: 0, later: 0, blind: 0, same: 0, firsts: [] as Meet[], early: 0, quiet: 0 };
   const firstOf = (l: Meet[]) => l.filter((m) => m.ours !== c.watcher?.i).sort((x, y) => x.t - y.t)[0], fixed = c.peek?.wait ? null : pathsOfCall(c, home, s.floor, s.g.near);
   for (let seed = 1; out.rounds < rounds && out.tried < 8 * rounds; seed++) {
     const a = fixed ?? actCall(s, c, home, seed), r = playRound({ ...s, plan: a.paths, casts: a.casts }, seed, false);
@@ -420,6 +422,7 @@ export function tryCallMany(s: Setup, c: CallRun, home: number, rounds = MANY) {
     const bare = a.casts.length ? playRound({ ...s, plan: a.paths, casts: undefined }, seed, false).meets : r.meets, x = firstOf(r.meets), y = firstOf(bare);
     out.rounds++; out.casts = Math.max(out.casts, a.casts.length);
     if (x) { out.met++; out.firsts.push(x); }
+    if (y) out.metBare++;
     if (r.meets.some((m) => m.far)) out.seen++;
     if (bare.some((m) => m.far)) out.seenBare++;
     if (y && (!x || x.t > y.t)) out.later++; else if (x?.blind) out.blind++; else { out.same++; if (!x) out.quiet++; }

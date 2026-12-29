@@ -11,6 +11,7 @@ import { hearPlayer, type Orders } from '../src/player-side.ts';
 import { unplayed, type CallRun } from '../src/round.ts';
 import { siteIn } from '../src/sites.ts';
 import { afterTry, script } from '../src/training.ts';
+import { laterMoves, laterText } from '../src/later.ts';
 import { useModel } from '../src/understand.ts';
 import { coversFor, wayOf } from '../src/way-in.ts';
 import type { LiveData } from './live.ts';
@@ -126,3 +127,10 @@ test('after a try the player learns what the script showed and which line was ri
   assert.ok(l.slice(1).every((x) => /^Call \d: .+ (came, so the call was right|did not come\.)/.test(x)) && l.length >= 2, l.join(' | '));
 });
 test('with no name chosen, Boo never says "you" for a teammate\'s trade', () => assert.doesNotMatch(ask(fly, '', 'who trades gia'), /\byou trade\b/));
+test('a call can say what they do later in a round, only where we counted it five times or more', () => {
+  let some = 0;
+  for (const [t, m] of pairs) for (const side of ['attack', 'defend'] as const) { const l = laterMoves(live, t, m, side);
+    for (const x of l) assert.ok(x.t[1] >= 20 && x.n >= 5 && x.rounds >= 10 && x.n / x.rounds >= 0.25, `${t} ${m}`);
+    if (l.length) { some++; assert.match(laterText(d, live, t, m, side, null), /usually \d+ to \d+ seconds in \(\d+ of \d+ rounds\)\.$/); } }
+  assert.ok(some > 5 && some < 40, String(some));
+});

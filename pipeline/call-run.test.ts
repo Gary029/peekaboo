@@ -52,12 +52,14 @@ test('call 2 starts at C, and we switch in a round where C is full', () => {
   assert.match(said.at(-1)!, /sarie (?:met|watched)/);
 });
 test('the coach writes a smoke, and it is played before the flash of the plan', () => {
-  assert.deepEqual(play().run.casts.map((c) => c.name), ['yunie']);
+  // The flash for A Long, and the site smoke that stands in gia's job.
+  assert.deepEqual(play().run.casts.map((c) => `${c.name} ${c.place}`), ['yunie A Long', 'gia A Site']);
   const { run, acted, covers } = play('gia smokes A Long first.');
   assert.deepEqual(run.casts.map((c) => [c.name, c.smoke, c.place]), [['gia', true, 'A Long'], ['yunie', false, 'A Long']]);
   assert.ok(acted.casts[0].t < acted.casts[1].t && acted.casts[0].t >= acted.switchAt!);
   assert.match(careful(d, live, ways, people, team, map, at[1]!, '', covers[1]), /gia uses Dark cover at A Long, then yunie uses Curveball there\. After that marceline goes in\./i);
-  for (const no of ['gia smokes the Moon first.', 'sarie smokes A Long.', 'nobody smokes A Long.']) assert.equal(play(no).run.casts.length, 1, no);
+  // Words that name no real place or no smoke add nothing: only the plan's flash and the site smoke of a job are played.
+  for (const no of ['gia smokes the Moon first.', 'sarie smokes A Long.', 'nobody smokes A Long.']) assert.ok(play(no).run.casts.every((c) => `${c.name} ${c.place}` === 'yunie A Long' || `${c.name} ${c.place}` === 'gia A Site'), no);
 });
 test('a smoke hides and a flash blinds, only near them and only while they last', () => {
   const row = { cols: 12, rows: 1, outline: Array.from({ length: 12 }, (_, i) => i), near: Array(12).fill(0) }, f = new Floor(row), us = [[0, 1, 2, 3, 4, 5]], foe = [[6, 6, 6, 6, 6, 6]];

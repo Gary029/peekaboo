@@ -25,6 +25,7 @@ export type Orders = {
   /** The way into the site, for each attack call that has one. */ ways?: WayIn[];
   /** What we counted of theirs on each of those ways. */ onWays?: string[];
   /** The danger on each of those ways, when there is one. */ careful?: string[];
+  /** What they do later in a round, for each call, when we counted such a habit. */ later?: string[];
   /** Who smokes or flashes which place first, for each call. */ covers?: Cover[][];
   /** Which way they come, and where they stand early. */ foeWays?: FoeWays | null;
   /** The counts behind each call. */ proofs?: string[];

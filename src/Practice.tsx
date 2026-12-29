@@ -787,6 +787,7 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
           <h3>Call {run.call + 1} in {calls100.rounds} rounds</h3>
           {calls100.early > 0 && <p><b>In {calls100.early} rounds their Operator saw one of us before we could switch.</b> Look from another place first, or smoke that view.</p>}
           {!calls100.rounds ? <p>None of {calls100.tried} rounds fits this call{calls100.early > 0 ? '.' : '. Choose other matches or agents.'}</p> : <>
+            <p className="headline"><b>We reached {run.site} without meeting anybody on the way in {calls100.rounds - calls100.met} of {calls100.rounds} rounds{calls100.casts > 0 && `, and in ${calls100.rounds - calls100.metBare} of ${calls100.rounds} without our abilities`}.</b></p>
             {held && <><p><b>{name(held.x.player)}'s Operator sees one of us from far:</b></p>
               <div className="bars">{([[calls100.casts ? 'With our abilities' : 'As the call is now', calls100.seen], ...(calls100.casts ? [['Without them', calls100.seenBare]] : [])] as [string, number][]).map(([l, n]) =>
                 <div key={l}><span style={{ width: `${(100 * n) / calls100.rounds}%` }} /><i>{l}: {n} of {calls100.rounds} rounds</i></div>)}</div>

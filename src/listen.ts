@@ -1,6 +1,7 @@
 // Turns what a coach says into the state of the round. Simple rules in this browser: nothing is guessed, and the page shows what was understood.
 import { CLOUD9_GC, type MapData } from './data.ts';
 import { fresh, lettersFor, putAt, type Now } from './live-logic.ts';
+import { readFacts } from './round-read.ts';
 import { STAND_FOR } from './site-model.ts';
 
 /** Speech tools write the site letters and short calls as normal words: "rush being", "C3V4", "called to". This puts them back.
@@ -65,7 +66,20 @@ export type Heard = {
   /** A question about a moment that is not there yet, such as "after the plant". Only the answer uses it. */ about?: Now
 };
 
+/** What somebody said or typed, as the new state of the round. Short facts are read part by part first (round-read.ts), the older rules read what is left. */
 export function hear(d: MapData, map: string, before: Now, said: string): Heard {
+  const read = readFacts(d, map, said, before);
+  if (!read.facts.length && !read.times.length && (read.rest === said || read.asks)) return hearRest(d, map, before, read.asks ? said : read.rest);
+  // The clock first, so that a new round is known before anything is counted.
+  const clock = read.times.length ? hearRest(d, map, before, read.times.join(' ; ')) : null, old = hearRest(d, map, clock?.now ?? before, read.rest);
+  let now = old.now; const mine: string[] = [];
+  for (const f of read.facts) { const r = f(now); now = r.now; for (const x of r.heard) if (!/ of us, /.test(x) || !mine.some((y) => / of us, /.test(y))) mine.push(x); else mine[mine.findIndex((y) => / of us, /.test(y))] = x; }
+  // The older rules ask for a place or a number that the parts above already gave.
+  const lives = mine.some((x) => / of us, /.test(x)), given = read.facts.length > 0,
+    heard = [...(clock?.heard ?? []), ...old.heard.filter((x) => !(given && /^(?:I did not hear the place|I need a place|Nothing new|Asking about)/.test(x)) && !(lives && / of us, /.test(x))), ...mine];
+  return { ...old, now, heard, ask: old.ask || read.asks || !!clock?.ask || heard.length > 0 };
+}
+function hearRest(d: MapData, map: string, before: Now, said: string): Heard {
   let t = plain(said).replace(/\bno (?:1|one)\b/g, 'nobody').replace(/\bplan b\b/g, 'second plan'),
     now: Now = {
       ...before,

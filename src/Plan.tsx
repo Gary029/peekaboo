@@ -10,6 +10,7 @@ import { CLOUD9_GC, type MapData, type UsualData, type WatchData } from './data.
 import { findUsual, usualProof, usualTitle } from './usual.ts';
 import { hasServer, list, LocalOnly, open, remove, save, type Plan, type Saved } from './plans.ts';
 import { castOf, inCast, onlyOn } from './match-plan.ts';
+import { laterText } from './later.ts';
 import { only } from './plan-copy.ts';
 import { chatText, drillSteps, watchCsv, type Sheet } from './exports.ts';
 import { saveFile } from './save-file.ts';
@@ -345,10 +346,12 @@ export function PlanView({
     const own = plan.cards.find((c) => c.kind === 'job' && c.habit === `job|${j.player}`);
     return { ...j, post: (own && holdOf(own.detail)) ?? j.post, text: own ? own.detail : j.text, edited: !!own, drift: own ? jobDrift(own.detail, j.name, calls, five) : '' };
   });
+  // What comes later in a round, for the few opponents with such a habit: near our site when we attack, anywhere when we defend.
+  const later = calls.map((c) => (c.title.trim() ? laterText(data, live, team, map, weAttack(c.title) ? 'defend' : 'attack', weAttack(c.title) ? siteIn(splitDo(c.detail)[0]) : null, cast) : ''));
   const dangers = calls.map((c, i) => (wayIns[i] ? careful(data, live, ways, fit, team, map, wayIns[i]!, c.detail, covers[i], wayIns.find((w, k) => w && k !== i), false, cast) : ''));
   // Boo reads the same calls and jobs to our players, with the coach's own words.
   const orders = JSON.stringify({ team, map, calls, jobs, spots: spotsOf(data, map, plan.cards), ways: wayIns.filter((w) => w !== null),
-    onWays: calls.map((_, i) => (wayIns[i] ? onWay(data, live, ways, team, map, wayIns[i]!) : '')), careful: dangers, covers, foeWays: ways?.foes[`${team}|${map}`] ?? null, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
+    onWays: calls.map((_, i) => (wayIns[i] ? onWay(data, live, ways, team, map, wayIns[i]!) : '')), careful: dangers, later, covers, foeWays: ways?.foes[`${team}|${map}`] ?? null, proofs: calls.map(evidence), people, sites: usual[`${team}|${map}`]?.sites, money,
     star: standing ? starSay(data, team, standing) : '', lossSay: lossSay(lookBack?.entries[`${team}|${map}`], live.meetings[team], map, data.maps[map]?.name ?? map),
     pistol: pistol && data.maps[map] ? pistolLines(data, pistol, team, map) : [], pistolWins: pistol ? pistolWins(pistol, team) : undefined, lostPistol: pistol ? lostPistolSay(pistol) : undefined });
   useEffect(() => onOrders(JSON.parse(orders) as Orders), [orders]);
@@ -470,7 +473,7 @@ export function PlanView({
             if (!editing && !c.title.trim()) return null;
             return <Call key={i} n={i + 1} editing={editing}
               map={h || w ? (to) => <div className="mini"><MiniMap g={data.maps[map]} place={h?.place} to={h?.side === 'attack' ? null : to} way={w?.line} /><MiniKey to={h?.side === 'attack' ? null : to} way={!!w} spot={!!h} /></div> : undefined}
-              way={<>{editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {w.names.join(', ')}.</p>}{dangers[i] && <p className="danger"><b>Careful:</b> {editing ? dangers[i] : short[i]}</p>}{ideas[i] && splitDo(c.detail)[0].length + ideas[i]!.length < WE && <p className="idea"><b>For the Operator:</b> {ideas[i]} <button type="button" className="link"
+              way={<>{editing ? wayPicker(i) : w && <p className="way-in"><b>Way in:</b> {w.names.join(', ')}.</p>}{dangers[i] && <p className="danger"><b>Careful:</b> {editing ? dangers[i] : short[i]}</p>}{later[i] && <p className="small later"><b>Later in the round:</b> expect {later[i]}</p>}{ideas[i] && splitDo(c.detail)[0].length + ideas[i]!.length < WE && <p className="idea"><b>For the Operator:</b> {ideas[i]} <button type="button" className="link"
                 onClick={() => { const [we, no] = splitDo(c.detail); edit(i, { detail: joinDo(`${we} ${ideas[i]}`.trim(), no) }); }}>Add it to call {i + 1}</button></p>}</>} why={siteReason(i, siteShort)} whyMore={siteReason(i)} careful={short[i]} wayMore={w ? `${wayProof(w)} ${dangers[i] ? dangers[i] : onWay(data, live, ways, team, map, w)}` : ''} home={h ? siteOfPlace(data, map, h.place) : null}
               before={i === 1 && weAttack(c.title) && weAttack(calls[0].title) && c.title.trim() ? siteIn(splitDo(calls[0].detail)[0]) : null} five={five} card={c} seen={seenIn(c)} proof={evidence(c)} more={extra(c)}
               says={c.habit.startsWith(PLAIN) ? 'Our plan' : weAttack(c.title) ? 'Watch for' : h && inMost(h) ? 'We expect' : 'If we see'} onChange={(x) => edit(i, x)}
