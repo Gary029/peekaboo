@@ -22,3 +22,6 @@ stl-hackathon-2026-grid-starter/
 
 # Team guide: sent to teammates directly, not published
 /docs/TEAM.md
+
+# The 3D pieces of the one-page PDF are made by a script (docs/one-page/README.md), so they are not kept here
+/docs/one-page/parts/

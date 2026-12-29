@@ -25,6 +25,17 @@ Our answer: **one agent builds, another one checks, and a sample of the numbers 
 
 **5. Junie reviews Claude too.** A read-only [Junie agent](.junie/agents/data-reviewer.md) read code that Claude Code wrote and could not change it. The findings and our answers are in [docs/reviews](docs/reviews).
 
+## One review, from finding to test
+
+Claude Code wrote the pistol-round screen. Junie's read-only reviewer then read the code and reported ten points ([the review](docs/reviews/04-junie-reviews-pistol.md)). The first one:
+
+| Step | What happened |
+| --- | --- |
+| **Finding** | A match that ends 13-0 stops right after round 13. The code needed rounds 14 and 15 to exist, so the second pistol round of such a match was dropped without a word. |
+| **Fix** | [`halvesOf` in `pipeline/pistol.ts`](pipeline/pistol.ts) keeps the pistol round and stores "unknown" for the two rounds that were never played. |
+| **Test** | [`pipeline/pistol.test.ts`](pipeline/pistol.test.ts): "a match that ends 13-0 keeps its second pistol". It builds such a match and expects four lines, two for each team. |
+| **Effect** | No published number changed. The fault would have shown only in a match that ends 13-0. |
+
 ## Eight mistakes we caught
 
 - **A player compared with themselves.** After a change of team, a player's old rounds counted as "others". Junie found this in the new playstyle numbers, and also that our first test could see later matches. After both fixes, two kinds of label no longer held up, so we removed them.

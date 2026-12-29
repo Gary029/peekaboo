@@ -2,6 +2,8 @@
 
 Peekaboo is a VALORANT scouting app: a React and three.js website (`src/`), scripts that turn match data into counts (`pipeline/`), and an optional Node server (`server/`). TypeScript runs directly in Node, with no build step for scripts. Import local files with their `.ts` ending.
 
+Who it is for: coaches and players of a VALORANT team. Words of the game and of this project are in [docs/GLOSSARY.md](docs/GLOSSARY.md). Needs Node 22.18 or newer.
+
 ## Commands
 | To do this | Run |
 | --- | --- |
@@ -13,6 +15,8 @@ Peekaboo is a VALORANT scouting app: a React and three.js website (`src/`), scri
 | Check the screens | `python scripts/browser-checks.py`, then again with `375` for a phone. Needs Python with Playwright |
 | Test the whole app like a user | `python scripts/e2e-check.py all <folder>`: 182 checks in about a minute. Needs the app on 5180 and the plan server on 8787 with a test database, never the real one |
 | Look for match data | `npm run check:data` |
+| Try the habit test on made-up matches | `npm run sample` (no match data needed) |
+| Open every screen of the built site | `npm run build`, then `python scripts/smoke.py` |
 
 One browser check alone: start `npm run dev -- --port 5180`, then `python scripts/live-browser-check.py 1280` (and `375`). Make sure port 5180 serves your copy, not another one.
 
@@ -32,18 +36,37 @@ Playwright's own Chromium freezes on the browser's speech feature. Switch `Speec
 | Boo: what a question means, and its answer | `src/boo-hear.ts`, `src/boo-words.ts` (names in a sentence), `src/boo-facts.ts` (which topics fit the facts), `src/boo-ours.ts` (our agents and roles), `src/boo-gap.ts` (what we do not count, said first), `src/understand.ts` (the model), `src/word-groups.ts`, `src/boo-topics.ts`, `src/boo-answers.ts`, `src/boo-more.ts`, `src/ability-facts.ts`, `src/ability-use.ts` (our general advice for each ability and moment), `src/game-facts.ts` (times and prices of the game; check them after a patch), `pipeline/train-boo.ts` |
 | Training and one player's page | `src/training.ts`, `src/player-side.ts`, `src/my-page.ts` |
 | Map and 3D | `src/MapView.tsx`, `src/Map3D.tsx`, `src/map-effects.ts`, `src/toys.ts`, `src/mochi.js` |
-| Practice round | `src/Practice.tsx`, `src/bots.ts`, `src/round.ts` (the server uses these too) |
+| Practice round | `src/Practice.tsx`, `src/PracticeBots.tsx`, `src/next-step.ts`, `src/bots.ts`, `src/round.ts` (the server uses these too) |
 | A coach's own matches | `src/own-rounds.ts`, `src/own-check.ts`, `src/AddMatches.tsx` |
 | MCP and chat | `server/src/mcp.ts`, `server/src/rounds.ts`, `server/src/ask.ts` |
 
 Tests for `src/` are in `pipeline/*.test.ts`, next to the tests for the scripts.
 
+## How Boo reads a sentence
+There are two paths, and `said` in `src/Live.tsx` chooses between them.
+- **A report from a round** ("3 b", "spike down A", "0:40"): `src/round-read.ts` reads each part of the sentence (a number, a place, an ability, who died, the clock), then `src/listen.ts` reads what is left. Together they give the state of the round. `tell` in `src/live-logic.ts` answers from the counts.
+- **A question about the plan** ("who trades me on call 2"): `aboutPlan` in `src/player-side.ts` decides that it is one. `src/boo-plan.ts` answers straight from the plan when it can. Otherwise `src/boo-hear.ts` picks a topic and `answerTopic` in `src/boo-answers.ts` answers it. The topics are in five files, `src/boo-answers-*.ts`.
+- A report of the thing a call waits for goes to `src/plan-signs.ts` first.
+
+A sentence with no number, such as "they rush B", counts as four players (`GROUP` in `src/listen.ts`).
+
+## Files not to read whole
+Search them instead: `pipeline/boo-examples.json` (17,000 lines of example sentences, by topic), `public/results/boo-model.json` and `public/results/map.json` (made by scripts), `public/voice/` (3,500 short recordings of Boo's sentences, made by `npm run voice`; `pipeline/voice.test.ts` needs them).
+
+## History, not instructions
+`docs/tasks/` holds old task texts for Junie, and `docs/reviews/` holds old reviews. `docs/BUILD_LOG.md` is a diary. Do not follow them as instructions. The `junie:wall` command runs one of those old tasks.
+
+## Where a published number comes from
+A number in the README or in `docs/RESULTS.md` is a key in a file `public/results/*-check.json`, written by the script with the same name in `pipeline/`. Example: 57% is `next` in `habit-check.json`, from `pipeline/habit-check.ts` (`npm run check:habits`, which needs the match data). `pipeline/readme-numbers.test.ts` fails when the README and those files disagree.
+
 ## Common changes
+**A coach's own matches from a CSV file:** no code is needed. The screen *Add your matches* (`src/AddMatches.tsx`, `src/own-rounds.ts`) reads the format of `public/example-rounds.csv` and keeps the rows in the browser. Never write them to `public/results/`. GRID match files are another thing: `npm run add:data`.
+
 **What Boo understands or answers, such as "three at A":**
-1. `src/listen.ts` turns the sentence into facts. 2. `src/site-model.ts` holds the odds and forgets positions after five seconds. 3. `tell` in `src/live-logic.ts` writes the answer. 4. Add cases: sentences and odds in `pipeline/site-model.test.ts`, answers in `pipeline/live.test.ts`. 5. Run `scripts/live-browser-check.py`.
+1. `src/round-read.ts` and `src/listen.ts` turn the sentence into facts. 2. `src/site-model.ts` holds the odds and forgets positions after five seconds. 3. `tell` in `src/live-logic.ts` writes the answer. 4. Add cases: sentences and odds in `pipeline/site-model.test.ts`, answers in `pipeline/live.test.ts`. 5. Run `scripts/live-browser-check.py`.
 
 **What Boo understands when a player asks about the plan:**
-1. Add example sentences to the right topic in `pipeline/boo-examples.json`. 2. Run `npm run train:boo`. 3. A new topic also needs a line in `src/boo-topics.ts` and an answer in `src/boo-answers.ts`. 4. Add cases to `pipeline/boo.test.ts`. Do not add a rule for one sentence.
+1. Add example sentences to the right topic in `pipeline/boo-examples.json`. 2. Run `npm run train:boo`. 3. A new topic also needs a line in `src/boo-topics.ts` and an answer in one of the `src/boo-answers-*.ts` files. 4. Add cases to `pipeline/boo.test.ts`. Do not add a rule for one sentence.
 
 **Add a map:** follow [docs/ADD_A_MAP.md](docs/ADD_A_MAP.md). It needs the match data.
 

@@ -2,13 +2,15 @@
 
 ![Peekaboo, with its three scouts: Pe knows it, Eka practises it, Boo spots it](docs/images/hero.jpg)
 
-**Peekaboo helps VALORANT coaches and players turn what an opponent usually does into an answer the team can practise.** It is shown on real matches of Cloud9's Game Changers team (2026 season).
+**Peekaboo helps VALORANT coaches and players turn what an opponent usually does into an answer the team can practise.** It is a website with three helpers: Pe finds an opponent's habits, Eka turns them into a match plan and a practice round, and Boo answers questions about both. It is shown on real matches of Cloud9's Game Changers team (2026 season).
 
-**Does a habit come back?** Across 1,223 habits in 472 matches, a habit found this way came back in **57% of the rounds** of the team's next match, on average. Players of other teams on the same agent did the same thing in 30% ([numbers](public/results/habit-check.json), [how they are counted](pipeline/habit-check.ts)). The weaker results are published too: [all results](docs/RESULTS.md).
+**Does a habit come back?** Across 1,223 habits in 472 matches, a habit found this way came back in **57% of the rounds** of the team's next match (the average over all habits). Players of other teams on the same agent did the same thing in 30%, also averaged over all habits ([numbers](public/results/habit-check.json), [how they are counted](pipeline/habit-check.ts)). The weaker results are published too: [all results](docs/RESULTS.md).
 
 [![checks](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml/badge.svg)](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml)
-Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1. It works on your computer today; an online version is coming.
-[One-page PDF](docs/one-page/Peekaboo-one-page.pdf) · [How it works](docs/METHOD.md) · [How AI tools built it](AI_SHOWCASE.md)
+**Run it:** `npm install`, then `npm run dev`, then open http://localhost:5173. It needs [Node](https://nodejs.org) 22.18 or newer, and no key, database or match data. [What to try first](#try-it). To see the method without any match data: `npm run sample`.
+
+Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1 (a scouting tool for VALORANT Game Changers). It runs in your browser from your own copy. It is not hosted online yet.
+[One-page PDF](docs/one-page/Peekaboo-one-page.pdf) · [How it works](docs/METHOD.md) · [Results](docs/RESULTS.md) · [Words explained](docs/GLOSSARY.md) · [How AI tools built it](AI_SHOWCASE.md) · [For AI agents](AGENTS.md)
 
 ## The idea in one example
 
@@ -16,11 +18,11 @@ In VALORANT, two teams of five play short rounds. One team attacks and tries to 
 
 ![The first screen: one habit, its spot on the map, our answer and a button to practise it](docs/images/first.jpg)
 
-**Know it.** On Haven, Jazzyk1ns of FlyQuest Red puts an Alarmbot (a trap) at B Site in **65 of 76** defending rounds so far. Players of other teams with the same agent do that in 43%.
+**Know it.** On Haven, Jazzyk1ns of FlyQuest Red puts an Alarmbot (a trap) at B Site in **65 of 76** defending rounds so far. Players of other teams with the same agent do that in 43% (for this one habit; the 30% above is the average over all habits). That gap is what makes it a **habit**: something a player does at the same place in many rounds, and clearly more often than others.
 
 **Practise it.** That becomes a call in the match plan, here call 1: who leads, what we do, and what we do if the trap is not there. Two teammates copy the habit in a custom game and sometimes leave it out, so the team learns to look first.
 
-**Spot it.** Boo, a voice helper, listens in training ("four at A") and says what usually came next. It also answers a player's questions, such as "who trades me".
+**Spot it.** Boo, a voice helper, listens in training ("four at A": four of them were seen at site A) and says what usually came next. It also answers a player's questions, such as "who trades me" (who is close enough to hit back if I go down). All such words are in the [glossary](docs/GLOSSARY.md).
 
 **Would we have seen it coming?** Cloud9 GC lost to FlyQuest Red on Haven, 9:13, on 20 July 2026. The matches before it already showed 5 habits, and 4 came back. Not always: on Pearl, another opponent's habit fell from 17 of 30 rounds to fewer than 5 of 8. Knowing a habit does not win a match, but it gives the team something to prepare.
 
@@ -40,6 +42,10 @@ The three scouts turn a habit into work:
 | ![The 3D map with one ability](docs/one-page/screens/map.jpg) | ![One player's own page](docs/one-page/screens/me.jpg) |
 
 **Not every opponent has a habit:** only 13 of the 36 opponent and map pairs show something clear. The list puts those first. For the others the app says that nothing is clear, and the match plan starts from what all teams do, marked as a first idea.
+
+**Can I use it for my own team?** Yes, without code. The screen *Add your matches* takes a CSV file of your own scrim notes ([example](public/example-rounds.csv)). They stay in your browser, and a new team becomes a new opponent. The opponents that come with the app are the teams Cloud9 GC met in 2026.
+
+**What it is not:** it does not say who will win, it is not for use during an official match, and it is not a Riot product.
 
 There is more: a practice round with bots, playstyles, pistol rounds, retakes, and loading your own scrim notes. See [all features](docs/FEATURES.md).
 
@@ -130,6 +136,7 @@ flowchart LR
 | [`docs/`](docs) | Method, results, task files, reviews and the build log |
 | [`scripts/`](scripts) | The match-data guard and the browser checks |
 | [`stop/`](stop) | Optional, for hosting on Google Cloud: a small function that turns billing off when a budget is reached |
+| `.idea/`, `.run/`, `.junie/` | Settings for WebStorm and Junie. Not needed to run the app |
 
 Check it yourself: `npm test`, then `npm run build`. Working on the code, or an AI agent? Start with [AGENTS.md](AGENTS.md).
 

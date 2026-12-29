@@ -2,6 +2,10 @@
 
 You do not need the match data to run the app. The counts it shows are in `public/results/`.
 
+## Try the method without the data
+
+`npm run sample` runs the habit test on made-up matches: 24 invented teams, some players with a planted habit, the rest only chance. It uses the app's own rule for a habit (`isHabit` in `src/cards.ts`) and the same steps as the real test (`pipeline/habit-check.ts`): learn from earlier matches, count in the next one, compare with other teams. It shows that the rule finds the planted habits and almost nothing when none is planted. It does not read the licensed match format, so it cannot rebuild the files in `public/results/`.
+
 ## The rules
 - The GRID match data is licensed for this hackathon. The files and extracts of them never go into this repository. The MIT licence covers our code, not the data.
 - `scripts/check-no-data.mjs` runs before every commit and push. It stops the file types and names that match data uses. It does not read what is inside a file, so look at new result files yourself.

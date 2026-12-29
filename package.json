@@ -26,6 +26,7 @@
     "export:map": "node --env-file-if-exists=.env pipeline/export-map.ts",
     "export:slices": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/export-slices.ts",
     "export:heights": "node --env-file-if-exists=.env pipeline/export-heights.ts",
+    "sample": "node pipeline/sample.ts",
     "check:habits": "node --env-file-if-exists=.env pipeline/habit-check.ts",
     "check:bots": "node --env-file-if-exists=.env pipeline/bots-check.ts",
     "check:usual": "node --max-old-space-size=6000 --env-file-if-exists=.env pipeline/usual-check.ts",
