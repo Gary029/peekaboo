@@ -125,3 +125,4 @@ test('after a try the player learns what the script showed and which line was ri
   assert.match(l[0], /^The script had: /);
   assert.ok(l.slice(1).every((x) => /^Call \d: .+ (came, so the call was right|did not come\.)/.test(x)) && l.length >= 2, l.join(' | '));
 });
+test('with no name chosen, Boo never says "you" for a teammate\'s trade', () => assert.doesNotMatch(ask(fly, '', 'who trades gia'), /\byou trade\b/));

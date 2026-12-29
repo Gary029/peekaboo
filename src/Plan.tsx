@@ -453,6 +453,7 @@ export function PlanView({
           <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Change the plan'}</button></div>
         <p>{plan.opponent} on {where}: at most three calls, and one job for each player.{editing && ' Peekaboo wrote the first version from the counts. Change any word.'}</p>
         {!editing && filled.length > 0 && <div className="in-short">
+          {known === 0 && <p><b>We have no rounds of {plan.opponent} on {where}.</b> These calls are a first idea from what all teams do here. Check them against a recording before you use them.</p>}
           <ol>{calls.map((c, i) => { if (!c.title.trim()) return null;
             const [lead, rest] = splitLead(five, splitDo(c.detail)[0]), site = weAttack(c.title) ? siteIn(rest) : null, first = rest.trim().match(/^.*?[.!?](?= |$)|^.+/s)?.[0] ?? '';
             return <li key={i}><b>Call {i + 1}, {site ?? 'defence'}:</b> {first}{lead && ` ${lead.name} leads.`} {(wayIns[i] || !weAttack(c.title)) && <button type="button" className="link" onClick={() => onPractiseCall(i)}>Practise call {i + 1}</button>}</li>; })}</ol>

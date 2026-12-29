@@ -3520,3 +3520,37 @@ details summary {
     display: none;
   }
 }
+
+/* More tools opens in the same row: the tool buttons join the others, so every screen starts at the same height. */
+@media (min-width: 761px) {
+  .tools[open] {
+    flex: 0 1 auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .tools > div {
+    margin-top: 0;
+  }
+
+  .extra .tools > div .tomap {
+    padding-inline: 14px;
+  }
+}
+
+/* Small links and boxes are still easy to hit with a finger. */
+@media (pointer: coarse), (max-width: 760px) {
+  button.link {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  input[type='checkbox'] {
+    width: 24px;
+    height: 24px;
+  }
+}

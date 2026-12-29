@@ -146,7 +146,7 @@ export function PeView({
       {habits.length > 0 && <><h3 className="part">Abilities</h3><Few items={habits.map(ability)}
         one="ability habit"
         many="ability habits" /></>}
-      {!ours && <div className="actions next"><button type="button" className={loss || answer ? undefined : 'main'} onClick={onPlan}>Next: make the match plan</button></div>}
+      {!ours && <div className="actions next"><button type="button" onClick={onPlan}>Next: make the match plan</button></div>}
       <details className="more"><summary>{ours ? 'Our players, our playstyle' : 'Their players, their playstyle, and our test on the last match'}</summary>
       {standing && <Standouts data={data} file={standing} team={team} ours={ours} onMe={onMe} />}
       {styles && <Playstyle data={data}

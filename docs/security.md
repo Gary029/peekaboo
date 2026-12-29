@@ -15,7 +15,7 @@ Checked on 29 December 2026, on the code of that day. This page lists what was l
 | Somebody changes another person's plan | Only the browser that made a plan holds its edit key. The server stores a hash and compares in constant time. There is no list of all plans. | `server/src/app.ts` |
 | Somebody spends the chat budget | The key stays on the server. 10 questions per visitor per hour, 100 per day for everyone (`CHAT_PER_DAY`), 300 characters per question, counted before the call. | `server/src/ask.ts` |
 | A visitor tells the chat to ignore its rules | The chat reads counts only. In Talk to Boo the model may only call one look-up tool, and the words and numbers on the page come from the counts. | `server/src/ask.ts` |
-| Script in a plan title or note | Stored and shown as plain text. The built site sends a content security policy that allows only its own scripts. | `src/`, `server/src/site.ts` |
+| Script in a plan title or note | Stored and shown as plain text. When the server serves the built site, it sends a content security policy that allows only its own scripts. A copy started with `npm run dev` does not send it. | `src/`, `server/src/site.ts` |
 | Huge or broken input | 32 KB per request, fixed lengths per field, at most 25 cards, a clear 400 for a wrong shape. | `server/src/plan.ts` |
 | A flood of requests | 300 new plans per hour, 60 AI-tool calls per minute. | `server/src/app.ts` |
 | Another website calls the server from a browser | Only the listed origins get permission. `/mcp` refuses every web page that is not listed. | `server/src/app.ts` |
