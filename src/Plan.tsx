@@ -128,6 +128,7 @@ export function PlanView({
   onTrain,
   onOrders,
   onPages,
+  onPractiseCall,
   standing,
   spike,
   money,
@@ -138,6 +139,7 @@ export function PlanView({
   spike: SpikeData | null;
   money: string | null;
   onPages: () => void;
+  /** Opens the practice round with this call. */ onPractiseCall: (call: number) => void;
   pistol: PistolData | null;
   live: LiveData;
   out: Set<string>;
@@ -450,6 +452,12 @@ export function PlanView({
         <div className="plan-top"><h2 id="plan-title">Match plan</h2>
           <button type="button" aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? 'Done' : 'Change the plan'}</button></div>
         <p>{plan.opponent} on {where}: at most three calls, and one job for each player.{editing && ' Peekaboo wrote the first version from the counts. Change any word.'}</p>
+        {!editing && filled.length > 0 && <div className="in-short">
+          <ol>{calls.map((c, i) => { if (!c.title.trim()) return null;
+            const [lead, rest] = splitLead(five, splitDo(c.detail)[0]), site = weAttack(c.title) ? siteIn(rest) : null, first = rest.trim().match(/^.*?[.!?](?= |$)|^.+/s)?.[0] ?? '';
+            return <li key={i}><b>Call {i + 1}, {site ?? 'defence'}:</b> {first}{lead && ` ${lead.name} leads.`} {(wayIns[i] || !weAttack(c.title)) && <button type="button" className="link" onClick={() => onPractiseCall(i)}>Practise call {i + 1}</button>}</li>; })}</ol>
+          {unsaved && <div className="actions"><button type="button" className="main" disabled={busy} onClick={store}>Save my changes</button><span className="small">Your changes are only in this browser until you save.</span></div>}
+        </div>}
         <LastTime data={data} last={last} map={map} name={plan.opponent} rounds={known} />
         <h3 className="part">{filled.length ? 'What they do, and what we do' : 'Your calls'}</h3>
         {!filled.length && known > 0 && <p>Nothing stood out in their {known} rounds here. Write your own call, or add

@@ -130,5 +130,5 @@ export function careful(d: MapData, live: LiveData, ways: WaysFile | null, peopl
     op && `${usualTitle(d, op).replace(': ', ' ')}, seen most at ${placeCalled(d, map, operatorSpot(d, team, map, op)!)}${lastNote(op)}.`,
     used.length > 0 && `Expect ${used.map((m) => `${moveText(d, map, m)}, ${m.n} of ${m.rounds} rounds${on(m) ? ` on ${nice(m.agent)}` : ''}`).join(', and ')}.`,
     ...cover, alone,
-    (crowded || op || used.length > 0) && calm && `The way through ${calm.from} was emptier early: somebody at its busiest place in ${busy(calm.steps) || `fewer than ${HIDDEN}`} of ${all} rounds.`].filter(Boolean).join(' ');
+    (crowded || op || used.length > 0) && calm && `The way through ${calm.from} was emptier early: somebody at its busiest place in ${busy(calm.steps) || `fewer than ${HIDDEN}`} of ${all} rounds.${w.chosen ? '' : ` We name ${w.from} because most attacks on ${w.site} went in there. The coach can choose the other way under Change the plan.`}`].filter(Boolean).join(' ');
 }

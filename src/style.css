@@ -3489,3 +3489,34 @@ details summary {
     overflow-y: auto;
   }
 }
+
+/* The plan in three lines, before the cards. */
+.in-short {
+  margin: 4px 0 14px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--raise);
+}
+
+.in-short ol {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.in-short .link {
+  white-space: nowrap;
+}
+
+.in-short .actions {
+  margin-top: 10px;
+  align-items: center;
+}
+
+@media print {
+  .in-short {
+    display: none;
+  }
+}

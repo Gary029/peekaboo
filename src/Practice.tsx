@@ -81,7 +81,8 @@ function load<T>(name: string): Promise<T | null> {
 type Loaded = Files & { key: string };
 
 /** Eka's practice round: the opponent's bots on the map, against a plan you draw or against Cloud9 GC's own bots. */
-export function BotsView({ me, orders, people, published, own, onAdd, data, watch, match, active, view, onView, onPractise, onBoo }: {
+export function BotsView({ start = null, onStarted, me, orders, people, published, own, onAdd, data, watch, match, active, view, onView, onPractise, onBoo }: {
+  /** A call to play at once, sent from the match plan. */ start?: number | null; onStarted?: () => void;
   /** The name of the player who uses this app, when they told us. */ me?: string;
   orders: Orders | null;
   /** What their players do more than others. */ people?: UsualPerson[];
@@ -101,6 +102,8 @@ export function BotsView({ me, orders, people, published, own, onAdd, data, watc
   const [got, setGot] = useState<Loaded | null>(null), [failed, setFailed] = useState(false), [seen, setSeen] = useState(
     false), ourSide: Side = side === 'attack' ? 'defend' : 'attack', key = `${match.team}-${match.map}-${side}`;
   useEffect(() => { if (active) setSeen(true); }, [active]);
+  useEffect(() => { if (start === null || !orders?.calls[start]) return;
+    setSide(weAttack(orders.calls[start].title) ? 'defend' : 'attack'); setWant(start); onStarted?.(); }, [start]);
   useEffect(() => {
     if (!seen) return; // nothing is downloaded until the screen is opened
     let live = true;

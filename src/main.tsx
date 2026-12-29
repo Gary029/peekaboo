@@ -165,6 +165,8 @@ function Game({
   const [screen, setScreen] = useState<Screen>(asked), tabNames: Record<Screen, string> = { pe: 'Know it', plan: 'Match plan', boo: 'Surprises', live: 'Talk to Boo', pistol: 'Pistol rounds', spike: 'Where they plant', bots: 'Practice round', map: 'The map', me: 'My page', add: 'Add matches' };
   // The tab says which screen is open.
   useEffect(() => { document.title = `${tabNames[screen]} · Peekaboo`; }, [screen]);
+  // A call that the plan sends to the practice round.
+  const [practise, setPractise] = useState<number | null>(null);
   const [mode, setMode] = useState<LiveMode>('live'), [orders, setOrders] = useState<Orders | null>(
     null), [cheer, setCheer] = useState({
     boo: 0,
@@ -376,6 +378,7 @@ function Game({
         onShow={show}
         onCard={put} /></div>
       <div hidden={screen !== 'plan'}><PlanView onOrders={setOrders}
+        onPractiseCall={(i) => { setPractise(i); jump('bots'); }}
         onPages={() => jump('me')}
         standing={standing}
         spike={spike}
@@ -430,6 +433,8 @@ function Game({
         onView={look}
         onCard={put} /></div>}
       <div hidden={screen !== 'bots'}><BotsView me={data.players[me]}
+        start={practise}
+        onStarted={() => setPractise(null)}
         orders={orders}
         people={usual[`${match.team}|${match.map}`]?.people}
         published={published}
