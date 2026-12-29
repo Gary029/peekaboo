@@ -51,7 +51,7 @@ export function readFacts(d: MapData, map: string, said: string, before: Now): R
   // "Fifty five" and "eighty" as digits, so a clock can be read.
   text = text.replace(new RegExp(`\\b(${TENS.join('|')})(?:[ -](${UNITS.join('|')}))?\\b`, 'g'), (_, t, u) => String(20 + 10 * TENS.indexOf(t) + (u ? UNITS.indexOf(u) + 1 : 0)));
   // Who attacks, in the words of the older rules. Also beside "new round", which those rules read themselves.
-  const theyDefend = /\b(?:def(?:en[cs]e)? side for them|they(?: are)? on defen[cs]e|theyre on defen[cs]e|we (?:are )?atk|were attacking|we attack(?:ing)?|we are attacking|were on attack|we(?: are)? on attack)\b/, theyAttack = /\b(?:atk side for them|attack side for them|they(?: are)? on attack|theyre on attack|we (?:are )?def\b|were defending|we defend(?:ing)?|we are defending|were on defen[cs]e|we(?: are)? on defen[cs]e)\b/;
+  const theyDefend = /\b(?:they def|they (?:are|r) def|def(?:en[cs]e)? side for them|they(?: are)? on defen[cs]e|theyre on defen[cs]e|we (?:are )?atk|were attacking|we attack(?:ing)?|we are attacking|were on attack|we(?: are)? on attack)\b/, theyAttack = /\b(?:they atk|they (?:are|r) atk|atk side for them|attack side for them|they(?: are)? on attack|theyre on attack|we (?:are )?def\b|were defending|we defend(?:ing)?|we are defending|were on defen[cs]e|we(?: are)? on defen[cs]e)\b/;
   if (/\b(?:new|next) round\b|\breset\b|\bstart over\b|\b(?:switch|swap|change) sides?\b/.test(text)) return { times: [], facts: [], asks: false, rest: theyDefend.test(text.replace(/[’']/g, '')) ? 'new round ; they defend' : theyAttack.test(text.replace(/[’']/g, '')) ? 'new round ; they attack' : said };
   // "4v5" says who is alive, so single deaths in the same sentence are already in it.
   const versus = /\b[1-5] ?(?:v|vs|versus) ?[1-5]\b/.test(text);
@@ -59,7 +59,7 @@ export function readFacts(d: MapData, map: string, said: string, before: Now): R
     ours = (d.lineup[CLOUD9_GC] ?? []).map((p) => (d.players[p] ?? p).toLowerCase()), OUR = `(?:${ours.join('|') || 'x-none'})`,
     abil = `(?:${[...new Set(d.abilities.map((r) => r[5].replace(/-/g, ' ')))].sort((x, y) => y.length - x.length).join('|')}|${THING})`;
   const facts: Read['facts'] = [], rest: string[] = [], times: string[] = [], questions: string[] = [], named: Record<string, Set<string>> = {};
-  let side = before.side;
+  let side = before.side, plantedNow = false;
   let last: string | null = Object.entries(before.stand).sort((x, y) => y[1] - x[1])[0]?.[0] ?? null, waiting: { part: string; letter: string | null; name: string } | null = null, planting: string | null = null;
   const letGo = () => { if (waiting) rest.push(waiting.part); waiting = null; };
   const count = (p: { letter: string | null; name: string }, n: number, more = false) => { if (p.letter) { last = p.letter;
@@ -90,19 +90,19 @@ export function readFacts(d: MapData, map: string, said: string, before: Now): R
   if (fix && before.side === 'attack') { const not = fix[0].includes('i mean') ? fix[2] : fix[1], to = fix[0].includes('i mean') ? fix[1] : fix[2];
     if (moved(not ? at(not).letter : null, at(to))) text = text.slice(fix[0].length); }
 
-  for (const raw of text.split(/[,.;!?]+|\.\.+| - /)) {
-    let part = ` ${raw.replace(/[’']re\b/g, ' are').replace(/[’']m\b/g, ' am').replace(/n[’']t\b/g, ' not').replace(/[’']s\b/g, '').replace(/[’']/g, '').replace(/[^a-z0-9: ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+  for (const whole of text.split(/[,.;!?]+|\.\.+| - /)) {
+    let part = ` ${whole.replace(/[’']re\b/g, ' are').replace(/[’']m\b/g, ' am').replace(/n[’']t\b/g, ' not').replace(/[’']s\b/g, '').replace(/[’']/g, '').replace(/[^a-z0-9: ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
     if (!part.trim()) continue;
     // A question is never a report.
-    if (/^ (?:who|what|whats|where|wheres|when|why|how|which|do|does|did|can|could|should|is it|are they|will)\b/.test(part)) { letGo(); questions.push(raw); continue; }
+    if (/^ (?:who|what|whats|where|wheres|when|why|how|which|do|does|did|can|could|should|is it|are they|will)\b/.test(part)) { letGo(); questions.push(whole); continue; }
     // "Sage, no wait, Skye flash A lobby": what comes after the correction counts.
-    part = part.replace(/^.*\b(?:no wait|wait no|scratch that|i mean)\b(?= \S)/, ' ');
+    part = part.replace(/^.*\b(?:no wait|wait no|scratch that|i mean|i meant|sry|sorry)\b(?= \S)/, (cut) => { if (/\bplant(?:ed|ing)?\b|\bspike (?:is )?down\b/.test(cut)) plantedNow = true; return ' '; });
     // The clock comes out first and goes to the older rules in their own words.
     part = part.replace(/\b([01]):([0-5]\d)(?: left| on the clock)?\b/g, (_, m, s) => { times.push(`${+m * 60 + +s} seconds left`); return ' '; })
       // A small number without "seconds" is players, not time: "1 left".
       .replace(/\b(?:(\d{1,3}) ?(?:seconds?|secs?|s)|(\d{2,3}|[6-9])) (?:left|to go|on the clock|remaining)\b/g, (_, s, bare) => { times.push(`${s ?? bare} seconds left`); return ' '; })
       .replace(/\b(\d{1,3}) ?(?:seconds?|secs?|s) in\b/g, (_, s) => { times.push(`${s} seconds in`); return ' '; });
-    const p = part.replace(FILL, ' ').replace(/\s+/g, ' ').trim();
+    const p = part.replace(FILL, ' ').replace(/\s+/g, ' ').trim(), raw = part.trim();
     if (!p) continue;
     let m: RegExpMatchArray | null;
     const is = (r: string) => (m = p.match(new RegExp(`^${r}$`)));
@@ -117,6 +117,8 @@ export function readFacts(d: MapData, map: string, said: string, before: Now): R
     if (/^(?:we are|we re|we) (?:on )?(?:attack|defen)/.test(p)) side = /attack/.test(p) ? 'defend' : 'attack';
     // Who is alive.
     if (versus && /\b(?:lost|got|killed|dead|died|down|gone|traded)\b/.test(p)) { letGo(); rest.push(raw); continue; }
+    // "We lost one, yunie is dead" is one death, told twice: the name counts.
+    if (/^(?:we )?lost (?:1|one|a|an)(?: \w+)?$/.test(p) && new RegExp(`\\b${OUR} (?:is |got |just )?(?:dead|down|died|killed|gone)\\b`).test(text)) { letGo(); continue; }
     if (is(`${N} for ${N}`)) { letGo(); const [a, b] = [num(m![1]), num(m![2])]; alive('us', () => a); alive('them', () => b); continue; }
     if (is(`(?:we |i |${OUR} )?(?:got|killed|picked|traded) (?:their |there |the )?((?:${AGENT})(?: (?:${AGENT}))*)( another(?: one)?| one more)?`)) { letGo(); const n = m![1].replace(/kay o/g, 'kayo').split(' ').length + (m![2] ? 1 : 0); alive('them', (x) => x - n); continue; }
     if (is(`${N} of (?:theirs|them|em|their guys) (?:are |is )?(?:down|dead|gone)`)) { letGo(); const n = num(m![1]); alive('them', (x) => x - n); continue; }
@@ -124,17 +126,19 @@ export function readFacts(d: MapData, map: string, said: string, before: Now): R
     if (is(`(?:we )?lost (${OUR}(?: ${OUR})+)`)) { letGo(); const n = m![1].split(' ').length; alive('us', (x) => x - n); continue; }
     if (is(`(${OUR}(?: ${OUR})*) (?:both |all )?(?:is |are |got )?(?:gone|dead|down|died|killed|out)`)) { letGo(); const n = m![1].split(' ').length; alive('us', (x) => x - n); continue; }
     if (is(`(?:we )?(?:lost) ${N.replace(')', '|a|an)')}(?: (?:entry|player|players|guy|guys|man|more|there|here|early))?`)) { letGo(); const n = num(m![1]); alive('us', (x) => x - n); continue; }
-    if (is(`(?:we |i |${OUR} )?(?:got|killed|picked|traded) ${N.replace(')', '|a|an|to|too|her|him|them)')}(?: (?:back|more|kills?|picks?|there|here|of them|of em))?`)) { letGo(); const n = num(m![1]); alive('them', (x) => x - n); continue; }
+    if (is(`(?:we |i |${OUR} )?(?:got|killed|picked|traded) ${N.replace(')', '|a|an|to|too|her|him|them)')}(?: (?:back|more|kills?|picks?|there|here|of them|of em))?(?: (?:at|on|in|near) ${L})?`)) { letGo(); const n = num(m![1]); alive('them', (x) => x - n); continue; }
     if (is(`(?:they are|theyre|they re|they) down to ${N}`)) { letGo(); const n = num(m![1]); alive('them', () => n); continue; }
     if (is(`(?:we are|were|we re|we) down to ${N}`)) { letGo(); const n = num(m![1]); alive('us', () => n); continue; }
     if (is('(?:i am|im|i m|me) (?:dead|down)|i died')) { letGo(); alive('us', (x) => x - 1); continue; }
     // The spike.
     if (is(`planting (?:at |on )?${L}`)) { letGo(); planting = at(m![1]).letter; continue; }
+    // "Spike B" alone is the plant. "The spike is at B" is where it was seen, and stays for the older rules.
+    if (is(`(?:the )?(?:spike|bomb) ${L}`) && at(m![1]).letter) { letGo(); const l = at(m![1]).letter!; facts.push((now) => ({ now: { ...now, plant: l }, heard: [`Spike down at ${l}`] })); continue; }
     if (planting && is('planted')) { letGo(); const l = planting; facts.push((now) => ({ now: { ...now, plant: l }, heard: [`Spike down at ${l}`] })); continue; }
     if (before.plant === '?' && is(`(?:its |it is )?(?:the )?(?:spike )?(?:is )?(?:at |on )?${L}`) && at(m![1]).letter) { letGo(); const l = at(m![1]).letter!; facts.push((now) => (now.plant === '?' ? { now: { ...now, plant: l }, heard: [`Spike down at ${l}`] } : { now, heard: [] })); continue; }
     // A number that puts the last one right: "it is 3, not 4".
     if (is(`(?:no )?(?:its |it is |that was |make (?:it|that) )?${N} not ${N} (?:at|on|in) ${L}`)) { waiting = null; count(at(m![3]), num(m![1])); continue; }
-    if (is(`(?:no )?(?:its |it is |that was |make (?:it|that) )?${N}(?: (?:at|on|in) ${L})? not ${N}`)) { const p2 = m![2] ? at(m![2]) : waiting ?? (last ? { letter: last, name: last } : null);
+    if (is(`(?:no )?(?:its |it is |that was |make (?:it|that) )?${N}(?: (?:at |on |in )?${L})? not ${N}`)) { const p2 = m![2] ? at(m![2]) : waiting ?? (last ? { letter: last, name: last } : null);
       if (p2) { waiting = null; count(p2, num(m![1])); continue; } }
     // Nobody there.
     if (side === 'attack' && (is(`(?:nobody|no one|noone|none|nothing|empty|clear)(?: (?:at|on|in))? ${L}`) || is(`${L} (?:is |looks )?(?:empty|clear|open)`))) { letGo(); count(at(m![1]), 0); continue; }
@@ -157,7 +161,10 @@ export function readFacts(d: MapData, map: string, said: string, before: Now): R
     if (is(`${L} (?:${abil})(?: too)?(?: x ?([2-5]))?`) && m![1] !== 'a') { letGo(); ability(at(m![1]), m![2] ? +m![2] : 1); continue; }
     if (is(`(?:their |the |enemy )?(?:(?:${AGENT}) )?(?:${abil}) (?:there|here)(?: too)?`) && last) { letGo(); ability({ letter: last, name: last }, 1); continue; }
     // A place alone waits for its number: "B lobby, heaps... 4".
+    // "Planted B... sorry, I meant C": a place alone right after the plant puts the plant right.
+    if (is(L) && plantedNow && at(m![1]).letter) { letGo(); const l = at(m![1]).letter!; facts.push((now) => ({ now: { ...now, plant: l }, heard: [`Spike down at ${l}`] })); continue; }
     if (is(L)) { letGo(); const p2 = at(m![1]); waiting = { part: raw, ...p2 }; continue; }
+    if (/\bplant(?:ed|ing)?\b|\bspike (?:is )?down\b/.test(p)) plantedNow = true;
     letGo(); rest.push(raw);
   }
   letGo();

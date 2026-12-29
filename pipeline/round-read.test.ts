@@ -48,3 +48,13 @@ test('the clock, the side and a question beside facts', () => {
   const h = hear(d, 'lotus', after('lotus', '3 c'), '1:12 and nothing on b yet. do they usually hit c from here?');
   assert.deepEqual([stand(h.now), h.now.t, h.ask], [{ C: 3 }, 28, true], 'the question counts nobody');
 });
+test('what three reviewers typed into Boo and it missed', () => {
+  assert.equal(after('haven', 'they def').side, 'defend');
+  assert.equal(after('haven', 'spike b').plant, 'B', '"spike B" alone is the plant');
+  assert.equal(after('haven', 'the spike is at B').plant, null, 'where the spike was seen is no plant');
+  assert.deepEqual(stand(after('haven', '2 c', 'no wait 3 c not 2')), { C: 3 });
+  assert.equal(after('haven', 'planted b 0:40 sry i meant c').plant, 'C');
+  assert.equal(after('haven', 'killed 2 at c').them, 3);
+  assert.deepEqual(hear(d, 'haven', after('haven', 'they defend'), '3 c long 1:15').heard.filter((x) => /seconds left/.test(x)).length, 1, 'the clock is shown once');
+});
+test('one death told twice is one death', () => { const n = after('haven', 'we lost one, yunie is dead'); assert.deepEqual([n.us, n.them], [4, 5]); });

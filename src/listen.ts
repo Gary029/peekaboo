@@ -117,7 +117,7 @@ function hearRest(d: MapData, map: string, before: Now, said: string): Heard {
     .replace(/^ ([1-5]) (a|b|c) (?:and |n )?(?:the )?(?:spike|bomb) (?:too|as well|with them|there|seen)\b/, ' $1 at $2 ').replace(/^ ([1-5]) (a|b|c) ([1-5]) mid\b/, ' $1 at $2 ; $3 at mid ')
     .replace(/\b(?:n|and) (?:the )?(?:spike|bomb) (?:seen|too|there)\b/, ' ').replace(/\b([1-5]) (?:secs?|seconds?) ago\b/, ' ').replace(/\b\d+ ?(?:secs?|seconds?|s) ago\b/, ' ').replace(/\s+/g, ' ');
   // "Wait, the spike is at B": they come there, so our idea of the group moves too.
-  const carried = t.match(/^ (?:(?:wait|no|actually|sorry|ok|the) )*(?:spike|bomb) (?:is |seen )?(?:at |on |in )?(a|b|c) $/)?.[1].toUpperCase();
+  const carried = t.match(/^ (?:(?:wait|no|actually|sorry|ok|the) )*(?:spike|bomb) (?:is|seen)(?: seen)? (?:at |on |in )?(a|b|c) $/)?.[1].toUpperCase();
   if (carried && letters.includes(carried) && now.side === 'attack') {
     const n = Math.max(1, now.stand[carried] ?? 0, ...letters.map((l) => now.stand[l] ?? 0));
     now.stand = {};

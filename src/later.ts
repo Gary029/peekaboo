@@ -14,5 +14,7 @@ export function laterMoves(live: LiveData, team: string, map: string, side: 'att
 /** One or two sentences for a call. `site`: only what comes near the site we go to, or every site for our defence. */
 export function laterText(d: MapData, live: LiveData, team: string, map: string, side: 'attack' | 'defend', site: string | null, cast?: Cast): string {
   const places = d.maps[map].places, l = laterMoves(live, team, map, side, cast).filter((m) => !site || places[m.place].name.startsWith(`${site[0]} `)).slice(0, 2);
-  return l.map((m) => `${d.players[m.player] ?? m.player}'s ${nice(m.ability)} at ${places[m.place].name}, usually ${Math.round(m.t[0])} to ${Math.round(m.t[2])} seconds in (${m.n} of ${m.rounds} rounds).`).join(' ');
+  // The same clock as the call: what the game shows, counting down from 1:40.
+  const clock = (s: number) => { const left = Math.max(0, 100 - Math.round(s)); return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; };
+  return l.map((m) => `${m.n / m.rounds >= 0.5 ? 'Often' : 'Sometimes'} ${d.players[m.player] ?? m.player}'s ${nice(m.ability)} at ${places[m.place].name}, between ${clock(m.t[0])} and ${clock(m.t[2])} on the clock (${m.n} of ${m.rounds} rounds).`).join(' ');
 }

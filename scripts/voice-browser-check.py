@@ -10,7 +10,9 @@ Object.defineProperty(window, 'speechSynthesis', {value: {speak: u => device.pus
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--autoplay-policy=no-user-gesture-required'])
     page, errors, missing = b.new_page(viewport={'width': width, 'height': 900}, reduced_motion='reduce'), [], []
-    page.set_default_timeout(8000); page.add_init_script(FAKE); page.on('pageerror', lambda e: errors.append(str(e)))
+    page.set_default_timeout(8000)
+    # Opening the page for the first time can take longer on a busy computer.
+    page.set_default_navigation_timeout(30000); page.add_init_script(FAKE); page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('response', lambda r: missing.append(r.url) if '/voice/' in r.url and not r.ok else None)
     page.goto('http://localhost:5180/#pe', wait_until='networkidle')
     versus = page.locator('.versus select'); versus.nth(0).select_option(label='FlyQuest Red'); versus.nth(1).select_option('haven')

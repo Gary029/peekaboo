@@ -15,7 +15,7 @@ const DIED = /\b(?:die[sd]?|dead|down|out|killed|falls|gone|picked)\b/, FIRST = 
 /** "Three on B": enough of them to call a site full. */
 const STACKED = /\b(?:three|four|five|[3-5])(?: of them| players?| people)?(?: (?:are|is|already|standing|sitting))* (?:on|at|in|near) (?:the )?([abc])\b/;
 /** "3 at C", "2 on c now": only a number and a site. While they defend it says how full the site is. */
-export const countAt = (t: string): { n: number; letter: string } | null => { const m = t.replace(/ (?:the )?(?:rest|others?) .*$/, ' ').replace(/ (?:\d+|one|a) ?(?:min\w*|sec\w*|s)(?: left)? $/, ' ').match(/^ (?:(?:there are|i see|we see|now|wait|no|ok) )*([1-5])(?: of them| players?)?(?: (?:are|is))?(?: (?:on|at|in|near))? ([abc])(?: site)?(?: now| already)? $/); return m && { n: +m[1], letter: m[2].toUpperCase() }; };
+export const countAt = (t: string): { n: number; letter: string } | null => { const m = t.replace(/ [01][: ][0-5]\d(?: left)?(?= )/g, ' ').replace(/ \d{2,3} ?(?:seconds?|secs?|s)? (?:left|in)(?= )/g, ' ').replace(/ (?:the )?(?:rest|others?) .*$/, ' ').replace(/ ([abc]) (?!lot\b|few\b|bit\b)(?:site|long|main|short|lobby|link|garden|tower|window|ramp|ramps|stairs|rafters|screen|hall|art|tree|rubble|mound|bend|door|back|cubby) /, ' $1 ').replace(/ (?:\d+|one|a) ?(?:min\w*|sec\w*|s)(?: left)? $/, ' ').match(/^ (?:(?:there are|i see|we see|now|wait|no|ok) )*([1-5])(?: of them| players?)?(?: (?:are|is))?(?: (?:on|at|in|near))? ([abc])(?: site)?(?: now| already)? $/); return m && { n: +m[1], letter: m[2].toUpperCase() }; };
 /** What the words ask, or null. The words are plain: small letters, no marks, a space at both ends. */
 export function planAsk(t: string): PlanAsk | null {
   const is = (r: RegExp) => r.test(t), their = is(/\b(?:they|them|their|enem\w+)\b/);
@@ -49,7 +49,7 @@ function holders(o: Orders, site: string, mine: Orders['jobs'][number] | undefin
 /** The answer out of the plan, or null when the plan has none: then Boo goes on as before. */
 export function planFirst({ d, o, me, h }: Asked): string | null {
   // "What do they do later in the round?": the late habits that the plan lists, when there are any.
-  if (/\b(?:later|late|mid ?round|middle of (?:the|a) round|after the start)\b/.test(h.t) && /\b(?:they|their|them)\b/.test(h.t)) { const l = (o.later ?? []).flatMap((x, i) => (x && (!h.call || h.call === i + 1) ? [`Call ${i + 1}: expect ${x}`] : []));
+  if (/\b(?:later|late|mid ?round|middle of (?:the|a) round|after the start)\b/.test(h.t) && /\b(?:they|their|them)\b/.test(h.t)) { const l = (o.later ?? []).flatMap((x, i) => (x && (!h.call || h.call === i + 1) ? [`Call ${i + 1}: ${x}`] : []));
     return l.length ? [...new Set(l)].join(' ') : 'We counted no clear habit of theirs for later in a round here. Most of what we count happens in the first seconds.'; }
   // "What if they stack my site": my site is on defence, so this is not about our calls.
   if (/\bmy site\b/.test(h.t) && /\bthey\b/.test(h.t)) return null;

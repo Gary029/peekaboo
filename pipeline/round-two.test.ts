@@ -131,6 +131,6 @@ test('a call can say what they do later in a round, only where we counted it fiv
   let some = 0;
   for (const [t, m] of pairs) for (const side of ['attack', 'defend'] as const) { const l = laterMoves(live, t, m, side);
     for (const x of l) assert.ok(x.t[1] >= 20 && x.n >= 5 && x.rounds >= 10 && x.n / x.rounds >= 0.25, `${t} ${m}`);
-    if (l.length) { some++; assert.match(laterText(d, live, t, m, side, null), /usually \d+ to \d+ seconds in \(\d+ of \d+ rounds\)\.$/); } }
+    if (l.length) { some++; assert.match(laterText(d, live, t, m, side, null), /^(?:Often|Sometimes) .+, between [01]:\d\d and [01]:\d\d on the clock \(\d+ of \d+ rounds\)\.$/); } }
   assert.ok(some > 5 && some < 40, String(some));
 });

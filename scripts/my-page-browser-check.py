@@ -14,6 +14,8 @@ with sync_playwright() as p:
     # This small test browser closes when a page asks about its speech pack. The app asks only when somebody presses the microphone,
     # so opening every screen here also checks that.
     page.set_default_timeout(10000)
+    # Opening the page for the first time can take longer on a busy computer.
+    page.set_default_navigation_timeout(30000)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto('http://localhost:5180/', wait_until='networkidle')
     me, fits = page.locator('#me'), lambda: page.evaluate('document.documentElement.scrollWidth <= innerWidth')
