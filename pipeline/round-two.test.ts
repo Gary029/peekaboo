@@ -12,6 +12,7 @@ import { unplayed, type CallRun } from '../src/round.ts';
 import { siteIn } from '../src/sites.ts';
 import { afterTry, script } from '../src/training.ts';
 import { laterMoves, laterText } from '../src/later.ts';
+import { signOf } from '../src/plan-signs.ts';
 import { useModel } from '../src/understand.ts';
 import { coversFor, wayOf } from '../src/way-in.ts';
 import type { LiveData } from './live.ts';
@@ -133,4 +134,19 @@ test('a call can say what they do later in a round, only where we counted it fiv
     for (const x of l) assert.ok(x.t[1] >= 20 && x.n >= 5 && x.rounds >= 10 && x.n / x.rounds >= 0.25, `${t} ${m}`);
     if (l.length) { some++; assert.match(laterText(d, live, t, m, side, null), /^(?:Often|Sometimes) .+, between [01]:\d\d and [01]:\d\d on the clock \(\d+ of \d+ rounds\)\.$/); } }
   assert.ok(some > 5 && some < 40, String(some));
+});
+test('a report of the very thing a call waits for names that call', () => {
+  const sign = (o: Orders, side: 'attack' | 'defend', s: string) => signOf(d, { ...o, board: { side, stand: {} } }, s);
+  assert.match(sign(fly, 'defend', 'alarmbot at b site')!, /^That is the sign of call 1, yunie leads: Look at B Site first\./);
+  assert.match(sign(fly, 'defend', 'no alarmbot at b')!, /^That is the "if not" of call 1: say "no Alarmbot"/);
+  assert.match(sign(fly, 'defend', 'viper wall garage')!, /^That is the sign of call 2, marceline leads/);
+  assert.match(sign(fly, 'attack', 'alarmbot at c lobby')!, /^That is the sign of call 3, sarie leads/);
+  assert.equal(sign(fly, 'attack', 'alarmbot at b site'), null, 'their defence habit is no sign while they attack');
+  assert.equal(sign(fly, 'defend', 'where is the alarmbot?'), null, 'a question is no report');
+  assert.match(sign(sen, 'defend', 'oasis has the operator at b screen')!, /^That is the sign of call 1/);
+  assert.match(sign(sen, 'defend', 'turret at b hall')!, /^That is the sign of call 2/);
+});
+test('a count with a place and a clock is still a count for the plan when they defend', () => {
+  assert.match(ask(fly, 'yunie', 'three at c long 1:15', { side: 'defend', stand: {} }), /^C Site is full\. Go to A Site, that is call 2/);
+  assert.match(ask(fly, 'yunie', 'two of them at a', { side: 'defend', stand: {} }), /^2 at A Site is not full/);
 });

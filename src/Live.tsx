@@ -8,6 +8,7 @@ import type { MapData, UsualData } from './data.ts';
 import { hear } from './listen.ts';
 import { fresh, lettersFor, putAt, tell, type Now, type Told } from './live-logic.ts';
 import { Mascot } from './Mascot';
+import { signOf } from './plan-signs.ts';
 import { ENOUGH_GOOD, script, TRIES } from './training.ts';
 import { Mic } from './Mic.tsx';
 import { aboutPast, aboutPlan, DID_YOU_MEAN, hearPlayer, heardResult, isEcho, planAnswer, type Orders } from './player-side.ts';
@@ -128,6 +129,18 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
   const said = async (s: string, stream = false) => {
     if (!s.trim()) return;
     const h = hear(data, map, current(), s);
+    // The very thing a call waits for: say which call, then what the counts say.
+    const sign = orders && !stream ? signOf(data, { ...orders, board: { side: h.now.side, stand: h.now.stand } }, s, me) : null;
+    if (sign) {
+      const odds = h.now.side === 'attack' && h.ask ? tell(src, h.about ?? h.now) : null, say = odds && !/^No sign yet/.test(odds.say) ? `${sign} ${odds.say}` : sign;
+      setHeard({ said: s, got: [...h.heard.filter((x) => !/^(?:Asking about|An Operator alone|I need a place|I count only)/.test(x)), 'A sign from the match plan'], guess: h.guess });
+      keep(h.now);
+      turn.current++;
+      setTold({ say, facts: odds?.facts ?? [], clear: odds?.clear ?? false });
+      cheer();
+      if (loud.current) aloud(say);
+      return;
+    }
     // A question for the plan changes nothing in the round.
     const plan = !!orders && !stream && aboutPlan({ ...orders, board: { side: h.now.side, stand: h.now.stand } }, s, h.heard);
     if (!plan) {
@@ -273,6 +286,18 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
           tap({ stand, stoodAt }, `At ${l}: ${n}`);
         }}>{n}</button>)}
     </div>}
+    {/* The box to type in sits right under what Boo understood, so both are in view with a phone keyboard open. */}
+    <form className="say-it" onSubmit={(e: FormEvent) => {
+      e.preventDefault();
+      void said(text);
+      setText('');
+    }}><input aria-label="Tell Boo"
+      value={text}
+      maxLength={200}
+      placeholder={now.side === 'attack' ? 'Four at A, 30 seconds in' : 'What do they have at B?'}
+      onChange={(e) => setText(e.target.value)} />
+      <button className="go" disabled={!text.trim()}>Tell Boo</button>
+    </form>
     {told.facts.length > 0 && <ul className="facts">{told.facts.map((f) => <li key={f}>{f}</li>)}</ul>}
     <HowAi model={model ? modelCheck : null} crowd={modelCheck?.stand?.open} check={check} chat={ai} />
 
@@ -307,17 +332,6 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
         }}>Keep it on this device (downloads a language pack)
         </button>
       </>}</p>
-    <form className="say-it" onSubmit={(e: FormEvent) => {
-      e.preventDefault();
-      void said(text);
-      setText('');
-    }}><input aria-label="Tell Boo"
-      value={text}
-      maxLength={200}
-      placeholder={now.side === 'attack' ? 'Four at A, 30 seconds in' : 'What do they have at B?'}
-      onChange={(e) => setText(e.target.value)} />
-      <button className="go" disabled={!text.trim()}>Tell Boo</button>
-    </form>
     <div className="tokens" role="group" aria-label="Or tap">
       <button type="button" className="wide" onClick={() => tap({ ...fresh(now.side) }, 'New round')}>New round</button>
       <button type="button"
@@ -442,6 +456,10 @@ function Training({ me, orders, spike, data, live, usual, match: { team, map }, 
     const id = setTimeout(() => setT((x) => (x === null ? null : x + 1)), 1000);
     return () => clearTimeout(id);
   }, [t]);
+  // Where their players usually are, so the copying side has places and not only abilities. Small counts are left out.
+  const foe = orders?.team === team && orders.map === map ? orders.foeWays : null, placeOf = (i: number) => data.maps[map].places[i]?.name,
+    startPlaces = side === 'defend' ? foe?.early && foe.early.rounds >= 10 ? `${foe.early.places.filter(([, n]) => n >= 5).slice(0, 5).map(([p, n]) => `${placeOf(p)} (${n})`).join(', ')}. The number is in how many of ${foe.early.rounds} rounds one of them stood there early. Spread over the first places.` : ''
+      : s.site && foe?.come[s.site] ? `${foe.come[s.site].ways.filter(([, n]) => n >= 5).slice(0, 2).map(([p, n]) => `${placeOf(p)} (${n} of ${foe.come[s.site!].players} players)`).join(', then ')}, onto ${s.site}.` : '';
   const good = tries.filter(Boolean).length, done = tries.length >= TRIES;
   const [heard, setHeard] = useState(''), [told, setTold] = useState('');
   const said = (text: string) => {
@@ -518,6 +536,7 @@ function Training({ me, orders, spike, data, live, usual, match: { team, map }, 
     {heard && <p className="heard"><span>You: "{heard}"</span></p>}
     {told && <p className="small" role="status">Boo: {told}</p>}
     {shown && !done && <><p className="small">Only for the teammates who copy them.</p>
+      {startPlaces && <p className="small"><b>{side === 'defend' ? 'Where to stand at the start' : 'Which way to go in'}:</b> {startPlaces}</p>}
       <ul className="facts">{s.site && <li><b>Go to {s.site}</b></li>}{s.lines.map((l, i) => <li key={i}
         className={t !== null && t >= l.t ? 'past' : ''}><b>{l.t ? `${l.t} s in` : 'At the start'}</b> {l.text}
       </li>)}{!s.lines.length && <li>Nothing special this time. Play a normal round.</li>}</ul>

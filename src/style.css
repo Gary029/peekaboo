@@ -3554,3 +3554,15 @@ details summary {
     height: 24px;
   }
 }
+
+.in-short .sign {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+/* A phone keeps the short lines short. */
+@media (max-width: 760px) {
+  .in-short .wide-only {
+    display: none;
+  }
+}

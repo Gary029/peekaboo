@@ -4,6 +4,8 @@
 
 **Peekaboo helps VALORANT coaches and players turn what an opponent usually does into an answer the team can practise.** It is shown on real matches of Cloud9's Game Changers team (2026 season).
 
+**Does a habit come back?** In the team's next match, a habit found this way came back in **57% of rounds**. Players of other teams on the same agent did the same thing in 30%. That is from 1,223 habits in 472 matches, and the weaker results are published too: [all results](docs/RESULTS.md).
+
 [![checks](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml/badge.svg)](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml)
 Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1. It works on your computer today; an online version is coming.
 [One-page PDF](docs/one-page/Peekaboo-one-page.pdf) · [How it works](docs/METHOD.md) · [How AI tools built it](AI_SHOWCASE.md)

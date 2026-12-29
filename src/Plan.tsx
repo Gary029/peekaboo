@@ -459,7 +459,8 @@ export function PlanView({
           {known === 0 && <p><b>We have no rounds of {plan.opponent} on {where}.</b> These calls are a first idea from what all teams do here. Check them against a recording before you use them.</p>}
           <ol>{calls.map((c, i) => { if (!c.title.trim()) return null;
             const [lead, rest] = splitLead(five, splitDo(c.detail)[0]), site = weAttack(c.title) ? siteIn(rest) : null, first = rest.trim().match(/^.*?[.!?](?= |$)|^.+/s)?.[0] ?? '';
-            return <li key={i}><b>Call {i + 1}, {site ?? 'defence'}:</b> {first}{lead && ` ${lead.name} leads.`} {(wayIns[i] || !weAttack(c.title)) && <button type="button" className="link" onClick={() => onPractiseCall(i)}>Practise call {i + 1}</button>}</li>; })}</ol>
+            return <li key={i}><b>Call {i + 1}, {site ?? 'defence'}:</b> {!c.habit.startsWith(PLAIN) && <span className="wide-only"><span className="sign">{titleWords(c.title)}</span>{' → '}</span>}{first}{lead && ` ${lead.name} leads.`} {(wayIns[i] || !weAttack(c.title)) && <button type="button" className="link" onClick={() => onPractiseCall(i)}>Practise call {i + 1}</button>}</li>; })}</ol>
+          {known > 0 && calls.some((c) => c.title.trim() && !c.habit.startsWith(PLAIN)) && <p className="small wide-only">The order of the sites comes from all teams on this map. What is about {plan.opponent} is the sign in each call, the warnings on the way in, and who each of us watches.</p>}
           {unsaved && <div className="actions"><button type="button" className="main" disabled={busy} onClick={store}>Save my changes</button><span className="small">Your changes are only in this browser until you save.</span></div>}
         </div>}
         <LastTime data={data} last={last} map={map} name={plan.opponent} rounds={known} />
