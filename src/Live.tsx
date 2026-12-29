@@ -8,7 +8,7 @@ import type { MapData, UsualData } from './data.ts';
 import { hear } from './listen.ts';
 import { fresh, lettersFor, putAt, tell, type Now, type Told } from './live-logic.ts';
 import { Mascot } from './Mascot';
-import { signOf } from './plan-signs.ts';
+import { isReport, signOf } from './plan-signs.ts';
 import { ENOUGH_GOOD, script, TRIES } from './training.ts';
 import { Mic } from './Mic.tsx';
 import { aboutPast, aboutPlan, DID_YOU_MEAN, hearPlayer, heardResult, isEcho, planAnswer, type Orders } from './player-side.ts';
@@ -142,7 +142,9 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
       return;
     }
     // A question for the plan changes nothing in the round.
-    const plan = !!orders && !stream && aboutPlan({ ...orders, board: { side: h.now.side, stand: h.now.stand } }, s, h.heard);
+    // What was understood as a report of this round is no question for the plan: "no wait 2 C not 3", "flash B main".
+    const report = h.now.side === 'attack' && isReport(s, h.heard);
+    const plan = !!orders && !stream && !report && aboutPlan({ ...orders, board: { side: h.now.side, stand: h.now.stand } }, s, h.heard);
     if (!plan) {
       setHeard({ said: s, got: h.heard, guess: h.guess });
       keep(h.now);

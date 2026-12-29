@@ -28,11 +28,12 @@ export function AskBoo({ data, live, orders, spike, me }: {
         : 'I count your tries when you practise with me.');
   };
   return <div className="ask-boo">
+    {/* The answer stands above the box, so a phone keyboard does not cover it. */}
+    <div aria-live="polite">{say && <p className="boo-says"><span className="small">You: "{asked}"</span><br /><b>Boo:</b> {say}</p>}</div>
     <form className="say-it" onSubmit={(e: FormEvent) => { e.preventDefault(); ask(text); setText(''); }}>
       <input aria-label="Ask Boo" value={text} maxLength={200} placeholder="Ask Boo: who trades me?" onChange={(e) => setText(e.target.value)} />
       <button className="go" disabled={!text.trim()}>Ask</button>
     </form>
-    <div aria-live="polite">{say && <p className="boo-says"><span className="small">You: "{asked}"</span><br /><b>Boo:</b> {say}</p>}</div>
     <div className="tokens" role="group" aria-label={near.length ? 'Did you mean' : 'Or tap a question'}>{(near.length ? [...near, NEITHER] : FIRST.filter((q) => !say || q !== asked)).map((q) =>
       <button key={q} type="button" className="wide" onClick={() => ask(q)}>{q}</button>)}</div>
   </div>;

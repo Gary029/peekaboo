@@ -3566,3 +3566,14 @@ details summary {
     display: none;
   }
 }
+
+/* On a phone a long answer must leave room for the box to type in. */
+@media (max-width: 760px) {
+  .bubble p {
+    font-size: 20px;
+  }
+
+  .bubble .job {
+    font-size: 16px;
+  }
+}

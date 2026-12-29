@@ -12,7 +12,7 @@ import { unplayed, type CallRun } from '../src/round.ts';
 import { siteIn } from '../src/sites.ts';
 import { afterTry, script } from '../src/training.ts';
 import { laterMoves, laterText } from '../src/later.ts';
-import { signOf } from '../src/plan-signs.ts';
+import { isReport, signOf } from '../src/plan-signs.ts';
 import { useModel } from '../src/understand.ts';
 import { coversFor, wayOf } from '../src/way-in.ts';
 import type { LiveData } from './live.ts';
@@ -149,4 +149,10 @@ test('a report of the very thing a call waits for names that call', () => {
 test('a count with a place and a clock is still a count for the plan when they defend', () => {
   assert.match(ask(fly, 'yunie', 'three at c long 1:15', { side: 'defend', stand: {} }), /^C Site is full\. Go to A Site, that is call 2/);
   assert.match(ask(fly, 'yunie', 'two of them at a', { side: 'defend', stand: {} }), /^2 at A Site is not full/);
+});
+test('what Boo read as a report of the round is no question for the plan', () => {
+  assert.ok(isReport('no wait 2 c not 3', ['2 of them near C']));
+  assert.ok(isReport('flash b main', ['1 ability near B']));
+  assert.ok(!isReport('marceline died, who goes first now', ['4 of us, 5 of them']), 'a question still goes to the plan');
+  assert.ok(!isReport('hello', []));
 });

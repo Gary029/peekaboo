@@ -30,3 +30,7 @@ export function signOf(d: MapData, o: Orders, said: string, me = ''): string | n
   }
   return null;
 }
+
+/** True when the words were read as facts of the round and are no question: then the plan stays out of it. */
+export const isReport = (said: string, heard: string[]): boolean => !said.includes('?') && !/\b(?:who|whos|what|whats|where|when|why|how|which|should|do i|do we|can we|can i)\b/i.test(said.replace(/[’']/g, ''))
+  && heard.some((x) => /of them near|^Nobody near|abilit(?:y|ies) near|of us, \d of them$|^Spike down/.test(x));
