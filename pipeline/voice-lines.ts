@@ -58,6 +58,7 @@ export function voiceLines(): Map<string, string> {
   for (const l of ['A', 'B', 'C']) say(`Likely ${l}, about 70% if they plant.`);
   for (let a = 0; a <= 5; a++) for (let b = 0; b <= 5; b++) say(`${a} against ${b} was won 50% of the time.`);
   for (let n = 1; n <= 5; n++) for (const l of ['A', 'B', 'C']) say(`${n} of them near ${l}. Three or more is the sign to help there. Three or more means that site is full.`);
+  add('Three is our sign. Send one to help.');
   for (let m = 1; m <= 10; m++) for (let n = 0; n <= m; n++) say(`You did your job in ${n} of ${m}.`);
   for (let n = 1; n <= 10; n++) {
     say(`${n} of 10 done.`);

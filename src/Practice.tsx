@@ -785,6 +785,7 @@ function Arena({ me, want, onWant, orders: planned0, people, data, watch, match,
         {run && someOut && <p className="small">Try {MANY} rounds plays all five of us, also the ones you marked as out.</p>}
         {run && calls100 && <div className="many" role="status">
           <h3>Call {run.call + 1} in {calls100.rounds} rounds</h3>
+          {run.look && calls100.rounds > 0 && calls100.rounds < MANY && <p><b>The moment for this call is rare against them:</b> {run.look.site} was full when we looked in only {calls100.rounds} of {calls100.tried} rounds. Expect to play the first call most of the time.</p>}
           {calls100.early > 0 && <p><b>In {calls100.early} rounds their Operator saw one of us before we could switch.</b> Look from another place first, or smoke that view.</p>}
           {!calls100.rounds ? <p>None of {calls100.tried} rounds fits this call{calls100.early > 0 ? '.' : '. Choose other matches or agents.'}</p> : <>
             <p className="headline"><b>We reached {run.site} without meeting anybody on the way in {calls100.rounds - calls100.met} of {calls100.rounds} rounds{calls100.casts > 0 && `, and in ${calls100.rounds - calls100.metBare} of ${calls100.rounds} without our abilities`}.</b></p>

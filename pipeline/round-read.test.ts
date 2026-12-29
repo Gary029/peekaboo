@@ -58,3 +58,9 @@ test('what three reviewers typed into Boo and it missed', () => {
   assert.deepEqual(hear(d, 'haven', after('haven', 'they defend'), '3 c long 1:15').heard.filter((x) => /seconds left/.test(x)).length, 1, 'the clock is shown once');
 });
 test('one death told twice is one death', () => { const n = after('haven', 'we lost one, yunie is dead'); assert.deepEqual([n.us, n.them], [4, 5]); });
+test('the site of a spike that is down can be put right', () => {
+  assert.equal(after('haven', 'spike down c', 'sorry, spike is at A').plant, 'A');
+  assert.equal(after('haven', 'spike down a', 'correction: the spike is at C, not A').plant, 'C');
+  assert.equal(after('haven', 'spike down c', 'no, spike at A').plant, 'A');
+  assert.equal(after('haven', 'the spike is at B').plant, null, 'with no plant yet it is only where the spike was seen');
+});

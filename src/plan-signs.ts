@@ -34,3 +34,12 @@ export function signOf(d: MapData, o: Orders, said: string, me = ''): string | n
 /** True when the words were read as facts of the round and are no question: then the plan stays out of it. */
 export const isReport = (said: string, heard: string[]): boolean => !said.includes('?') && !/\b(?:who|whos|what|whats|where|when|why|how|which|should|do i|do we|can we|can i)\b/i.test(said.replace(/[’']/g, ''))
   && heard.some((x) => /of them near|^Nobody near|abilit(?:y|ies) near|of us, \d of them$|^Spike down/.test(x));
+
+/** When the clock reaches the time that a call names ("Go with 50 seconds left"), Boo says so once. `before` and `now` are seconds since the start. */
+export function clockDue(o: Orders, before: number | null, now: number | null): string {
+  if (now === null) return '';
+  const left = 100 - now, was = before === null ? 101 : 100 - before;
+  const due = o.calls.flatMap((c, i) => { const we = splitDo(c.detail)[0], m = we.match(/\b(Go|Switch) with (\d+) seconds left/), site = we.match(/\b[A-C] Site\b/g);
+    return m && +m[2] >= left && +m[2] < was ? [{ n: i + 1, go: m[1] === 'Go', at: +m[2], site: m[1] === 'Go' ? site?.at(-1) : site?.[0] }] : []; }).sort((a, b) => a.at - b.at)[0];
+  return due ? `${left} seconds left. Call ${due.n} says ${due.go ? `go${due.site ? ` to ${due.site}` : ''} now at the latest` : `switch${due.site ? ` to ${due.site}` : ''} by now`}.` : '';
+}

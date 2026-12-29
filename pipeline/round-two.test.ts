@@ -12,7 +12,7 @@ import { unplayed, type CallRun } from '../src/round.ts';
 import { siteIn } from '../src/sites.ts';
 import { afterTry, script } from '../src/training.ts';
 import { laterMoves, laterText } from '../src/later.ts';
-import { isReport, signOf } from '../src/plan-signs.ts';
+import { clockDue, isReport, signOf } from '../src/plan-signs.ts';
 import { useModel } from '../src/understand.ts';
 import { coversFor, wayOf } from '../src/way-in.ts';
 import type { LiveData } from './live.ts';
@@ -155,4 +155,10 @@ test('what Boo read as a report of the round is no question for the plan', () =>
   assert.ok(isReport('flash b main', ['1 ability near B']));
   assert.ok(!isReport('marceline died, who goes first now', ['4 of us, 5 of them']), 'a question still goes to the plan');
   assert.ok(!isReport('hello', []));
+});
+test('Boo says once when the clock reaches the time a call names', () => {
+  assert.match(clockDue(fly, 40, 55), /^45 seconds left\. Call 1 says go to C Site now at the latest\.$/);
+  assert.match(clockDue(fly, 55, 70), /^30 seconds left\. Call 2 says switch to A Site by now\.$/);
+  assert.equal(clockDue(fly, 70, 80), '', 'not said a second time');
+  assert.equal(clockDue(fly, null, 20), '', 'too early');
 });

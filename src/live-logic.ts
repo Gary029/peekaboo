@@ -197,6 +197,8 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
       clear: list.length > 0 && list[0].rounds >= FEW
     };
   }
+  // Our plan moves at three near one site, and the counts can be less sure than that: then one goes, the others wait.
+  const three = Object.values(now.stand).some((x) => x >= 3) ? ' Three is the sign in our plan: send one to help, the others wait for a fourth or the spike.' : '';
   const state = letters.map((l) => Math.min(3, now.near[l] ?? 0)).join(''),
     all = nowLikely(live.signs[map], state, letters, now.t),
     own = likely(live.teams[`${team}|${map}`], state, letters);
@@ -246,7 +248,7 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
         d,
         map,
         m
-      )}.` : ''}${extra}` : `Still open. ${g.site} is only ${pct(g.share)}, so do not rotate yet.${extra}`, facts, clear: sure
+      )}.` : ''}${extra}` : `Still open. ${g.site} is only ${pct(g.share)}, so do not rotate yet.${three}${extra}`, facts, clear: sure
     };
   }
   // Without the trained model, a told group says more than the abilities do.
@@ -258,7 +260,7 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
     return {
       say: clear ? `Likely ${crowd.site}, ${pct(crowd.share)} of planted rounds like this.${m
         ? ` Next, watch for ${moveText(d, map, m)}.`
-        : ''}${extra}` : `Still open. ${crowd.site} was only ${pct(crowd.share)}, so do not rotate yet.${extra}`,
+        : ''}${extra}` : `Still open. ${crowd.site} was only ${pct(crowd.share)}, so do not rotate yet.${three}${extra}`,
       facts,
       clear
     };
@@ -280,6 +282,6 @@ export function tell({ data: d, live, spike, team, map, model, sites }: Sources,
   return {
     say: clear ? `Likely ${all.site}, ${pct(all.share)} of planted rounds like this.${m
       ? ` Next, watch for ${moveText(d, map, m)}.`
-      : ''}${extra}` : `Still open. ${all.site} was only ${pct(all.share)}, so do not rotate yet.${extra}`, facts, clear
+      : ''}${extra}` : `Still open. ${all.site} was only ${pct(all.share)}, so do not rotate yet.${three}${extra}`, facts, clear
   };
 }

@@ -8,7 +8,8 @@ import type { MapData, UsualData } from './data.ts';
 import { hear } from './listen.ts';
 import { fresh, lettersFor, putAt, tell, type Now, type Told } from './live-logic.ts';
 import { Mascot } from './Mascot';
-import { isReport, signOf } from './plan-signs.ts';
+import { laterText } from './later.ts';
+import { clockDue, isReport, signOf } from './plan-signs.ts';
 import { ENOUGH_GOOD, script, TRIES } from './training.ts';
 import { Mic } from './Mic.tsx';
 import { aboutPast, aboutPlan, DID_YOU_MEAN, hearPlayer, heardResult, isEcho, planAnswer, type Orders } from './player-side.ts';
@@ -118,8 +119,9 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     set.current = Date.now();
     return (latest.current = { ...n, t });
   };
-  const reply = (n: Now) => {
-    const a = tell(src, n);
+  /** `first`: a line that comes before the counts, such as the time a call names. */
+  const reply = (n: Now, first = '', only = false) => {
+    const t = tell(src, n), a = first ? { ...t, say: only ? first : `${first} ${t.say}` } : t;
     turn.current++;
     setTold(a);
     cheer();
@@ -130,9 +132,11 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
     if (!s.trim()) return;
     const h = hear(data, map, current(), s);
     // The very thing a call waits for: say which call, then what the counts say.
+    // The clock has reached the time that a call names: said once, when it is crossed.
+    const due = orders && !stream && h.now.side === 'defend' ? clockDue(orders, current().t, h.now.t) : '';
     const sign = orders && !stream ? signOf(data, { ...orders, board: { side: h.now.side, stand: h.now.stand } }, s, me) : null;
     if (sign) {
-      const odds = h.now.side === 'attack' && h.ask ? tell(src, h.about ?? h.now) : null, say = odds && !/^No sign yet/.test(odds.say) ? `${sign} ${odds.say}` : sign;
+      const odds = h.now.side === 'attack' && h.ask ? tell(src, h.about ?? h.now) : null, say = `${odds && !/^No sign yet/.test(odds.say) ? `${sign} ${odds.say}` : sign}${due ? ` ${due}` : ''}`;
       setHeard({ said: s, got: [...h.heard.filter((x) => !/^(?:Asking about|An Operator alone|I need a place|I count only)/.test(x)), 'A sign from the match plan'], guess: h.guess });
       keep(h.now);
       turn.current++;
@@ -170,7 +174,8 @@ function Follow({ me, orders, data, live, usual, spike, check, model, modelCheck
         keep(h.now);
       }
     }
-    if (h.ask) return reply(h.about ?? h.now);
+    // With only a clock said, the time of the call is the answer. With a place asked too, both.
+    if (h.ask) return reply(h.about ?? h.now, due, !h.heard.some((x) => /^Asking about/.test(x)));
     // The last answer was about something else, so it does not stay on top as if it fits.
     if (!h.heard.length) setTold({ ...told, say: MISSED, facts: [], clear: false });
     if (!ai) {
@@ -461,7 +466,10 @@ function Training({ me, orders, spike, data, live, usual, match: { team, map }, 
   // Where their players usually are, so the copying side has places and not only abilities. Small counts are left out.
   const foe = orders?.team === team && orders.map === map ? orders.foeWays : null, placeOf = (i: number) => data.maps[map].places[i]?.name,
     startPlaces = side === 'defend' ? foe?.early && foe.early.rounds >= 10 ? `${foe.early.places.filter(([, n]) => n >= 5).slice(0, 5).map(([p, n]) => `${placeOf(p)} (${n})`).join(', ')}. The number is in how many of ${foe.early.rounds} rounds one of them stood there early. Spread over the first places.` : ''
-      : s.site && foe?.come[s.site] ? `${foe.come[s.site].ways.filter(([, n]) => n >= 5).slice(0, 2).map(([p, n]) => `${placeOf(p)} (${n} of ${foe.come[s.site!].players} players)`).join(', then ')}, onto ${s.site}.` : '';
+      : foe ? Object.entries(foe.come).flatMap(([site, c]) => { const w = c.ways.filter(([, n]) => n >= 5)[0]; return w ? [`${site} from ${placeOf(w[0])} (${w[1]} of ${c.players} players)`] : []; }).join(', ') : '';
+  // Who holds the Operator, and what comes later: both are habits that a script of abilities at the start leaves out.
+  const habits = usual[`${team}|${map}`]?.people ?? [], gun = habits.filter((x) => x.kind === 'op' && x.side === side && x.n >= 5).map((x) => `${data.players[x.player] ?? x.player} in ${x.n} of ${x.rounds} rounds`).join(', '),
+    late = laterText(data, live, team, map, side, null);
   const good = tries.filter(Boolean).length, done = tries.length >= TRIES;
   const [heard, setHeard] = useState(''), [told, setTold] = useState('');
   const said = (text: string) => {
@@ -539,6 +547,8 @@ function Training({ me, orders, spike, data, live, usual, match: { team, map }, 
     {told && <p className="small" role="status">Boo: {told}</p>}
     {shown && !done && <><p className="small">Only for the teammates who copy them.</p>
       {startPlaces && <p className="small"><b>{side === 'defend' ? 'Where to stand at the start' : 'Which way to go in'}:</b> {startPlaces}</p>}
+      {gun && <p className="small"><b>The Operator:</b> {gun}</p>}
+      {late && <p className="small"><b>Later in the round:</b> {late}</p>}
       <ul className="facts">{s.site && <li><b>Go to {s.site}</b></li>}{s.lines.map((l, i) => <li key={i}
         className={t !== null && t >= l.t ? 'past' : ''}><b>{l.t ? `${l.t} s in` : 'At the start'}</b> {l.text}
       </li>)}{!s.lines.length && <li>Nothing special this time. Play a normal round.</li>}</ul>

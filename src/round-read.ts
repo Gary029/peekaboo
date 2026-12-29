@@ -91,12 +91,12 @@ export function readFacts(d: MapData, map: string, said: string, before: Now): R
     if (moved(not ? at(not).letter : null, at(to))) text = text.slice(fix[0].length); }
 
   for (const whole of text.split(/[,.;!?]+|\.\.+| - /)) {
-    let part = ` ${whole.replace(/[’']re\b/g, ' are').replace(/[’']m\b/g, ' am').replace(/n[’']t\b/g, ' not').replace(/[’']s\b/g, '').replace(/[’']/g, '').replace(/[^a-z0-9: ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
+    let part = ` ${whole.replace(/[’']re\b/g, ' are').replace(/[’']m\b/g, ' am').replace(/n[’']t\b/g, ' not').replace(/[’']s\b/g, '').replace(/[’']/g, '').replace(/([a-z]):/g, '$1 ').replace(/[^a-z0-9: ]+/g, ' ').replace(/\s+/g, ' ').trim()} `;
     if (!part.trim()) continue;
     // A question is never a report.
     if (/^ (?:who|what|whats|where|wheres|when|why|how|which|do|does|did|can|could|should|is it|are they|will)\b/.test(part)) { letGo(); questions.push(whole); continue; }
     // "Sage, no wait, Skye flash A lobby": what comes after the correction counts.
-    part = part.replace(/^.*\b(?:no wait|wait no|scratch that|i mean|i meant|sry|sorry)\b(?= \S)/, (cut) => { if (/\bplant(?:ed|ing)?\b|\bspike (?:is )?down\b/.test(cut)) plantedNow = true; return ' '; });
+    part = part.replace(/^.*\b(?:no wait|wait no|scratch that|i mean|i meant|sry|sorry|correction)\b(?= \S)/, (cut) => { if (/\bplant(?:ed|ing)?\b|\bspike (?:is )?down\b/.test(cut)) plantedNow = true; return ' '; });
     // The clock comes out first and goes to the older rules in their own words.
     part = part.replace(/\b([01]):([0-5]\d)(?: left| on the clock)?\b/g, (_, m, s) => { times.push(`${+m * 60 + +s} seconds left`); return ' '; })
       // A small number without "seconds" is players, not time: "1 left".
@@ -134,6 +134,8 @@ export function readFacts(d: MapData, map: string, said: string, before: Now): R
     if (is(`planting (?:at |on )?${L}`)) { letGo(); planting = at(m![1]).letter; continue; }
     // "Spike B" alone is the plant. "The spike is at B" is where it was seen, and stays for the older rules.
     if (is(`(?:the )?(?:spike|bomb) ${L}`) && at(m![1]).letter) { letGo(); const l = at(m![1]).letter!; facts.push((now) => ({ now: { ...now, plant: l }, heard: [`Spike down at ${l}`] })); continue; }
+    // The spike is down already, and now its site is put right: "sorry, spike is at A", "the spike is at C, not A".
+    if (before.plant && is(`(?:no )?(?:the )?(?:spike|bomb|plant)(?: is| was| down)?(?: at| on)? ${L}(?: not ${L})?`) && at(m![1]).letter) { letGo(); const l = at(m![1]).letter!; facts.push((now) => ({ now: { ...now, plant: l }, heard: [`Spike down at ${l}`] })); continue; }
     if (planting && is('planted')) { letGo(); const l = planting; facts.push((now) => ({ now: { ...now, plant: l }, heard: [`Spike down at ${l}`] })); continue; }
     if (before.plant === '?' && is(`(?:its |it is )?(?:the )?(?:spike )?(?:is )?(?:at |on )?${L}`) && at(m![1]).letter) { letGo(); const l = at(m![1]).letter!; facts.push((now) => (now.plant === '?' ? { now: { ...now, plant: l }, heard: [`Spike down at ${l}`] } : { now, heard: [] })); continue; }
     // A number that puts the last one right: "it is 3, not 4".
