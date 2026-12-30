@@ -12,7 +12,7 @@
 **Run it yourself:** `npm install`, then `npm run dev`, then open http://localhost:5173. It needs [Node](https://nodejs.org) 22.18 or newer, and no key, database or match data. [What to try first](#try-it). To see the method without any match data: `npm run sample`.
 
 Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1 (a scouting tool for VALORANT Game Changers). The online copy is the public version: no match data and no trained model, and plans stay in your browser.
-[One-page PDF](docs/one-page/Peekaboo-one-page.pdf) · [How it works](docs/METHOD.md) · [Results](docs/RESULTS.md) · [Words explained](docs/GLOSSARY.md) · [How AI tools built it](AI_SHOWCASE.md) · [For AI agents](AGENTS.md)
+[One-page PDF](docs/one-page/Peekaboo-one-page.pdf) · [How it works](docs/METHOD.md) · [Results](docs/RESULTS.md) · [Words explained](docs/GLOSSARY.md) · [How we used the tools](AI_SHOWCASE.md) · [For AI agents](AGENTS.md)
 
 ## The idea in one example
 
@@ -82,11 +82,11 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 
 | Tool | What it did | Proof |
 | --- | --- | --- |
-| **Junie** | Nine tasks: seven coding tasks, such as the code for the maps Split and Pearl, and two recounts of how teams guard each site. Also six reviews, mostly of code by Claude Code. The last two found a fault in our own test and a sentence that claimed too much | [Task files](docs/tasks), [reviews](docs/reviews) |
+| **Junie** | Nine tasks: seven coding tasks, such as the code for the maps Split and Pearl, and two recounts of how teams guard each site. Also six reviews, mostly of code by Claude Code. Its two recounts found a fault in our own test and a sentence that claimed too much | [Task files](docs/tasks), [reviews](docs/reviews) |
 | **JetBrains Air** | A Claude agent in Air built the first map view and the look-back test | [Task 1](docs/tasks/01-map-view.md), [task 9](docs/tasks/09-look-back.md) |
 | **WebStorm** | Run buttons, the list of agent sessions, and the formatter that laid out all the code | [.run](.run), [.idea](.idea) |
 
-Claude Code wrote most of the other code and checked what Junie and Air made. Junie checked Claude Code. The [build log](docs/BUILD_LOG.md) says who did what.
+We also used Claude Code, which checked what Junie and Air made. Junie checked Claude Code. The [build log](docs/BUILD_LOG.md) says who did what.
 
 ![Five Junie tasks in WebStorm, with the cost of each](docs/images/junie-sessions.jpg)
 
