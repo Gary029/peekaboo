@@ -1,6 +1,10 @@
 # Put it online on Google Cloud
 
-**Not online now.**
+**Online since 30 December 2026: https://peekaboo-scout.web.app** (Firebase Hosting, project `peekaboo-scout`, free plan, no billing linked).
+
+That copy is the website alone, built with `npm run build`. It has no server, so plans stay in the visitor's browser, the AI chat is off and AI tools cannot connect to it. To put a new version there: `npm run build`, then `python scripts/upload-site.py peekaboo-scout` (it uses the Google login of `gcloud`; `firebase deploy --only hosting` does the same from `firebase.json`). The upload stops if the built site holds the trained model.
+
+## The full version on Cloud Run (not online now)
 The site ran on Cloud Run on 24 December 2026. That project was deleted on 25 December, so the old address no longer works. The steps below create it again.
 
 One Cloud Run service serves the website and saved plans from one address. The website also works with the database off; plans then stay in the browser. The website and the stop switch were tried on 24 December; the database steps have not been run.

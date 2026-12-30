@@ -7,9 +7,11 @@
 **Does a habit come back?** Across 1,223 habits in 472 matches, a habit found this way came back in **57% of the rounds** of the team's next match (the average over all habits). Players of other teams on the same agent did the same thing in 30%, also averaged over all habits ([numbers](public/results/habit-check.json), [how they are counted](pipeline/habit-check.ts)). The weaker results are published too: [all results](docs/RESULTS.md).
 
 [![checks](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml/badge.svg)](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml)
-**Run it:** `npm install`, then `npm run dev`, then open http://localhost:5173. It needs [Node](https://nodejs.org) 22.18 or newer, and no key, database or match data. [What to try first](#try-it). To see the method without any match data: `npm run sample`.
+**Try it now:** https://peekaboo-scout.web.app (nothing to install).
 
-Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1 (a scouting tool for VALORANT Game Changers). It runs in your browser from your own copy. It is not hosted online yet.
+**Run it yourself:** `npm install`, then `npm run dev`, then open http://localhost:5173. It needs [Node](https://nodejs.org) 22.18 or newer, and no key, database or match data. [What to try first](#try-it). To see the method without any match data: `npm run sample`.
+
+Made for the Cloud9 x JetBrains: Sky's The Limit Hackathon 2026, Category 1 (a scouting tool for VALORANT Game Changers). The online copy is the public version: no match data and no trained model, and plans stay in your browser.
 [One-page PDF](docs/one-page/Peekaboo-one-page.pdf) · [How it works](docs/METHOD.md) · [Results](docs/RESULTS.md) · [Words explained](docs/GLOSSARY.md) · [How AI tools built it](AI_SHOWCASE.md) · [For AI agents](AGENTS.md)
 
 ## The idea in one example

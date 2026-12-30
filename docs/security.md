@@ -31,7 +31,7 @@ Checked on 29 December 2026, on the code of that day. This page lists what was l
 
 ## What was not tested
 
-- A hosted copy. Nothing is online at the moment, so limits at the cloud provider, a budget alert and the spending limit for the chat key are not set yet. They are set when the site goes online.
+- The server on a host. The online copy (https://peekaboo-scout.web.app) is the website alone on Firebase Hosting: no server, no database, no chat key and no billing linked, so there is nothing to spend. It sends the content security policy from `firebase.json`. On 30 December 2026 we opened it from outside: the private paths (`/.env`, `/model/site.json`, `/results/evidence.json`) answer "not found", and every screen opened without an error. If the server goes online later, limits at the cloud provider, a budget alert and the spending limit for the chat key must be set first.
 - An attack by somebody who controls the hosting account or a developer's computer.
 - Many visitors at once.
 
