@@ -146,6 +146,6 @@ Check it yourself: `npm test`, then `npm run build`. Working on the code, or an 
 
 What was checked for security, and what was not: [docs/security.md](docs/security.md).
 
-The code is under the [MIT licence](LICENSE). It does not cover the match data, which is provided by GRID, is licensed, and is [not in this repository](docs/DATA.md). Place names come from [valorant-api.com](https://valorant-api.com). No VALORANT pictures or models are used. Boo's voice was recorded with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), an open voice model (Apache-2.0). The characters are our own designs.
+The code is under the [MIT licence](LICENSE). It does not cover the match data, which is provided by GRID, is licensed, and is [not in this repository](docs/DATA.md). **Outside sources:** place names, agent types and kinds of abilities were taken from or checked against [valorant-api.com](https://valorant-api.com). Game times, prices and ability limits come from [Riot's VALORANT wiki](https://wiki.playvalorant.com) and patch notes, read on 27 December 2026. No VALORANT pictures or models are used. Boo's voice was recorded with [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), an open voice model (Apache-2.0). The characters are our own designs.
 
 Peekaboo isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
