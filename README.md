@@ -7,7 +7,7 @@
 **Does a habit come back?** Across 1,223 habits in 472 matches, a habit found this way came back in **57% of the rounds** of the team's next match (the average over all habits). Players of other teams on the same agent did the same thing in 30%, also averaged over all habits ([numbers](public/results/habit-check.json), [how they are counted](pipeline/habit-check.ts)). The weaker results are published too: [all results](docs/RESULTS.md).
 
 [![checks](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml/badge.svg)](https://github.com/Gary029/peekaboo/actions/workflows/checks.yml)
-**Try it now:** https://peekaboo-scout.web.app (nothing to install).
+**Try it now:** https://peekaboo-scout.web.app (nothing to install). **Watch the video:** https://youtu.be/48vrwOq2tVg (under 3 minutes).
 
 **Run it yourself:** `npm install`, then `npm run dev`, then open http://localhost:5173. It needs [Node](https://nodejs.org) 22.18 or newer, and no key, database or match data. [What to try first](#try-it). To see the method without any match data: `npm run sample`.
 
@@ -76,7 +76,7 @@ A message about port 8787 in the terminal is normal: the optional server is not 
 | Design | One choice of opponent and map drives the plan, the player pages, the practice and Boo. The map follows it too, and has its own filters for a closer look. All 3D art is ours, made in code |
 | Potential Impact | Habits are tested on later matches, below. Among Game Changers teams they came back in 58% of rounds, against 31% for other teams |
 | Quality of the Idea | One habit goes from a number, to a call, to a drill where teammates copy it and sometimes leave it out |
-| Presentation | The [one-page PDF](docs/one-page/Peekaboo-one-page.pdf). The video is on its way |
+| Presentation | The [one-page PDF](docs/one-page/Peekaboo-one-page.pdf). The [demo video](https://youtu.be/48vrwOq2tVg), under 3 minutes |
 
 ### How we used JetBrains tools
 
